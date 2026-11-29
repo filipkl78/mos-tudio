@@ -294,6 +294,12 @@ local function scenario()
 	data.Playtime.Seconds = 4 * 60
 	r = asClient(CData.Request, "ClaimPlaytime", { Index = 1 })
 	check(r.Ok, "playtime gift claimed")
+	local gemsBefore = data.Gems
+	Env.SignalOf(P1, "Chatted"):Fire("/tdfa gems 123")
+	wait(0.2)
+	check(data.Gems == gemsBefore + 123, "admin chat command works in Studio")
+	local tcs = game:GetService("TextChatService")
+	check(tcs:FindFirstChild("TDFA_Admin", true) ~= nil, "TextChatService command registered")
 
 	--------------------------------------------------------------------------------------
 	section("Cosmetics, settings, shop, perks")

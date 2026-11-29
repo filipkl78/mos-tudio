@@ -23,7 +23,6 @@ local player = Players.LocalPlayer
 local menus: any = {}
 local current = nil
 local currentName = nil
-local refreshPending = false
 local dim
 
 local MENU_MODULES = {
@@ -176,6 +175,10 @@ function UI.Toggle(name: string, params)
 	end
 end
 
+-- keys that change every second (income, playtime) refresh open menus at most every 2s;
+-- menus full of 3D icons can ask for a longer delay with M.RefreshDelay
+local SLOW_KEYS = { Cash = true, Stats = true, Playtime = true, Gems = true, EventTokens = true, ThrowPower = true }
+local pendingFast, pendingSlow = false, false
 local function scheduleRefresh(key)
 	local m = current
 	if not m or not m.Refresh then
@@ -184,12 +187,25 @@ local function scheduleRefresh(key)
 	if key ~= "*" and m.Keys and not m.Keys[key] then
 		return
 	end
-	if refreshPending then
-		return
+	local slow = SLOW_KEYS[key] == true
+	if slow then
+		if pendingSlow or pendingFast then
+			return
+		end
+		pendingSlow = true
+	else
+		if pendingFast then
+			return
+		end
+		pendingFast = true
 	end
-	refreshPending = true
-	task.delay(0.15, function()
-		refreshPending = false
+	local delay = slow and math.max(2, m.RefreshDelay or 0) or 0.15
+	task.delay(delay, function()
+		if slow then
+			pendingSlow = false
+		else
+			pendingFast = false
+		end
 		if current == m then
 			local ok, err = pcall(m.Refresh)
 			if not ok then

@@ -78,7 +78,7 @@ add { Id = "OrangeJuice", Name = "Orange Juice", Rarity = "Uncommon", World = 1,
 	Kind = "Carton", Liquid = c(255, 150, 30), Body = c(255, 170, 40), Cap = c(60, 170, 60), Fx = "Drops",
 	Description = "Packed with vitamin C and a little extra throwing zest." }
 add { Id = "Lemonade", Name = "Lemonade", Rarity = "Uncommon", World = 1, PriceFrac = 0.11,
-	P = 1.10, D = 1.45, R = 20, L = 1.12, RB = 0.01, V = 5,
+	P = 1.10, D = 1.45, R = 22, L = 1.12, RB = 0.01, V = 5,
 	Kind = "Glass", Liquid = c(255, 240, 120), Body = c(230, 250, 255), Cap = c(255, 230, 60), Fx = "Bubbles",
 	Description = "Sweet and sour. Its scent attracts animals from far away." }
 add { Id = "Milk", Name = "Milk", Rarity = "Rare", World = 1, PriceFrac = 0.3,

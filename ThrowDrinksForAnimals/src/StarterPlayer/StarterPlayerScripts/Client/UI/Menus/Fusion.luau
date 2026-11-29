@@ -16,7 +16,7 @@ return function(UI)
 	local Kit = require(script.Parent.Parent.MenuKit)
 	local Col = Lib.Theme.Colors
 	local root, content = UI.Window({ Name = "FusionMenu", Title = "Fusion Lab", Icon = "🧪", Color = Col.Purple })
-	local M: any = { Root = root, Keys = { Animals = true, Cash = true, Gems = true, Favorites = true } }
+	local M: any = { Root = root, RefreshDelay = 1, Keys = { Animals = true, Cash = true, Gems = true, Favorites = true } }
 	local info = Lib.DarkText({ Size = UDim2.new(1, -200, 0, 40), Text = "5 identical animals → 1 of the next tier.  Normal → Silver x6 → Golden x40 → Rainbow x250 → Cosmic x1500", TextWrapped = true, MaxText = 15, TextXAlignment = Enum.TextXAlignment.Left, Parent = content })
 	Lib.Button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(180, 42), Text = "⚡ Fuse All", Color = "Purple", OnClick = function()
 		local res = C.Data.Request("FuseAllAnimals", {})

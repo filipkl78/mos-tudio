@@ -17,7 +17,7 @@ return function(UI)
 	local Kit = require(script.Parent.Parent.MenuKit)
 	local Col = Lib.Theme.Colors
 	local root, content = UI.Window({ Name = "AnimalsMenu", Title = "Animals", Icon = "🐾", Color = Col.Green })
-	local M: any = { Root = root, Keys = { Animals = true, Favorites = true, Showcase = true, Upgrades = true, Cash = true } }
+	local M: any = { Root = root, RefreshDelay = 1, Keys = { Animals = true, Favorites = true, Showcase = true, Upgrades = true } }
 
 	local left, right = Kit.Split(content)
 	local detail = Kit.Detail(right)

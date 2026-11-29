@@ -20,7 +20,7 @@ return function(UI)
 	local Kit = require(script.Parent.Parent.MenuKit)
 	local Col = Lib.Theme.Colors
 	local root, content = UI.Window({ Name = "IndexMenu", Title = "Index", Icon = "📖", Color = Col.Blue })
-	local M: any = { Root = root, Keys = { Index = true, Collection = true } }
+	local M: any = { Root = root, RefreshDelay = 1, Keys = { Index = true, Collection = true } }
 
 	local left, right = Kit.Split(content, 0.6)
 	local detail = Kit.Detail(right)

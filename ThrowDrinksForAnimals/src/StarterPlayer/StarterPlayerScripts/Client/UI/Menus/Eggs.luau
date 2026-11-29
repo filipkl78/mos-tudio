@@ -17,7 +17,7 @@ return function(UI)
 	local Kit = require(script.Parent.Parent.MenuKit)
 	local Col = Lib.Theme.Colors
 	local root, content = UI.Window({ Name = "EggsMenu", Title = "Eggs", Icon = "🥚", Color = Col.Yellow })
-	local M: any = { Root = root, Keys = { Cash = true, Gems = true, EventTokens = true, Worlds = true } }
+	local M: any = { Root = root, RefreshDelay = 1, Keys = { Cash = true, Gems = true, EventTokens = true, Worlds = true } }
 
 	local left, right = Kit.Split(content, 0.42)
 	local list = Kit.List(left, 0)

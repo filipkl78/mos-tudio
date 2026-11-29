@@ -16,6 +16,8 @@ local function isAdmin(player: Player): boolean
 	return RunService:IsStudio() or table.find(Content.Game.Admins, player.UserId) ~= nil
 end
 
+local lastCommand = {}
+
 local function run(player: Player, msg: string)
 	local args = string.split(msg, " ")
 	if args[1] ~= "/tdfa" then
@@ -24,6 +26,12 @@ local function run(player: Player, msg: string)
 	if not isAdmin(player) then
 		return
 	end
+	-- both chat systems may deliver the same message: ignore duplicates
+	local last = lastCommand[player]
+	if last and last.Msg == msg and os.clock() - last.At < 1 then
+		return
+	end
+	lastCommand[player] = { Msg = msg, At = os.clock() }
 	local data = S.PlayerData.Get(player)
 	if not data then
 		return
@@ -73,15 +81,34 @@ function AdminService.Init(registry)
 end
 
 function AdminService.Start()
+	-- legacy chat
 	local function hook(p)
 		p.Chatted:Connect(function(msg)
 			pcall(run, p, msg)
 		end)
 	end
 	Players.PlayerAdded:Connect(hook)
+	Players.PlayerRemoving:Connect(function(p)
+		lastCommand[p] = nil
+	end)
 	for _, p in ipairs(Players:GetPlayers()) do
 		hook(p)
 	end
+	-- TextChatService (current chat): register /tdfa as a chat command
+	pcall(function()
+		local TextChatService = game:GetService("TextChatService")
+		local cmd = Instance.new("TextChatCommand")
+		cmd.Name = "TDFA_Admin"
+		cmd.PrimaryAlias = "/tdfa"
+		cmd.Triggered:Connect(function(source, message)
+			local player = Players:GetPlayerByUserId(source.UserId)
+			if player then
+				pcall(run, player, message)
+			end
+		end)
+		local folder = TextChatService:FindFirstChild("TextChatCommands")
+		cmd.Parent = folder or TextChatService
+	end)
 end
 
 return AdminService

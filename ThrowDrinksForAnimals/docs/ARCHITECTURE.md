@@ -83,3 +83,12 @@ W Studio bez dostępu do API automatycznie używany jest magazyn w pamięci.
 * Zwierzę: `AnimalConfig` → `A(world, zone, id, name, rarity, mult, trait, model, opis)`.
 * Event: skopiuj wpis w `EventConfig.Events` — lokacja, sklep, questy, jajko, zakładka Index powstają automatycznie.
 * Świat ręcznie budowany: umieść model `Workspace.Worlds.World<N>` z atrybutem `Handcrafted = true`.
+
+## Testy
+* `tests/validate_content.luau` — spójność treści i formuł.
+* `tests/balance_sim.luau` — symulacja tempa progresji (wynik w `docs/balance_sim_output.txt`).
+* `tests/integration.luau` + `tests/mock/` — emulator Roblox: instancje walidują każdą nazwę i typ
+  właściwości wg API (`tests/mock/api.luau`, generowany przez `gen_api.py` z definicji luau-lsp),
+  wirtualny zegar i scheduler `task.*`, serwisy, DataStore z serializacją JSON, most Remote'ów
+  kopiujący argumenty jak sieć. Uruchamia prawdziwe `MainServer` i `ClientMain`.
+* `tests/gen_economy_doc.luau` — generuje `docs/ECONOMY.md`.
