@@ -1,0 +1,38 @@
+        ENTRY w2 preview 5.53K base 5.5K ratio 1.01
+  8m 9s  NEW  World 2 Tropical Island  power 1.19K inc 1.2K/s animals 95/100 rb 0 | met: P 5m 2s C 8m 9s S 2m 1s z6 3m 32s | entry zone 2
+        ENTRY w3 preview 270K base 400K ratio 0.68
+22m 55s  NEW  World 3 Wild Jungle  power 12.7K inc 184K/s animals 175/175 rb 0 | met: P 13m 42s C 22m 55s S 10m 41s z6 12m 42s | entry zone 1
+        ENTRY w4 preview 18.1M base 29M ratio 0.63
+48m 31s  NEW  World 4 Frozen Kingdom  power 244K inc 16.9M/s animals 245/245 rb 0 | met: P 25m 56s C 48m 31s S 24m 56s z6 26m 26s | entry zone 1
+ 50m 1s  REBIRTH #1 (cost 1B, +2 tokens)
+58m 35s  REBIRTH #2 (cost 3B, +2 tokens)
+        ENTRY w5 preview 1.3B base 2B ratio 0.65
+ 1h 26m  NEW  World 5 Candy Land  power 5.37M inc 1.96B/s animals 310/310 rb 2 | met: P 50m 1s C 1h 26m S 57m 35s z6 58m 35s | entry zone 1
+ 1h 28m  REBIRTH #3 (cost 150B, +3 tokens)
+ 1h 38m  REBIRTH #4 (cost 450B, +3 tokens)
+        ENTRY w6 preview 185B base 140B ratio 1.32
+ 2h 13m  NEW  World 6 Desert Empire  power 59.7M inc 161B/s animals 380/380 rb 4 | met: P 1h 27m C 2h 13m S 1h 38m z6 1h 28m | entry zone 2
+ 2h 15m  REBIRTH #5 (cost 23T, +5 tokens)
+ 2h 28m  REBIRTH #6 (cost 68T, +5 tokens)
+ 3h 12m  REBIRTH #7 (cost 3.3Qa, +5 tokens)
+        ENTRY w7 preview 7.35T base 10T ratio 0.74
+  4h 9m  NEW  World 7 Volcano World  power 538M inc 9.99T/s animals 445/445 rb 7 | met: P 2h 13m C 4h 9m S 2h 15m z6 2h 14m | entry zone 1
+ 4h 19m  REBIRTH #8 (cost 9.8Qa, +6 tokens)
+ 6h 15m  REBIRTH #9 (cost 380Qa, +7 tokens)
+ 8h 30m  REBIRTH #10 (cost 1.1Qi, +7 tokens)
+        ENTRY w8 preview 683T base 700T ratio 0.98
+ 9h 38m  NEW  World 8 Cyber City  power 22.3B inc 1.18Qa/s animals 510/510 rb 10 | met: P 4h 9m C 9h 38m S 4h 10m z6 4h 10m | entry zone 1
+        [10h] world 8, power 311B, cash 3.58Qi, income 4.98Qa/s, animals 520/520, species 95, rebirths 10
+ 11h 5m  REBIRTH #11 (cost 30Qi, +8 tokens)
+        ENTRY w9 preview 10.9Qa base 50Qa ratio 0.22
+ 13h 5m  NEW  World 9 Galaxy World  power 883B inc 61.4Qa/s animals 570/570 rb 11 | met: P 9h 38m C 13h 5m S 9h 39m z6 9h 38m | entry zone 1
+13h 17m  REBIRTH #12 (cost 90Qi, +9 tokens)
+14h 59m  REBIRTH #13 (cost 2Sx, +10 tokens)
+17h 37m  REBIRTH #14 (cost 6Sx, +10 tokens)
+        ENTRY w10 preview 2.5Qi base 3.6Qi ratio 0.70
+18h 36m  NEW  World 10 Divine Realm  power 15.5T inc 3.29Qi/s animals 625/625 rb 14 | met: P 13h 6m C 18h 36m S 13h 7m z6 13h 6m | entry zone 1
+        [20h] world 10, power 20.6Qa, cash 5.24Sx, income 3.45Qi/s, animals 645/645, species 123, rebirths 14
+        [30h] world 10, power 173Qa, cash 55.5Sx, income 2.9Qi/s, animals 660/660, species 124, rebirths 14
+30h 26m  REBIRTH #15 (cost 60Sx, +11 tokens)
+        [40h] world 10, power 169Qa, cash 55.9Sx, income 3.66Qi/s, animals 710/710, species 124, rebirths 15
+Species discovered: 124 / 176
