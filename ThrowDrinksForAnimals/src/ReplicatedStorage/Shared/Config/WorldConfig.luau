@@ -18,7 +18,7 @@ WorldConfig.LobbyHubHalf = 170
 WorldConfig.FieldStart = 30 -- studs in front of the hub edge where the field begins
 WorldConfig.WorldSpacing = 2600
 WorldConfig.SecretDepth = -380
-WorldConfig.ThrowPadRadius = 34 -- server side tolerance (studs) to allow throws
+WorldConfig.ThrowPadRadius = 24 -- server side tolerance (studs) to allow throws (pad radius 19 + 5)
 WorldConfig.ZoneDistanceMultipliers = { 0, 1, 2.4, 4.5, 8, 13 }
 WorldConfig.ZoneNames = { "Meadow Edge", "Near Field", "Mid Field", "Far Field", "Deep Wilds", "The Edge" }
 
