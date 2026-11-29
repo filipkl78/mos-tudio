@@ -95,7 +95,7 @@ A(1, 4, "CloverUnicorn", "Clover Unicorn", "Secret", 1.0, "Luck", { T = "Quad", 
 ------------------------------------------------------------------------------------------
 -- WORLD 2 : TROPICAL ISLAND
 ------------------------------------------------------------------------------------------
-A(2, 1, "Crab", "Crab", "Common", 1.0, "Value", { T = "Bug", C1 = c(240, 70, 50), C2 = c(255, 180, 140), S = 0.7, X = { "Claws" } }, "Scuttles sideways toward spilled drinks.")
+A(2, 1, "Crab", "Crab", "Common", 1.0, "Value", { T = "Bug", C1 = c(240, 70, 50), C2 = c(200, 45, 35), S = 0.7, X = { "Claws" } }, "Scuttles sideways toward spilled drinks.")
 A(2, 1, "Seagull", "Seagull", "Common", 1.1, "Distance", { T = "Bird", C1 = c(245, 245, 250), C2 = c(150, 155, 165), S = 0.8, Beak = c(255, 200, 60) }, "Steals anything that flies.")
 A(2, 2, "Turtle", "Turtle", "Common", 1.25, "Cash", { T = "Quad", C1 = c(120, 190, 90), C2 = c(90, 140, 60), S = 0.85, Ears = "None", Tail = "Short", Legs = 0.4, Snout = 0.3, X = { "Shell" } }, "Slow but very valuable.")
 A(2, 2, "Flamingo", "Flamingo", "Uncommon", 1.0, "Luck", { T = "Bird", C1 = c(255, 130, 170), C2 = c(255, 190, 210), S = 1.1, Legs = 2.2, Neck = 1.2, Beak = c(40, 40, 40) }, "Stands on one leg next to the drink.")

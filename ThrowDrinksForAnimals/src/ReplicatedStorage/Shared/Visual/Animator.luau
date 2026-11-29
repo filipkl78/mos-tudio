@@ -33,12 +33,15 @@ local function compute(rig, state: string, t: number, speed)
 	if kind == "Serpent" then
 		local amp = walk and u * 0.35 or u * 0.12
 		local f = walk and 7 or 2
+		-- celebrating serpents rear up: the front segments rise with the head (never detach)
+		local rear = state == "Celebrate" and abs(sin(t * 6)) * u * 0.8 or 0
+		local lift = { 0.72, 0.42, 0.16 }
 		for i = 1, 7 do
-			a["Seg" .. i] = CFrame.new(sin(t * f - i * 0.9) * amp, 0, 0)
+			a["Seg" .. i] = CFrame.new(sin(t * f - i * 0.9) * amp, rear * (lift[i] or 0), 0)
 		end
 		local headYaw = sin(t * f + 0.9) * 0.25
-		local headPitch = state == "Drink" and 0.5 + sin(t * 10) * 0.1 or 0
-		a.Head = CFrame.new(sin(t * f + 0.9) * amp * 0.5, state == "Celebrate" and abs(sin(t * 6)) * u * 0.8 or 0, 0) * ANG(-headPitch, headYaw, 0)
+		local headPitch = state == "Drink" and 0.5 + sin(t * 10) * 0.1 or (rear > 0 and -0.25 or 0)
+		a.Head = CFrame.new(sin(t * f + 0.9) * amp * 0.5, rear, 0) * ANG(-headPitch, headYaw, 0)
 		return a, rootOff
 	end
 
@@ -90,8 +93,17 @@ local function compute(rig, state: string, t: number, speed)
 	end
 
 	if kind == "Bird" then
-		local airborne = state ~= "Drink" and state ~= "Sit"
-		flap = airborne and sin(t * (walk and 20 or 6)) * (walk and 0.9 or 0.25) or 0
+		-- wings are modelled folded: flap >= 0 opens them (small flutter at rest, full beats in flight)
+		local flying = walk or state == "Fly"
+		if state == "Drink" or state == "Sit" then
+			flap = 0
+		elseif flying then
+			flap = 0.75 + sin(t * 18) * 0.7
+		elseif state == "Celebrate" then
+			flap = 0.9 + sin(t * 14) * 0.5
+		else
+			flap = 0.05 + abs(sin(t * 1.7)) * 0.08
+		end
 		if walk then
 			rootOff = rootOff * CFrame.new(0, u * 0.6 + sin(t * 10) * u * 0.1, 0)
 			legAmp = 0.2

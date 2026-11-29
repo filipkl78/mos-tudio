@@ -7,6 +7,7 @@
 local Fx = require(script.Parent.Fx)
 
 local ModelFactory = {}
+local NEON_ACCENTS -- filled further below
 
 local SMOOTH = Enum.Material.SmoothPlastic
 local MATERIALS = {
@@ -105,7 +106,11 @@ local function finalize(rig)
 	return rig
 end
 
+-- "Neon" creatures keep a shaded body; their accents glow instead (see NEON_ACCENTS)
 local function mat(m)
+	if m and m.Mat == "Neon" then
+		return SMOOTH
+	end
 	return m and MATERIALS[m.Mat] or SMOOTH
 end
 
@@ -228,6 +233,27 @@ local function snout(rig, g: string, headCF: CFrame, hs: number, m)
 	end
 end
 
+-- two-wedge beak (upper + lower mandible) pointing forward (-Z) from faceCF
+local function beak(rig, g: string, faceCF: CFrame, hs: number, color: Color3, scale)
+	scale = scale or 1
+	local k = math.sqrt(scale)
+	local w, h, l = hs * 0.26 * k, hs * 0.14 * k, hs * 0.36 * scale
+	local base = faceCF * CFrame.new(0, 0, -l * 0.5)
+	add(rig, g, newPart("Wedge", Vector3.new(w, h, l), color), base * CFrame.new(0, h * 0.5, 0), "Beak")
+	add(rig, g, newPart("Wedge", Vector3.new(w * 0.85, h * 0.8, l * 0.8), darker(color, 0.15)), base * CFrame.new(0, -h * 0.4, l * 0.1) * CFrame.Angles(0, 0, math.pi), "Beak")
+end
+
+-- a continuous chain of cylinders (tails): each segment starts where the previous one ended
+local function chain(rig, g: string, startCF: CFrame, segs: number, segLen: number, width: number, bend: number, colorAt, mm)
+	local cf = startCF
+	for i = 1, segs do
+		local w = width * (1 - (i - 1) / segs * 0.35)
+		add(rig, g, newPart("Cyl", Vector3.new(segLen + w * 0.7, w, w), colorAt(i), mm), cf * CFrame.new(0, 0, segLen * 0.5) * CFrame.Angles(0, math.pi / 2, 0), "TailSeg")
+		cf = cf * CFrame.new(0, 0, segLen) * CFrame.Angles(bend, 0, 0)
+	end
+	return cf
+end
+
 local function tail(rig, tailCF: CFrame, u: number, m)
 	local t = m.Tail or "Short"
 	local c1, c2 = m.C1, m.C2
@@ -240,15 +266,18 @@ local function tail(rig, tailCF: CFrame, u: number, m)
 		add(rig, "Tail", newPart("Ball", Vector3.new(u * 0.2, u * 0.2, u * 0.25), c1, mm), tailCF * CFrame.new(0, 0, u * 0.08))
 	elseif t == "Puff" then
 		add(rig, "Tail", newPart("Ball", Vector3.new(u * 0.3, u * 0.3, u * 0.3), c2), tailCF * CFrame.new(0, 0, u * 0.1))
-	elseif t == "Long" or t == "Thin" or t == "Ringed" then
-		local w = t == "Thin" and u * 0.07 or u * 0.12
-		local angle = t == "Thin" and -0.9 or 0.6
-		local cf = tailCF * CFrame.Angles(angle, 0, 0)
-		for i = 1, 4 do
-			local col = (t == "Ringed" and i % 2 == 0) and c2 or c1
-			add(rig, "Tail", newPart("Cyl", Vector3.new(u * 0.22, w, w), col, mm), cf * CFrame.new(0, 0, u * (0.1 + (i - 1) * 0.19)) * CFrame.Angles(0, math.pi / 2, 0))
-			cf = cf * CFrame.Angles(0.12, 0, 0)
-		end
+	elseif t == "Long" or t == "Ringed" then
+		-- S-curve: leaves the body pointing back/down, then curls upwards
+		local ringed = t == "Ringed"
+		chain(rig, "Tail", tailCF * CFrame.Angles(ringed and 0.2 or 0.55, 0, 0), 5, u * 0.18, u * (ringed and 0.13 or 0.11), ringed and -0.36 or -0.32, function(i)
+			return (ringed and i % 2 == 0) and c2 or c1
+		end, mm)
+	elseif t == "Thin" then
+		-- thin hanging tail with a tuft (rhino, elephant, boar, camel...)
+		local tip = chain(rig, "Tail", tailCF * CFrame.Angles(1.0, 0, 0), 3, u * 0.16, u * 0.06, -0.12, function()
+			return c1
+		end, mm)
+		add(rig, "Tail", newPart("Ball", Vector3.new(u * 0.12, u * 0.12, u * 0.16), darker(c1, 0.35), mm), tip, "Tuft")
 	elseif t == "Fluffy" then
 		local cf = tailCF * CFrame.Angles(0.7, 0, 0) * CFrame.new(0, 0, u * 0.35)
 		add(rig, "Tail", newPart("Ball", Vector3.new(u * 0.32, u * 0.32, u * 0.75), c1, mm), cf)
@@ -395,9 +424,11 @@ local function bodyFeatures(rig, g: string, bodyCF: CFrame, size: Vector3, m)
 	end
 	if has("Cracks") or has("Circuits") then
 		local cc = has("Circuits") and (m.C3 or c2) or c2
-		for i = 0, 5 do
-			local a = i / 6 * math.pi * 2
-			add(rig, g, newPart("Block", Vector3.new(sx * 0.06, sy * 0.4, sz * 0.06), cc, Enum.Material.Neon), bodyCF * CFrame.new(math.cos(a) * sx * 0.49, math.sin(a) * sy * 0.3, (i - 2.5) * sz * 0.12) * CFrame.Angles(0, 0, a), "Crack")
+		for i = 0, 6 do
+			local a = -1.25 + (i % 4) * 0.83 -- around the top and sides (0 = top)
+			local zz = (i - 3) * sz * 0.12
+			local yaw = (i % 2 == 0) and 0.5 or -0.5
+			add(rig, g, newPart("Ball", Vector3.new(sx * 0.07, sy * 0.06, sz * 0.3), cc, Enum.Material.Neon), bodyCF * CFrame.new(math.sin(a) * sx * 0.47, math.cos(a) * sy * 0.47, zz) * CFrame.Angles(0, 0, -a) * CFrame.Angles(0, yaw, 0), "Crack")
 		end
 	end
 	if has("Stars") then
@@ -440,6 +471,18 @@ local function wings(rig, bodyCF: CFrame, size: Vector3, m, kind: string)
 	local wc = bat and darker(m.C2, 0.1) or m.C2:Lerp(WHITE, 0.4)
 	local span = size.X * (kind == "Dragon" and 1.6 or 1.1)
 	local sets = extra and 2 or 1
+	-- feathered wings: folded along the body for birds (Animator flaps them open),
+	-- raised up and out for winged quadrupeds / bipeds (pegasus, griffin, angel)
+	local folded = kind == "Bird"
+	local spread = folded and 0 or 0.45
+	local wingMain, wingTip
+	if folded then
+		wingMain = (m.Mat == "Neon" or m.Mat == "Glass") and m.C1 or darker(m.C1, 0.1)
+		wingTip = m.C3 or m.C2
+	else
+		wingMain = m.C2:Lerp(WHITE, 0.5)
+		wingTip = WHITE:Lerp(m.C2, 0.2)
+	end
 	for set = 1, sets do
 		for _, side in ipairs({ -1, 1 }) do
 			local name = side < 0 and "WingL" or "WingR"
@@ -447,14 +490,42 @@ local function wings(rig, bodyCF: CFrame, size: Vector3, m, kind: string)
 				name ..= "2"
 			end
 			local pivot = bodyCF * CFrame.new(side * size.X * 0.38, size.Y * 0.25, -size.Z * 0.05 + (set - 1) * size.Z * 0.28)
+			if not bat then
+				local py = folded and size.Y * 0.22 or size.Y * 0.32
+				local pz = -size.Z * 0.1 + (set - 1) * size.Z * 0.25
+				if kind == "Biped" then
+					-- angel wings grow from the upper back, behind the shoulders
+					py, pz = size.Y * 0.28, size.Z * 0.3 + (set - 1) * size.Z * 0.1
+				end
+				pivot = bodyCF * CFrame.new(side * size.X * (kind == "Biped" and 0.22 or 0.36), py, pz) * CFrame.Angles(0, 0, side * (spread + (set - 1) * 0.35))
+			end
 			group(rig, name, "Body", pivot)
 			if bat then
-				add(rig, name, newPart("Wedge", Vector3.new(size.Z * 0.05, span * 0.55, span), wc), pivot * CFrame.new(side * span * 0.5, span * 0.05, 0) * CFrame.Angles(0, side * math.pi / 2, -side * 1.35), "Wing")
-				add(rig, name, newPart("Cyl", Vector3.new(span, size.Z * 0.07, size.Z * 0.07), darker(m.C1, 0.2)), pivot * CFrame.new(side * span * 0.5, span * 0.2, 0), "WingBone")
+				-- leathery wing: arm bone along the leading edge, membrane behind it, two finger bones
+				local wf = pivot * CFrame.Angles(0, 0, side * 0.35)
+				local bone = darker(m.C1, 0.2)
+				local bw = math.max(size.Z * 0.07, 0.05)
+				add(rig, name, newPart("Cyl", Vector3.new(span, bw, bw), bone), wf * CFrame.new(side * span * 0.5, 0, 0), "WingBone")
+				add(rig, name, newPart("Ball", Vector3.new(span * 0.98, math.max(span * 0.035, 0.05), span * 0.62), wc, nil, 0.05), wf * CFrame.new(side * span * 0.5, -bw * 0.3, span * 0.27), "Wing")
+				local wrist = Vector3.new(side * span * 0.62, 0, 0)
+				for _, tip in ipairs({ Vector3.new(side * span * 0.25, 0, span * 0.52), Vector3.new(side * span * 0.9, 0, span * 0.42) }) do
+					local a, b = (wf * CFrame.new(wrist)).Position, (wf * CFrame.new(tip)).Position
+					add(rig, name, newPart("Cyl", Vector3.new((b - a).Magnitude, bw * 0.6, bw * 0.6), bone), CFrame.lookAt(a:Lerp(b, 0.5), b) * CFrame.Angles(0, math.pi / 2, 0), "WingBone")
+				end
+				add(rig, name, newPart("Wedge", Vector3.new(bw * 0.8, bw * 2.4, bw * 2), bone), wf * CFrame.new(side * span, bw, 0), "WingClaw")
 			else
-				local wcf = pivot * CFrame.new(side * span * 0.45, 0, size.Z * 0.1) * CFrame.Angles(0, 0, side * 0.2)
-				add(rig, name, newPart("Ball", Vector3.new(span, size.Y * 0.12, size.Z * 0.65), wc, mat(m)), wcf, "Wing")
-				add(rig, name, newPart("Ball", Vector3.new(span * 0.6, size.Y * 0.1, size.Z * 0.4), WHITE:Lerp(wc, 0.4)), wcf * CFrame.new(side * span * 0.1, size.Y * 0.03, size.Z * 0.12), "Feathers")
+				local wl = size.Z * (folded and 0.9 or 1.05)
+				local wh = size.Y * (folded and 0.62 or 0.85)
+				local th = math.max(size.X * 0.1, 0.06)
+				local wcf
+				if folded then
+					wcf = pivot * CFrame.new(side * size.X * 0.1, -wh * 0.4, wl * 0.15) * CFrame.Angles(-0.35, 0, 0)
+				else
+					-- raised and swept back over the body (pegasus / griffin / angel wings)
+					wcf = pivot * CFrame.new(side * size.X * 0.12, wh * 0.3, wl * 0.24) * CFrame.Angles(kind == "Biped" and -1.0 or -0.6, 0, 0)
+				end
+				add(rig, name, newPart("Ball", Vector3.new(th, wh, wl), wingMain, mat(m)), wcf, "Wing")
+				add(rig, name, newPart("Ball", Vector3.new(th * 0.9, wh * 0.55, wl * 0.72), wingTip, mat(m)), wcf * CFrame.new(side * th * 0.2, -wh * 0.26, wl * 0.2), "Feathers")
 			end
 		end
 	end
@@ -492,13 +563,20 @@ local function buildQuad(rig, m, u, dragon)
 		local mid = neckBase:Lerp(headCF, 0.5)
 		add(rig, "Head", newPart("Cyl", Vector3.new(len, hs * 0.42, hs * 0.42), m.C1, mm), CFrame.lookAt(mid.Position, headCF.Position) * CFrame.Angles(0, math.pi / 2, 0), "Neck")
 	end
-	add(rig, "Head", newPart("Ball", Vector3.new(hs, hs * 0.92, hs * 0.95), m.C1, mm), headCF, "HeadMain")
-	snout(rig, "Head", headCF, hs, m)
-	eyes(rig, "Head", headCF, hs, m)
-	ears(rig, "Head", headCF, hs, m)
-	horns(rig, "Head", headCF, hs, m)
+	if m.X and table.find(m.X, "Headless") then
+		-- no head: a ghostly flame burns above the neck
+		local flame = add(rig, "Head", newPart("Ball", Vector3.new(hs * 0.7, hs * 0.9, hs * 0.7), m.C2, Enum.Material.Neon, 0.15), headCF * CFrame.new(0, -hs * 0.1, 0), "HeadFlame")
+		flame:SetAttribute("Fx", "Fire")
+		add(rig, "Head", newPart("Ball", Vector3.new(hs * 0.4, hs * 0.55, hs * 0.4), Color3.fromRGB(255, 240, 150), Enum.Material.Neon), headCF * CFrame.new(0, -hs * 0.05, 0), "HeadFlame")
+	else
+		add(rig, "Head", newPart("Ball", Vector3.new(hs, hs * 0.92, hs * 0.95), m.C1, mm), headCF, "HeadMain")
+		snout(rig, "Head", headCF, hs, m)
+		eyes(rig, "Head", headCF, hs, m)
+		ears(rig, "Head", headCF, hs, m)
+		horns(rig, "Head", headCF, hs, m)
+	end
 	if m.Beak then
-		add(rig, "Head", newPart("Wedge", Vector3.new(hs * 0.3, hs * 0.3, hs * 0.5), m.Beak), headCF * CFrame.new(0, -hs * 0.08, -hs * 0.6) * CFrame.Angles(math.pi / 2 + 0.3, 0, 0), "Beak")
+		beak(rig, "Head", headCF * CFrame.new(0, -hs * 0.08, -hs * 0.42), hs, m.Beak, 1.1)
 	end
 	if dragon then
 		for _, side in ipairs({ -1, 1 }) do
@@ -554,7 +632,7 @@ local function buildBiped(rig, m, u)
 	group(rig, "Head", "Body", neckBase)
 	add(rig, "Head", newPart("Ball", Vector3.new(hs, hs * 0.95, hs * 0.9), m.C1, mm), headCF, "HeadMain")
 	if m.Beak then
-		add(rig, "Head", newPart("Wedge", Vector3.new(hs * 0.3, hs * 0.25, hs * 0.4), m.Beak), headCF * CFrame.new(0, -hs * 0.1, -hs * 0.55) * CFrame.Angles(math.pi / 2 + 0.3, 0, 0), "Beak")
+		beak(rig, "Head", headCF * CFrame.new(0, -hs * 0.1, -hs * 0.4), hs, m.Beak, 1)
 	else
 		add(rig, "Head", newPart("Ball", Vector3.new(hs * 0.55, hs * 0.38, hs * 0.3), m.C2, mm), headCF * CFrame.new(0, -hs * 0.15, -hs * 0.38), "Muzzle")
 		add(rig, "Head", newPart("Ball", Vector3.new(hs * 0.15, hs * 0.1, hs * 0.08), BLACK), headCF * CFrame.new(0, -hs * 0.08, -hs * 0.53), "Nose")
@@ -604,7 +682,7 @@ local function buildBird(rig, m, u)
 	add(rig, "Head", newPart("Ball", Vector3.new(hs, hs, hs), m.C1, mm), headCF, "HeadMain")
 	local x = m.X or {}
 	local beakScale = table.find(x, "BigBeak") and 2.2 or 1
-	add(rig, "Head", newPart("Wedge", Vector3.new(hs * 0.3 * beakScale ^ 0.5, hs * 0.3 * beakScale ^ 0.5, hs * 0.45 * beakScale), m.Beak or Color3.fromRGB(255, 180, 50)), headCF * CFrame.new(0, -hs * 0.05, -hs * (0.45 + 0.2 * beakScale)) * CFrame.Angles(math.pi / 2 + 0.25, 0, 0), "Beak")
+	beak(rig, "Head", headCF * CFrame.new(0, -hs * 0.06, -hs * 0.4), hs, m.Beak or Color3.fromRGB(255, 180, 50), beakScale)
 	eyes(rig, "Head", headCF, hs, m)
 	ears(rig, "Head", headCF, hs, m)
 	headFeatures(rig, "Head", headCF, hs, m)
@@ -643,6 +721,14 @@ local function buildFish(rig, m, u)
 	add(rig, "Body", newPart("Ball", Vector3.new(bw * 0.85, bh * 0.55, bl * 0.85), m.C2, mm), bodyCF * CFrame.new(0, -bh * 0.22, 0), "Belly")
 	local headCF = bodyCF * CFrame.new(0, bh * 0.1, -bl * 0.32)
 	local hs = math.min(bw, bh) * 0.9
+	if ray then
+		hs = u * 0.42
+		headCF = bodyCF * CFrame.new(0, bh * 0.25, -bl * 0.36)
+		for _, side in ipairs({ -1, 1 }) do
+			add(rig, "Body", newPart("Ball", Vector3.new(bw * 0.5, bh * 0.5, bl * 0.5), m.C1, mm), bodyCF * CFrame.new(side * bw * 0.4, bh * 0.08, bl * 0.12) * CFrame.Angles(0, side * 0.35, side * 0.22), "WingTip")
+			add(rig, "Body", newPart("Ball", Vector3.new(u * 0.12, u * 0.1, u * 0.38), darker(m.C1, 0.15), mm), bodyCF * CFrame.new(side * bw * 0.13, 0, -bl * 0.5) * CFrame.Angles(0, side * 0.2, 0), "Fin")
+		end
+	end
 	if seahorse then
 		headCF = bodyCF * CFrame.new(0, bh * 0.5, -bl * 0.25)
 		add(rig, "Body", newPart("Ball", Vector3.new(hs * 0.8, hs * 0.8, hs * 1.2), m.C1, mm), headCF * CFrame.Angles(0.5, 0, 0), "HeadMain")
@@ -753,7 +839,7 @@ local function buildBug(rig, m, u)
 	local bodyCF = CFrame.new(0, u * 0.38, 0)
 	group(rig, "Body", "Root", bodyCF)
 	add(rig, "Body", newPart("Ball", Vector3.new(bw, bh, bl), m.C1, mm), bodyCF, "Torso")
-	add(rig, "Body", newPart("Ball", Vector3.new(bw * 0.8, bh * 0.4, bl * 0.8), m.C2, mm), bodyCF * CFrame.new(0, bh * 0.3, 0), "Back")
+	add(rig, "Body", newPart("Ball", Vector3.new(bw * 0.86, bh * 0.62, bl * 0.84), m.C2, mm), bodyCF * CFrame.new(0, bh * 0.22, 0.02 * bl), "Back")
 	local hs = u * 0.45
 	local headCF = bodyCF * CFrame.new(0, bh * 0.1, -bl * 0.5)
 	group(rig, "Head", "Body", headCF)
@@ -772,10 +858,14 @@ local function buildBug(rig, m, u)
 		end
 		if table.find(x, "Claws") then
 			local name = side < 0 and "ArmL" or "ArmR"
-			local pivot = bodyCF * CFrame.new(side * bw * 0.35, 0, -bl * 0.45)
+			local pivot = bodyCF * CFrame.new(side * bw * 0.36, -bh * 0.05, -bl * 0.36)
 			group(rig, name, "Body", pivot)
-			add(rig, name, newPart("Cyl", Vector3.new(u * 0.45, u * 0.12, u * 0.12), m.C1, mm), pivot * CFrame.Angles(0, side * 0.6, 0) * CFrame.new(0, 0, -u * 0.2) * CFrame.Angles(0, math.pi / 2, 0), "ClawArm")
-			add(rig, name, newPart("Ball", Vector3.new(u * 0.32, u * 0.2, u * 0.4), m.C1, mm), pivot * CFrame.new(side * u * 0.25, 0, -u * 0.45), "Claw")
+			local clawPos = (pivot * CFrame.new(side * u * 0.2, u * 0.06, -u * 0.4)).Position
+			local dir = (clawPos - pivot.Position).Unit
+			add(rig, name, newPart("Cyl", Vector3.new((clawPos - pivot.Position).Magnitude, u * 0.11, u * 0.11), m.C1, mm), CFrame.lookAt(pivot.Position:Lerp(clawPos, 0.5), clawPos) * CFrame.Angles(0, math.pi / 2, 0), "ClawArm")
+			local ccf = CFrame.lookAt(clawPos, clawPos + dir)
+			add(rig, name, newPart("Ball", Vector3.new(u * 0.3, u * 0.17, u * 0.42), m.C1, mm), ccf * CFrame.new(0, -u * 0.03, -u * 0.14), "Claw")
+			add(rig, name, newPart("Ball", Vector3.new(u * 0.2, u * 0.12, u * 0.32), darker(m.C1, 0.12), mm), ccf * CFrame.new(0, u * 0.09, -u * 0.16) * CFrame.Angles(0.35, 0, 0), "Claw")
 		end
 	end
 	if table.find(x, "Stinger") then
@@ -876,6 +966,12 @@ function ModelFactory.ApplyRarity(rig, rarityName: string, rarityColor: Color3, 
 	end
 end
 
+-- parts that glow on creatures with Mat = "Neon"
+NEON_ACCENTS = {
+	Belly = true, Feathers = true, TailFeathers = true, Crest = true, Mane = true, Stripe = true, Spot = true,
+	Crack = true, Tuft = true, Horn = true, WingClaw = true, Fin = true, Dorsal = true, Wing = false,
+}
+
 -- particle tags placed by builders (flame tails, jetpacks)
 local function applyTaggedFx(rig, noFx)
 	if noFx then
@@ -911,6 +1007,24 @@ function ModelFactory.BuildCreature(def, unitScale: number, opts)
 	local builder = BUILDERS[m.T] or BUILDERS.Quad
 	builder(rig, m, u)
 	finalize(rig)
+	local x = m.X or {}
+	if m.Mat == "Neon" then
+		for _, p in ipairs(rig.AllParts) do
+			if NEON_ACCENTS[p.Name] then
+				p.Material = Enum.Material.Neon
+			end
+		end
+	end
+	if table.find(x, "Glow") and not opts.NoFx then
+		local body = bodyPart(rig)
+		if body then
+			local light = Instance.new("PointLight")
+			light.Color = m.C2 or m.C1
+			light.Range = u * 4
+			light.Brightness = 1.2
+			light.Parent = body
+		end
+	end
 	applyTaggedFx(rig, opts.NoFx)
 	-- rest pose
 	local Animator = require(script.Parent.Animator)
@@ -975,11 +1089,13 @@ function ModelFactory.BuildDrink(def, opts)
 	end
 	if kind == "Bottle" or kind == "MilkBottle" then
 		local wide = kind == "MilkBottle" and 1.25 or 1
-		P("Cyl", Vector3.new(0.8, 0.5 * wide, 0.5 * wide), body, glass, 0.35, CFrame.new(0, -0.15, 0) * VERT, "Body")
-		P("Cyl", Vector3.new(0.6, 0.44 * wide, 0.44 * wide), liquid, liqMat, 0.05, CFrame.new(0, -0.22, 0) * VERT, "Liquid")
-		P("Cyl", Vector3.new(0.25, 0.52 * wide, 0.52 * wide), label, SMOOTH, 0, CFrame.new(0, -0.1, 0) * VERT, "Label")
-		P("Cyl", Vector3.new(0.28, 0.24, 0.24), body, glass, 0.35, CFrame.new(0, 0.38, 0) * VERT, "Neck")
-		P("Cyl", Vector3.new(0.12, 0.28, 0.28), cap, SMOOTH, 0, CFrame.new(0, 0.55, 0) * VERT, "Cap")
+		P("Cyl", Vector3.new(0.7, 0.5 * wide, 0.5 * wide), body, glass, 0.35, CFrame.new(0, -0.2, 0) * VERT, "Body")
+		P("Ball", Vector3.new(0.5 * wide, 0.36, 0.5 * wide), body, glass, 0.35, CFrame.new(0, 0.15, 0), "Shoulder")
+		P("Cyl", Vector3.new(0.6, 0.44 * wide, 0.44 * wide), liquid, liqMat, 0.05, CFrame.new(0, -0.24, 0) * VERT, "Liquid")
+		P("Ball", Vector3.new(0.44 * wide, 0.26, 0.44 * wide), liquid, liqMat, 0.05, CFrame.new(0, 0.06, 0), "Liquid")
+		P("Cyl", Vector3.new(0.3, 0.52 * wide, 0.52 * wide), label, SMOOTH, 0, CFrame.new(0, -0.22, 0) * VERT, "Label")
+		P("Cyl", Vector3.new(0.26, 0.22, 0.22), body, glass, 0.35, CFrame.new(0, 0.38, 0) * VERT, "Neck")
+		P("Cyl", Vector3.new(0.12, 0.27, 0.27), cap, SMOOTH, 0, CFrame.new(0, 0.55, 0) * VERT, "Cap")
 	elseif kind == "Carton" then
 		P("Block", Vector3.new(0.5, 0.7, 0.5), body, SMOOTH, 0, CFrame.new(0, -0.15, 0), "Body")
 		P("Block", Vector3.new(0.52, 0.25, 0.52), label, SMOOTH, 0, CFrame.new(0, -0.1, 0), "Label")
@@ -1024,7 +1140,7 @@ function ModelFactory.BuildDrink(def, opts)
 		P("Wedge", Vector3.new(0.35, 0.12, 0.2), cap, SMOOTH, 0, CFrame.new(-0.12, 0.45, 0), "Umbrella")
 	elseif kind == "Chalice" then
 		P("Ball", Vector3.new(0.65, 0.45, 0.65), body, Enum.Material.Foil, 0, CFrame.new(0, 0.12, 0), "Bowl")
-		P("Cyl", Vector3.new(0.04, 0.55, 0.55), liquid, Enum.Material.Neon, 0, CFrame.new(0, 0.3, 0) * VERT, "Liquid")
+		P("Cyl", Vector3.new(0.04, 0.44, 0.44), liquid, Enum.Material.Neon, 0, CFrame.new(0, 0.28, 0) * VERT, "Liquid")
 		P("Cyl", Vector3.new(0.45, 0.12, 0.12), body, Enum.Material.Foil, 0, CFrame.new(0, -0.22, 0) * VERT, "Stem")
 		P("Cyl", Vector3.new(0.06, 0.4, 0.4), body, Enum.Material.Foil, 0, CFrame.new(0, -0.45, 0) * VERT, "Base")
 		P("Ball", Vector3.new(0.1, 0.1, 0.1), cap, Enum.Material.Neon, 0, CFrame.new(0, 0.12, -0.32), "Gem")
@@ -1042,7 +1158,12 @@ function ModelFactory.BuildDrink(def, opts)
 	elseif kind == "Orb" then
 		P("Ball", Vector3.new(0.75, 0.75, 0.75), body, glass, 0.5, CFrame.new(0, 0, 0), "Body")
 		P("Ball", Vector3.new(0.45, 0.45, 0.45), liquid, Enum.Material.Neon, 0, CFrame.new(0, 0, 0), "Liquid")
-		P("Cyl", Vector3.new(0.04, 1.0, 1.0), cap, Enum.Material.Neon, 0.3, CFrame.new(0, 0, 0) * CFrame.Angles(0.4, 0, 0) * VERT, "Ring")
+		-- orbiting ring made of short tangent segments (no torus primitive in Roblox)
+		local ringCF = CFrame.Angles(0.45, 0, 0.2)
+		for i = 0, 13 do
+			local a = i / 14 * math.pi * 2
+			P("Cyl", Vector3.new(0.24, 0.05, 0.05), cap, Enum.Material.Neon, 0.1, ringCF * CFrame.new(math.cos(a) * 0.52, 0, math.sin(a) * 0.52) * CFrame.Angles(0, -a + math.pi / 2, 0), "Ring")
+		end
 		P("Cyl", Vector3.new(0.12, 0.25, 0.25), cap, Enum.Material.Foil, 0, CFrame.new(0, 0.42, 0) * VERT, "Cap")
 	else
 		P("Cyl", Vector3.new(0.8, 0.5, 0.5), body, glass, 0.3, CFrame.new() * VERT, "Body")

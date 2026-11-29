@@ -1,0 +1,13 @@
+{
+  "name": "tdfa-preview",
+  "private": true,
+  "type": "module",
+  "description": "Visual preview renderer for Throw Drinks For Animals (renders exported models and UI with three.js + Playwright)",
+  "dependencies": {
+    "@fontsource/fredoka-one": "^5.3.0",
+    "@fontsource/montserrat": "^5.3.0",
+    "@fontsource/noto-color-emoji": "^5.3.2",
+    "emoji-datasource-google": "^16.0.0",
+    "three": "0.160.0"
+  }
+}

@@ -11,14 +11,26 @@ local VERT = CFrame.Angles(0, 0, math.pi / 2)
 
 local function P(parent, shape, size, cf, color, material, opts)
 	local p
+	local collide = opts and opts.Collide
 	if shape == "Wedge" then
 		p = Instance.new("WedgePart")
 	else
 		p = Instance.new("Part")
-		if shape == "Ball" then
+		-- Roblox balls/cylinders are always round: non-uniform decorative ones become meshes
+		local ellipse = (shape == "Ball" and (math.abs(size.X - size.Y) > 0.01 or math.abs(size.X - size.Z) > 0.01))
+			or (shape == "Cyl" and math.abs(size.Y - size.Z) > 0.01)
+		if ellipse and not collide then
+			local m = Instance.new("SpecialMesh")
+			m.MeshType = Enum.MeshType.Sphere
+			m.Parent = p
+		elseif shape == "Ball" then
 			p.Shape = Enum.PartType.Ball
+			local d = math.min(size.X, size.Y, size.Z)
+			size = Vector3.new(d, d, d)
 		elseif shape == "Cyl" then
 			p.Shape = Enum.PartType.Cylinder
+			local d = math.min(size.Y, size.Z)
+			size = Vector3.new(size.X, d, d)
 		end
 	end
 	p.Anchored = true

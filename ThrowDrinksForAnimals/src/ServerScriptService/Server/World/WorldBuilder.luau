@@ -33,10 +33,21 @@ local function P(parent, shape, size, cf, color, material, collide, extra)
 		p = Instance.new("WedgePart")
 	else
 		p = Instance.new("Part")
-		if shape == "Ball" then
+		-- Roblox balls/cylinders are always round: non-uniform decorative ones become meshes
+		local ellipse = (shape == "Ball" and (math.abs(size.X - size.Y) > 0.01 or math.abs(size.X - size.Z) > 0.01))
+			or (shape == "Cyl" and math.abs(size.Y - size.Z) > 0.01)
+		if ellipse and collide ~= true then
+			local m = Instance.new("SpecialMesh")
+			m.MeshType = Enum.MeshType.Sphere
+			m.Parent = p
+		elseif shape == "Ball" then
 			p.Shape = Enum.PartType.Ball
+			local d = math.min(size.X, size.Y, size.Z)
+			size = Vector3.new(d, d, d)
 		elseif shape == "Cyl" then
 			p.Shape = Enum.PartType.Cylinder
+			local d = math.min(size.Y, size.Z)
+			size = Vector3.new(size.X, d, d)
 		end
 	end
 	p.Anchored = true
@@ -687,6 +698,245 @@ local function buildGround(parent, area, pal, material)
 end
 
 ------------------------------------------------------------------------------------------
+-- Hub dressing: tiled floor, centre fountain with a giant drink, planters, flags, gym floor
+------------------------------------------------------------------------------------------
+local WHITE = Color3.new(1, 1, 1)
+
+local function planter(parent, pos: Vector3, pal, rng, kind)
+	local m = model(parent, "Planter")
+	local wood = pal.Trunk or Color3.fromRGB(120, 82, 50)
+	P(m, "Block", Vector3.new(8, 2.4, 8), CFrame.new(pos + Vector3.new(0, 1.7, 0)), pal.HubTrim:Lerp(wood, 0.5), Enum.Material.WoodPlanks, true)
+	P(m, "Block", Vector3.new(7, 0.4, 7), CFrame.new(pos + Vector3.new(0, 2.95, 0)), (pal.Ground or Color3.fromRGB(90, 160, 70)):Lerp(Color3.new(0, 0, 0), 0.35), Enum.Material.Ground)
+	local leaves = pal.Leaves or Color3.fromRGB(70, 160, 70)
+	if kind == 1 then
+		-- round shrub
+		P(m, "Ball", Vector3.new(6.5, 5, 6.5), CFrame.new(pos + Vector3.new(0, 5.2, 0)), leaves, Enum.Material.Grass)
+		P(m, "Ball", Vector3.new(4, 3.4, 4), CFrame.new(pos + Vector3.new(1, 7, -0.6)), pal.Leaves2 or leaves, Enum.Material.Grass)
+	else
+		-- flowers
+		local colors = { pal.Accent, Color3.fromRGB(255, 110, 150), WHITE, Color3.fromRGB(170, 120, 255) }
+		for i = 1, 7 do
+			local fp = pos + Vector3.new(rng:NextNumber(-2.6, 2.6), 0, rng:NextNumber(-2.6, 2.6))
+			P(m, "Cyl", Vector3.new(1.6, 0.25, 0.25), CFrame.new(fp + Vector3.new(0, 3.9, 0)) * VERT, Color3.fromRGB(70, 150, 60), SMOOTH)
+			P(m, "Ball", Vector3.new(1.3, 1.3, 1.3), CFrame.new(fp + Vector3.new(0, 4.8, 0)), colors[(i % #colors) + 1], SMOOTH)
+		end
+		P(m, "Ball", Vector3.new(6, 1.6, 6), CFrame.new(pos + Vector3.new(0, 3.3, 0)), leaves, Enum.Material.Grass)
+	end
+	return m
+end
+
+local function flagPole(parent, pos: Vector3, color: Color3, facing: number)
+	local m = model(parent, "Flag")
+	P(m, "Cyl", Vector3.new(18, 0.6, 0.6), CFrame.new(pos + Vector3.new(0, 9, 0)) * VERT, Color3.fromRGB(230, 230, 235), Enum.Material.Metal)
+	P(m, "Ball", Vector3.new(1.2, 1.2, 1.2), CFrame.new(pos + Vector3.new(0, 18.4, 0)), Color3.fromRGB(255, 210, 80), Enum.Material.Foil)
+	local cf = CFrame.new(pos) * CFrame.Angles(0, facing, 0)
+	P(m, "Block", Vector3.new(0.2, 4.5, 6), cf * CFrame.new(0, 15.2, 3.2), color, Enum.Material.Fabric)
+	P(m, "Block", Vector3.new(0.22, 1, 6), cf * CFrame.new(0, 13.3, 3.2), WHITE, Enum.Material.Fabric)
+	return m
+end
+
+local function bench(parent, cf: CFrame, pal)
+	local m = model(parent, "Bench")
+	local wood = pal.Trunk or Color3.fromRGB(140, 95, 60)
+	P(m, "Block", Vector3.new(7, 0.5, 2.2), cf * CFrame.new(0, 2, 0), wood, Enum.Material.WoodPlanks, true)
+	P(m, "Block", Vector3.new(7, 1.6, 0.4), cf * CFrame.new(0, 3.4, 1.1) * CFrame.Angles(-0.15, 0, 0), wood, Enum.Material.WoodPlanks)
+	for _, x in ipairs({ -3, 3 }) do
+		P(m, "Block", Vector3.new(0.5, 2, 2), cf * CFrame.new(x, 0.9, 0), Color3.fromRGB(60, 60, 70), Enum.Material.Metal)
+	end
+	return m
+end
+
+local function signatureDrink(world)
+	local list = Content.Drink.GetByWorld(world.Id)
+	-- the rarest drink sold in this world is the statue
+	return list[#list] or list[1]
+end
+
+local function fountain(parent, world, pos: Vector3)
+	local pal = world.Palette
+	local m = model(parent, "Fountain")
+	local stone = pal.Hub:Lerp(Color3.fromRGB(150, 150, 160), 0.45)
+	P(m, "Cyl", Vector3.new(2.6, 34, 34), CFrame.new(pos + Vector3.new(0, 1.3, 0)) * VERT, stone, Enum.Material.Marble, true)
+	P(m, "Cyl", Vector3.new(0.6, 30, 30), CFrame.new(pos + Vector3.new(0, 2.4, 0)) * VERT, pal.Water or Color3.fromRGB(80, 170, 235), Enum.Material.Glass, false, { Transparency = 0.15 })
+	P(m, "Cyl", Vector3.new(7, 9, 9), CFrame.new(pos + Vector3.new(0, 5, 0)) * VERT, stone, Enum.Material.Marble, true)
+	P(m, "Cyl", Vector3.new(1, 11, 11), CFrame.new(pos + Vector3.new(0, 8.9, 0)) * VERT, pal.HubTrim, SMOOTH)
+	-- water jets
+	for i = 0, 5 do
+		local a = i / 6 * math.pi * 2
+		local jp = pos + Vector3.new(math.cos(a) * 11, 0, math.sin(a) * 11)
+		P(m, "Cyl", Vector3.new(4, 0.9, 0.9), CFrame.new(jp + Vector3.new(0, 4, 0)) * VERT, (pal.Water or Color3.fromRGB(80, 170, 235)):Lerp(WHITE, 0.4), Enum.Material.Glass, false, { Transparency = 0.35 })
+		P(m, "Ball", Vector3.new(1.6, 1.6, 1.6), CFrame.new(jp + Vector3.new(0, 6.2, 0)), WHITE, Enum.Material.Glass, false, { Transparency = 0.3 })
+	end
+	-- the giant signature drink of this world
+	local def = signatureDrink(world)
+	if def then
+		local statue = ModelFactory.BuildDrink(def, { Scale = 9, NoFx = true })
+		statue.Name = "GiantDrink"
+		for _, d in ipairs(statue:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.CastShadow = true
+			end
+		end
+		statue:PivotTo(CFrame.new(pos + Vector3.new(0, 9.4 + 0.65 * 9, 0)) * CFrame.Angles(0, math.rad(30), 0))
+		statue.Parent = m
+		local plate = P(m, "Block", Vector3.new(12, 2.4, 0.6), CFrame.new(pos + Vector3.new(0, 5.6, -4.7)) * CFrame.Angles(0, math.pi, 0), pal.HubTrim, SMOOTH)
+		surfaceText(plate, Enum.NormalId.Back, string.upper(def.Name), WHITE)
+	end
+	return m
+end
+
+local function dressHub(root, world, layout)
+	local O = world.Origin
+	local pal = world.Palette
+	local h = world.HubHalf
+	local deco = model(root, "HubDecor")
+	local rng = Random.new(world.Id * 131)
+	-- tiled floor (thin plates over the concrete base, the gaps read as grout lines)
+	local tile = 20
+	local n = math.floor(h * 2 / tile)
+	local off = -n * tile / 2 + tile / 2
+	local c1, c2 = pal.Hub, pal.Hub:Lerp(pal.HubTrim, 0.16)
+	for i = 0, n - 1 do
+		for j = 0, n - 1 do
+			P(deco, "Block", Vector3.new(tile - 0.5, 0.2, tile - 0.5), CFrame.new(O + Vector3.new(off + i * tile, 0.58, off + j * tile)), (i + j) % 2 == 0 and c1 or c2, SMOOTH)
+		end
+	end
+	-- centre fountain with benches
+	fountain(deco, world, O)
+	for k = 0, 3 do
+		local a = k / 4 * math.pi * 2 + math.pi / 4
+		local bp = O + Vector3.new(math.cos(a) * 26, 0.5, math.sin(a) * 26)
+		bench(deco, CFrame.lookAt(bp, O + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, math.pi, 0), pal)
+	end
+	-- planters and flags along the three walls (field side stays open)
+	local k = 0
+	for z = -h + 16, h - 12, 28 do
+		for _, side in ipairs({ -1, 1 }) do
+			k += 1
+			local pos = O + Vector3.new(side * (h - 5), 0, z)
+			if k % 3 == 0 then
+				flagPole(deco, pos, k % 2 == 0 and pal.Accent or pal.HubTrim, side < 0 and 0 or math.pi)
+			else
+				planter(deco, pos, pal, rng, k % 2)
+			end
+		end
+	end
+	for x = -h + 16, h - 16, 28 do
+		if math.abs(x) > 34 then -- keep the gate clear
+			k += 1
+			local pos = O + Vector3.new(x, 0, -h + 5)
+			if k % 3 == 0 then
+				flagPole(deco, pos, k % 2 == 0 and pal.Accent or pal.HubTrim, math.pi / 2)
+			else
+				planter(deco, pos, pal, rng, k % 2)
+			end
+		end
+	end
+	-- gym floor under the training stations
+	local stations = Training.Stations[world.Id]
+	if stations and #stations > 0 then
+		local first = Training.LocalPosition(world, 1)
+		local last = Training.LocalPosition(world, #stations)
+		local zc = (first.Z + last.Z) / 2
+		local len = math.abs(last.Z - first.Z) + 30
+		P(deco, "Block", Vector3.new(30, 0.25, len), CFrame.new(O + Vector3.new(first.X, 0.72, zc)), Color3.fromRGB(55, 58, 70), Enum.Material.Rubber)
+		P(deco, "Block", Vector3.new(30.8, 0.2, len + 0.8), CFrame.new(O + Vector3.new(first.X, 0.66, zc)), pal.HubTrim, SMOOTH)
+		local sign = P(deco, "Block", Vector3.new(1, 5, 18), CFrame.new(O + Vector3.new(first.X - 17, 8, zc)), Color3.fromRGB(45, 45, 55), SMOOTH)
+		for _, dz in ipairs({ -8, 8 }) do
+			P(deco, "Block", Vector3.new(0.8, 10, 0.8), CFrame.new(O + Vector3.new(first.X - 17, 5, zc + dz)), Color3.fromRGB(90, 95, 110), Enum.Material.Metal)
+		end
+		surfaceText(sign, Enum.NormalId.Right, "💪 GYM", pal.HubTrim)
+	end
+	return deco
+end
+
+------------------------------------------------------------------------------------------
+-- Field lane fences and the horizon (keeps the world from ending in a flat edge)
+------------------------------------------------------------------------------------------
+local function fieldFence(root, world)
+	local O = world.Origin
+	local pal = world.Palette
+	local fence = model(root, "FieldFence")
+	local z0 = world.HubHalf + World.FieldStart
+	local z1 = z0 + World.FieldLength()
+	local fw = World.FieldWidth
+	local post = pal.HubTrim:Lerp(WHITE, 0.55)
+	for _, side in ipairs({ -1, 1 }) do
+		local x = side * (fw / 2 + 1.5)
+		for z = z0, z1, 26 do
+			P(fence, "Block", Vector3.new(1.2, 4.2, 1.2), CFrame.new(O + Vector3.new(x, 2.1, z)), post, SMOOTH, true)
+			P(fence, "Block", Vector3.new(1.5, 0.5, 1.5), CFrame.new(O + Vector3.new(x, 4.4, z)), pal.HubTrim, SMOOTH)
+		end
+		for zone = 1, World.ZoneCount do
+			local zs = z0 + (zone - 1) * World.ZoneLength
+			local zc = zs + World.ZoneLength / 2
+			for _, y in ipairs({ 1.6, 3.3 }) do
+				P(fence, "Block", Vector3.new(0.5, 0.5, World.ZoneLength), CFrame.new(O + Vector3.new(x, y, zc)), post, SMOOTH)
+			end
+		end
+	end
+	return fence
+end
+
+local HORIZON = {
+	Green = { "Hill", "Hill", "Mountain" }, Tropical = { "Hill", "Mountain" }, Jungle = { "Hill", "Mountain" },
+	Frozen = { "Mountain", "Mountain" }, Candy = { "Hill" }, Desert = { "Dune", "Mountain" },
+	Volcano = { "Mountain" }, Cyber = { "Tower" }, Galaxy = { "Asteroid" }, Divine = { "CloudBank" },
+}
+
+local function horizon(root, world, area)
+	local O = world.Origin
+	local pal = world.Palette
+	local m = model(root, "Horizon")
+	local rng = Random.new(world.Id * 7907)
+	local kinds = HORIZON[world.Theme] or { "Hill" }
+	local rock = pal.Rock or Color3.fromRGB(150, 150, 160)
+	local function piece(pos: Vector3, size: number)
+		local kind = kinds[rng:NextInteger(1, #kinds)]
+		if kind == "Hill" then
+			P(m, "Ball", Vector3.new(size * 1.6, size * 0.7, size * 1.3), CFrame.new(pos), (pal.Ground2 or pal.Ground):Lerp(pal.Leaves or pal.Ground, 0.3), world.GroundMaterial)
+			P(m, "Ball", Vector3.new(size * 0.9, size * 0.95, size * 0.8), CFrame.new(pos + Vector3.new(size * 0.25, 0, 0)), pal.Ground:Lerp(pal.Leaves2 or pal.Ground, 0.4), world.GroundMaterial)
+		elseif kind == "Mountain" then
+			local snow = world.Theme == "Frozen" or world.Theme == "Green" or world.Theme == "Jungle"
+			local lava = world.Theme == "Volcano"
+			P(m, "Ball", Vector3.new(size * 1.5, size * 1.7, size * 1.3), CFrame.new(pos), rock, Enum.Material.Slate)
+			P(m, "Ball", Vector3.new(size * 0.8, size * 1.25, size * 0.75), CFrame.new(pos + Vector3.new(size * 0.1, size * 0.45, 0)), rock:Lerp(Color3.new(0, 0, 0), 0.12), Enum.Material.Slate)
+			if snow then
+				P(m, "Ball", Vector3.new(size * 0.42, size * 0.4, size * 0.4), CFrame.new(pos + Vector3.new(size * 0.1, size * 1.02, 0)), Color3.fromRGB(250, 252, 255), Enum.Material.Snow)
+			elseif lava then
+				P(m, "Ball", Vector3.new(size * 0.3, size * 0.18, size * 0.3), CFrame.new(pos + Vector3.new(size * 0.1, size * 1.05, 0)), Color3.fromRGB(255, 120, 30), NEON)
+			end
+		elseif kind == "Dune" then
+			P(m, "Ball", Vector3.new(size * 2, size * 0.55, size * 1.2), CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0), pal.Ground2 or pal.Ground, Enum.Material.Sand)
+		elseif kind == "Tower" then
+			for i = 0, 2 do
+				local hgt = size * rng:NextNumber(1.2, 2.6)
+				local bp = pos + Vector3.new(rng:NextNumber(-size, size) * 0.6, hgt / 2, rng:NextNumber(-size, size) * 0.4)
+				P(m, "Block", Vector3.new(size * 0.35, hgt, size * 0.35), CFrame.new(bp), Color3.fromRGB(30, 32, 48), SMOOTH)
+				P(m, "Block", Vector3.new(size * 0.36, 1.5, size * 0.36), CFrame.new(bp + Vector3.new(0, hgt * (0.2 + i * 0.12), 0)), pal.Accent, NEON)
+			end
+		elseif kind == "Asteroid" then
+			P(m, "Ball", Vector3.new(size, size * 0.8, size * 0.9), CFrame.new(pos + Vector3.new(0, size * rng:NextNumber(0.4, 1.6), 0)) * CFrame.Angles(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0), rock, Enum.Material.Slate)
+		elseif kind == "CloudBank" then
+			for i = 0, 2 do
+				P(m, "Ball", Vector3.new(size * 1.2, size * 0.5, size * 0.8), CFrame.new(pos + Vector3.new((i - 1) * size * 0.7, size * 0.15 + i % 2 * size * 0.12, 0)), Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic)
+			end
+		end
+	end
+	local w = area.Width
+	for z = area.ZMin, area.ZMax, 150 do
+		for _, side in ipairs({ -1, 1 }) do
+			piece(O + Vector3.new(side * (w + rng:NextNumber(10, 70)), 0, z + rng:NextNumber(-40, 40)), rng:NextNumber(90, 160))
+		end
+	end
+	for x = -w, w, 150 do
+		piece(O + Vector3.new(x + rng:NextNumber(-30, 30), 0, area.ZMax + rng:NextNumber(20, 80)), rng:NextNumber(90, 160))
+		piece(O + Vector3.new(x + rng:NextNumber(-30, 30), 0, area.ZMin - rng:NextNumber(20, 80)), rng:NextNumber(90, 160))
+	end
+	return m
+end
+
+------------------------------------------------------------------------------------------
 -- World assembly
 ------------------------------------------------------------------------------------------
 local function buildHub(parent, world, layout)
@@ -733,10 +983,15 @@ local function buildHub(parent, world, layout)
 	else
 		P(hub, "Cyl", Vector3.new(0.5, 12, 12), CFrame.new(sp + Vector3.new(0, 0.7, 0)) * VERT, pal.Accent, NEON, false, { Transparency = 0.5 })
 	end
-	-- world name banner
-	local banner = P(hub, "Block", Vector3.new(40, 8, 1), CFrame.new(O + Vector3.new(0, 20, h - 4)) * CFrame.Angles(0, math.pi, 0), pal.HubTrim, SMOOTH)
-	surfaceText(banner, Enum.NormalId.Front, "WORLD " .. world.Id .. " · " .. string.upper(world.Name), Color3.new(1, 1, 1))
-	surfaceText(banner, Enum.NormalId.Back, "WORLD " .. world.Id .. " · " .. string.upper(world.Name), Color3.new(1, 1, 1))
+	-- world name banners on both side walls (kept out of the throwing view)
+	for _, side in ipairs({ -1, 1 }) do
+		local bp = O + Vector3.new(side * (h - 1), 0, h * 0.42)
+		for _, dz in ipairs({ -19, 19 }) do
+			P(hub, "Block", Vector3.new(1.6, 20, 1.6), CFrame.new(bp + Vector3.new(0, 10, dz)), pal.HubTrim, SMOOTH, true)
+		end
+		local banner = P(hub, "Block", Vector3.new(1, 8, 40), CFrame.new(bp + Vector3.new(0, 15.5, 0)), pal.HubTrim, SMOOTH)
+		surfaceText(banner, side < 0 and Enum.NormalId.Right or Enum.NormalId.Left, "WORLD " .. world.Id .. " · " .. string.upper(world.Name), Color3.new(1, 1, 1))
+	end
 	return hub
 end
 
@@ -788,6 +1043,10 @@ function WorldBuilder.BuildWorld(world)
 		FieldStart = world.HubHalf + World.FieldStart, FieldEnd = fieldEnd,
 	}
 	buildGround(root, area, pal, world.GroundMaterial)
+	dressHub(root, world, layout)
+	fieldFence(root, world)
+	horizon(root, world, area)
+	task.wait()
 	buildScenery(root, world, world.Decor, pal, world.Id * 7919, area)
 	buildSecrets(root, world)
 	-- invisible boundary walls

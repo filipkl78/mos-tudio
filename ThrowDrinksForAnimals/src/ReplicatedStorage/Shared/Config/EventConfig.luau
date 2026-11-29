@@ -40,7 +40,7 @@ EventConfig.Events = {
 			{ Id = "BatPup", Name = "Bat Pup", Rarity = "Uncommon", Zone = 2, Trait = "Luck", M = { T = "Bird", C1 = c(60, 40, 70), C2 = c(255, 140, 30), S = 0.7, Ears = "Pointy", X = { "BatWings" } } },
 			{ Id = "GhostFox", Name = "Ghost Fox", Rarity = "Epic", Zone = 3, Trait = "Crit", M = { T = "Quad", C1 = c(230, 240, 255), C2 = c(140, 255, 200), S = 0.9, Ears = "Pointy", Tail = "Fluffy", Mat = "Glass", X = { "GlowEyes", "Glow" } } },
 			{ Id = "SkeletonDog", Name = "Skeleton Dog", Rarity = "Legendary", Zone = 4, Trait = "Power", M = { T = "Quad", C1 = c(240, 235, 220), C2 = c(30, 30, 30), S = 1.0, Ears = "Pointy", Tail = "Thin", Snout = 0.7, X = { "GlowEyes" } } },
-			{ Id = "HeadlessHorse", Name = "Headless Horse", Rarity = "Mythical", Zone = 4, Trait = "Distance", M = { T = "Quad", C1 = c(30, 25, 35), C2 = c(255, 120, 30), S = 1.5, Ears = "Pointy", Tail = "Flame", Legs = 1.4, Neck = 0.9, X = { "Mane", "Glow" } } },
+			{ Id = "HeadlessHorse", Name = "Headless Horse", Rarity = "Mythical", Zone = 4, Trait = "Distance", M = { T = "Quad", C1 = c(30, 25, 35), C2 = c(255, 120, 30), S = 1.5, Ears = "Pointy", Tail = "Flame", Legs = 1.4, Neck = 0.9, X = { "Mane", "Glow", "Headless" } } },
 			{ Id = "PumpkinKing", Name = "The Pumpkin King", Rarity = "Secret", Zone = 4, Trait = "Cash", M = { T = "Biped", C1 = c(255, 130, 20), C2 = c(40, 30, 40), S = 1.6, Ears = "None", Tail = "None", X = { "Crown", "Cape", "GlowEyes", "Glow" } } },
 		},
 		Egg = { Id = "SpookyEgg", Name = "Spooky Egg", Cost = 250, Colors = { c(255, 130, 30), c(60, 40, 70) }, Pets = {
@@ -144,7 +144,7 @@ EventConfig.Events = {
 			{ Id = "WatermelonSplash", Name = "Watermelon Splash", Rarity = "Mythical", Cost = 600, P = 1.2, D = 1.9, R = 24, L = 1.8, RB = 0.06, V = 8, Kind = "Glass", Liquid = c(255, 70, 90), Body = c(80, 200, 90), Cap = c(30, 30, 30), Fx = "Drops" },
 		},
 		Animals = {
-			{ Id = "BeachCrab", Name = "Sunbathing Crab", Rarity = "Common", Zone = 1, Trait = "Value", M = { T = "Bug", C1 = c(255, 110, 70), C2 = c(255, 200, 150), S = 0.7, X = { "Claws", "Sunglasses" } } },
+			{ Id = "BeachCrab", Name = "Sunbathing Crab", Rarity = "Common", Zone = 1, Trait = "Value", M = { T = "Bug", C1 = c(255, 110, 70), C2 = c(220, 70, 45), S = 0.7, X = { "Claws", "Sunglasses" } } },
 			{ Id = "SurfPenguin", Name = "Surfing Penguin", Rarity = "Uncommon", Zone = 2, Trait = "Distance", M = { T = "Biped", C1 = c(30, 30, 40), C2 = c(255, 255, 255), S = 0.75, Beak = c(255, 170, 40), X = { "Sunglasses" } } },
 			{ Id = "CoolDolphin", Name = "Cool Dolphin", Rarity = "Epic", Zone = 3, Trait = "Luck", M = { T = "Fish", C1 = c(80, 170, 255), C2 = c(230, 240, 255), S = 1.2, X = { "DorsalFin", "Sunglasses" } } },
 			{ Id = "TikiTurtle", Name = "Tiki Turtle", Rarity = "Legendary", Zone = 4, Trait = "Cash", M = { T = "Quad", C1 = c(90, 200, 120), C2 = c(255, 160, 60), S = 1.1, Ears = "None", Legs = 0.4, X = { "Shell", "Glow" } } },

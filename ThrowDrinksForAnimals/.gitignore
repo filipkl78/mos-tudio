@@ -1,2 +1,4 @@
 sourcemap.json
 *.lock
+tests/preview/node_modules/
+tests/preview/out/

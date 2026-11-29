@@ -83,7 +83,7 @@ egg { Id = "MeadowEgg", Name = "Meadow Egg", World = 1, Currency = "Cash", CostF
 egg { Id = "BeachEgg", Name = "Beach Egg", World = 2, Currency = "Cash", CostFrac = 0.012, Colors = { c(255, 220, 140), c(60, 200, 230) },
 	PetList = {
 		{ "Starfish", "Starfish", "Common", { Cash = 1 }, { T = BL, C1 = c(255, 140, 80), C2 = c(255, 200, 120), X = { "Star" } }, 40 },
-		{ "Crabby", "Crabby", "Common", { Training = 1 }, { T = "Bug", C1 = c(255, 90, 60), C2 = c(255, 180, 140), X = { "Claws" } }, 30 },
+		{ "Crabby", "Crabby", "Common", { Training = 1 }, { T = "Bug", C1 = c(255, 90, 60), C2 = c(210, 55, 40), X = { "Claws" } }, 30 },
 		{ "PufferFish", "Puffer Fish", "Uncommon", { Luck = 1 }, { T = F, C1 = c(255, 230, 120), C2 = c(255, 255, 220), X = { "Spikes" } }, 17 },
 		{ "SeaTurtle", "Sea Turtle", "Rare", { Range = 1 }, { T = Q, C1 = c(110, 200, 140), C2 = c(80, 150, 100), Ears = "None", Legs = 0.4, X = { "Shell" } }, 9 },
 		{ "Octopus", "Octopus", "Epic", { Cash = 1.2 }, { T = BL, C1 = c(200, 90, 220), C2 = c(255, 170, 240), X = { "Tentacles" } }, 3.4 },

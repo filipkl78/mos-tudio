@@ -21,6 +21,19 @@ WorldConfig.SecretDepth = -380
 WorldConfig.ThrowPadRadius = 24 -- server side tolerance (studs) to allow throws (pad radius 19 + 5)
 WorldConfig.ZoneDistanceMultipliers = { 0, 1, 2.4, 4.5, 8, 13 }
 WorldConfig.ZoneNames = { "Meadow Edge", "Near Field", "Mid Field", "Far Field", "Deep Wilds", "The Edge" }
+-- themed zone names per world (falls back to ZoneNames)
+WorldConfig.ThemeZoneNames = {
+	Green = { "Meadow Edge", "Flower Field", "Oak Grove", "Misty Hills", "Deep Wilds", "The Edge" },
+	Tropical = { "Sunny Shore", "Palm Beach", "Coral Coast", "Lagoon", "Volcano Bay", "Paradise Point" },
+	Jungle = { "Jungle Gate", "Fern Valley", "Vine Maze", "Ancient Ruins", "Temple Grounds", "Heart of the Jungle" },
+	Frozen = { "Frost Gate", "Snowy Field", "Ice Plains", "Glacier Pass", "Blizzard Peaks", "Frozen Throne" },
+	Candy = { "Sugar Gate", "Lollipop Lane", "Gumdrop Hills", "Chocolate River", "Cupcake Town", "Candy Castle" },
+	Desert = { "Oasis Gate", "Dune Sea", "Cactus Flats", "Pyramid Road", "Pharaoh Valley", "Golden Sands" },
+	Volcano = { "Ash Gate", "Ember Fields", "Lava Flows", "Obsidian Rift", "Magma Core", "Inferno Peak" },
+	Cyber = { "Data Gate", "Neon Streets", "Circuit Park", "Server Farm", "Mainframe", "The Grid" },
+	Galaxy = { "Launch Pad", "Moon Base", "Asteroid Belt", "Nebula", "Black Hole", "Edge of Space" },
+	Divine = { "Heaven's Gate", "Cloud Gardens", "Golden Steps", "Angel Plaza", "Celestial Hall", "Infinity" },
+}
 
 -- Distance (meters) at which zone 2 starts, per world. Zone k starts at Base * ZoneDistanceMultipliers[k].
 -- Tuned by tests/balance_sim.luau
@@ -309,7 +322,7 @@ for id, world in ipairs(WorldConfig.Worlds) do
 	for z = 1, WorldConfig.ZoneCount do
 		world.Zones[z] = {
 			Index = z,
-			Name = WorldConfig.ZoneNames[z],
+			Name = (WorldConfig.ThemeZoneNames[world.Theme] or WorldConfig.ZoneNames)[z] or WorldConfig.ZoneNames[z],
 			Start = world.DistanceBase * WorldConfig.ZoneDistanceMultipliers[z],
 			-- cash multiplier of the drink "value" when landing in this zone
 			ValueMult = 1 + (z - 1) * 0.6,

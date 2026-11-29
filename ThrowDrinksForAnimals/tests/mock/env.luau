@@ -385,6 +385,70 @@ local DEFAULTS = {
 	SurfaceGui = { Face = nil },
 	Beam = { Enabled = true },
 }
+-- Roblox defaults that differ from "first enum item / zero" (matter for rendering fidelity)
+do
+	local E = Enum
+	local white = C3.new(1, 1, 1)
+	local function merge(cls, t)
+		DEFAULTS[cls] = DEFAULTS[cls] or {}
+		for k, v in pairs(t) do
+			DEFAULTS[cls][k] = v
+		end
+	end
+	merge("BasePart", { Material = E.Material.Plastic, CastShadow = true, TopSurface = E.SurfaceType.Smooth, BottomSurface = E.SurfaceType.Smooth })
+	merge("Part", { Shape = E.PartType.Block })
+	merge("SpawnLocation", { Shape = E.PartType.Block })
+	merge("SpecialMesh", { Scale = V3.new(1, 1, 1), MeshType = E.MeshType.Head })
+	merge("GuiObject", {
+		BackgroundColor3 = C3.fromRGB(163, 162, 165), BorderColor3 = C3.fromRGB(27, 42, 53), BorderSizePixel = 1,
+		ZIndex = 1, AnchorPoint = roblox.Vector2.zero, Active = false, Interactable = true,
+	})
+	for _, cls in ipairs({ "TextLabel", "TextButton", "TextBox" }) do
+		merge(cls, {
+			TextColor3 = C3.fromRGB(27, 42, 53), TextSize = 14, Font = E.Font.Legacy,
+			TextXAlignment = E.TextXAlignment.Center, TextYAlignment = E.TextYAlignment.Center,
+			TextStrokeColor3 = C3.new(0, 0, 0), LineHeight = 1, MaxVisibleGraphemes = -1,
+		})
+	end
+	merge("TextButton", { AutoButtonColor = true })
+	merge("ImageButton", { AutoButtonColor = true })
+	for _, cls in ipairs({ "ImageLabel", "ImageButton" }) do
+		merge(cls, { ImageColor3 = white, ImageTransparency = 0, ScaleType = E.ScaleType.Stretch, SliceScale = 1 })
+	end
+	merge("ScrollingFrame", {
+		ScrollBarThickness = 12, ScrollingDirection = E.ScrollingDirection.XY, ScrollingEnabled = true,
+		CanvasSize = roblox.UDim2.new(0, 0, 2, 0), ScrollBarImageColor3 = white, ScrollBarImageTransparency = 0,
+		ElasticBehavior = E.ElasticBehavior.WhenScrollable, VerticalScrollBarInset = E.ScrollBarInset.None,
+		HorizontalScrollBarInset = E.ScrollBarInset.None, AutomaticCanvasSize = E.AutomaticSize.None,
+		ClipsDescendants = true,
+	})
+	merge("UIListLayout", {
+		FillDirection = E.FillDirection.Vertical, SortOrder = E.SortOrder.LayoutOrder,
+		HorizontalAlignment = E.HorizontalAlignment.Left, VerticalAlignment = E.VerticalAlignment.Top,
+		Padding = roblox.UDim.new(0, 0),
+	})
+	merge("UIGridLayout", {
+		FillDirection = E.FillDirection.Horizontal, SortOrder = E.SortOrder.LayoutOrder,
+		HorizontalAlignment = E.HorizontalAlignment.Left, VerticalAlignment = E.VerticalAlignment.Top,
+		CellSize = roblox.UDim2.fromOffset(100, 100), CellPadding = roblox.UDim2.fromOffset(5, 5),
+		StartCorner = E.StartCorner.TopLeft, FillDirectionMaxCells = 0,
+	})
+	merge("UICorner", { CornerRadius = roblox.UDim.new(0, 8) })
+	merge("UIStroke", { Color = C3.new(0, 0, 0), Transparency = 0, ApplyStrokeMode = E.ApplyStrokeMode.Contextual, LineJoinMode = E.LineJoinMode.Round })
+	merge("UIGradient", { Color = roblox.ColorSequence.new(white), Transparency = roblox.NumberSequence.new(0), Enabled = true })
+	merge("UITextSizeConstraint", { MaxTextSize = 100, MinTextSize = 1 })
+	merge("UISizeConstraint", { MinSize = roblox.Vector2.zero, MaxSize = roblox.Vector2.new(math.huge, math.huge) })
+	merge("UIAspectRatioConstraint", { AspectRatio = 1, AspectType = E.AspectType.FitWithinMaxSize, DominantAxis = E.DominantAxis.Width })
+	merge("ScreenGui", { DisplayOrder = 0, ZIndexBehavior = E.ZIndexBehavior.Sibling, ScreenInsets = E.ScreenInsets.CoreUISafeInsets })
+	merge("BillboardGui", { MaxDistance = math.huge, LightInfluence = 1 })
+	merge("SurfaceGui", { PixelsPerStud = 50, SizingMode = E.SurfaceGuiSizingMode.FixedSize, LightInfluence = 1 })
+	merge("PointLight", { Range = 8, Brightness = 1, Color = white })
+	merge("SpotLight", { Range = 16, Brightness = 1, Color = white, Angle = 90 })
+	merge("SurfaceLight", { Range = 16, Brightness = 1, Color = white, Angle = 90 })
+	merge("ViewportFrame", { ImageColor3 = white, ImageTransparency = 0, Ambient = C3.fromRGB(200, 200, 200), LightColor = C3.fromRGB(140, 140, 140), LightDirection = V3.new(-1, -1, -1) })
+	merge("Camera", { FieldOfView = 70 })
+	merge("Model", { ModelStreamingMode = E.ModelStreamingMode.Default })
+end
 
 local function defaultFor(class, key, ptype)
 	local c = class
@@ -1492,12 +1556,32 @@ local mockOs = setmetatable({
 	end,
 }, { __index = os })
 
+-- Lune 0.8.9's CFrame.lookAt returns a transposed rotation whenever the look direction has a
+-- Z component; scripts get a CFrame table with a correct lookAt (Roblox semantics).
+local CFrameShim = setmetatable({}, { __index = roblox.CFrame })
+function CFrameShim.lookAt(at, target, up)
+	up = up or roblox.Vector3.new(0, 1, 0)
+	local look = target - at
+	if look.Magnitude < 1e-9 then
+		return roblox.CFrame.new(at)
+	end
+	look = look.Unit
+	local right = look:Cross(up)
+	if right.Magnitude < 1e-6 then
+		right = look:Cross(roblox.Vector3.new(0, 0, look.Y > 0 and 1 or -1))
+	end
+	right = right.Unit
+	local up2 = right:Cross(look).Unit
+	return roblox.CFrame.fromMatrix(at, right, up2, -look)
+end
+Env.CFrame = CFrameShim
+
 local function makeEnv(scriptInst)
 	local env
 	env = {
 		script = scriptInst, game = game, workspace = workspace, Workspace = workspace,
 		Instance = Instance, Enum = Enum, task = task, typeof = mockTypeof,
-		Vector3 = roblox.Vector3, Vector2 = roblox.Vector2, CFrame = roblox.CFrame, Color3 = roblox.Color3,
+		Vector3 = roblox.Vector3, Vector2 = roblox.Vector2, CFrame = CFrameShim, Color3 = roblox.Color3,
 		UDim2 = roblox.UDim2, UDim = roblox.UDim, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence,
 		NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, ColorSequence = roblox.ColorSequence,
 		ColorSequenceKeypoint = roblox.ColorSequenceKeypoint, Rect = roblox.Rect, Font = roblox.Font, BrickColor = roblox.BrickColor,
