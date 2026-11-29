@@ -84,7 +84,8 @@ end
 -- local offset of station s inside a world hub (left side of the hub)
 function TrainingConfig.LocalPosition(world, s: number): Vector3
 	local half = world.HubHalf
-	return Vector3.new(-half + 34, 0, -half + 40 + (s - 1) * 36)
+	local startZ = world.IsLobby and (-half + 70) or (-half + 40)
+	return Vector3.new(-half + 34, 0, startZ + (s - 1) * 36)
 end
 
 return TrainingConfig

@@ -13,6 +13,9 @@ local PetConfig = require(script.Parent.PetConfig)
 local EventConfig = {}
 
 EventConfig.ZoneCount = 4
+EventConfig.HubHalf = 90
+EventConfig.ZoneLength = 230
+EventConfig.FieldWidth = 200
 EventConfig.ZoneDistanceMultipliers = { 0, 1.2, 3.5, 8 }
 EventConfig.WorldIdOffset = 100 -- event animals use World = 100 + event index
 
@@ -317,6 +320,36 @@ function EventConfig.GetActive(now: number, forcedId)
 	local week = math.floor((now - firstMonday) / 604800)
 	local ev = rotating[(week % #rotating) + 1]
 	return ev, firstMonday + (week + 1) * 604800
+end
+
+-- local layout of the event area (relative to WorldConfig.EventOrigin)
+function EventConfig.PadLocal(): Vector3
+	return Vector3.new(0, 0, EventConfig.HubHalf - 18)
+end
+function EventConfig.SpawnLocal(): Vector3
+	return Vector3.new(0, 0, EventConfig.HubHalf - 44)
+end
+function EventConfig.ShopLocal(): Vector3
+	return Vector3.new(EventConfig.HubHalf - 30, 0, 10)
+end
+function EventConfig.EggLocal(): Vector3
+	return Vector3.new(-EventConfig.HubHalf + 30, 0, 10)
+end
+function EventConfig.ExitLocal(): Vector3
+	return Vector3.new(0, 0, -EventConfig.HubHalf + 16)
+end
+-- local Z on the event field for a distance and the zone starts
+function EventConfig.FieldStuds(starts, distance: number): number
+	local zl = EventConfig.ZoneLength
+	local n = EventConfig.ZoneCount
+	for z = 1, n - 1 do
+		if distance < starts[z + 1] then
+			local t = (distance - starts[z]) / math.max(starts[z + 1] - starts[z], 1e-9)
+			return (z - 1) * zl + math.clamp(t, 0, 1) * zl
+		end
+	end
+	local over = (distance - starts[n]) / math.max(starts[n], 1e-9)
+	return (n - 1) * zl + math.clamp(1 - math.exp(-over * 1.2), 0, 0.97) * zl
 end
 
 -- event zone thresholds scale with the player's highest world

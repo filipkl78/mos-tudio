@@ -15,6 +15,7 @@ local QuestConfig = {}
 
 QuestConfig.ValueEvents = {
 	Power = true, Distance = true, Zone = true, Combo = true, Species = true, PerfectStreak = true, WorldReached = true,
+	Rebirth = true, Secret = true,
 }
 
 QuestConfig.DailyCount = 3
