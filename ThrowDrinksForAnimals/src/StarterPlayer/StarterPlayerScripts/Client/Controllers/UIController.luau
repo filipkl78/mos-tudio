@@ -24,6 +24,11 @@ local menus: any = {}
 local current = nil
 local currentName = nil
 local dim
+local layoutCallbacks = {}
+local menuCallbacks = {}
+
+-- height of the Roblox top bar that the ScreenGui insets (CoreUISafeInsets)
+local TOPBAR = 58
 
 local MENU_MODULES = {
 	"Drinks", "Animals", "Pets", "Eggs", "Shop", "Upgrades", "Rebirth", "Worlds", "Index", "Settings",
@@ -55,7 +60,14 @@ local function buildRoot()
 		UI.Scale = scale.Scale
 	end
 	rescale()
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		rescale()
+		task.defer(function()
+			for _, fn in ipairs(layoutCallbacks) do
+				pcall(fn)
+			end
+		end)
+	end)
 	-- the content frames live in a virtual canvas so anchors work at every scale
 	local function layer(name, z)
 		local f = Instance.new("Frame")
@@ -85,12 +97,80 @@ local function buildRoot()
 end
 
 ------------------------------------------------------------------------------------------
+-- Responsive layout helpers (sizes are in UI units = pixels / UI.Scale)
+------------------------------------------------------------------------------------------
+local function viewport(): Vector2
+	local cam = workspace.CurrentCamera
+	return cam and cam.ViewportSize or Vector2.new(1280, 720)
+end
+
+-- usable canvas size in UI units (the ScreenGui already excludes the top bar and notches)
+function UI.Canvas(): Vector2
+	local s = UI.Scale or 1
+	local abs = UI.Gui and UI.Gui.AbsoluteSize
+	if abs and abs.X > 200 and abs.Y > 150 then
+		return Vector2.new(abs.X / s, abs.Y / s)
+	end
+	local vp = viewport()
+	return Vector2.new(vp.X / s, math.max(200, vp.Y - TOPBAR) / s)
+end
+
+-- phones / tablets without a keyboard (on-screen thumbstick + jump button)
+function UI.IsTouch(): boolean
+	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+end
+
+-- short screens (phones in landscape): compact HUD layout
+function UI.IsCompact(): boolean
+	return UI.Canvas().Y < 640
+end
+
+-- top of the touch thumbstick area (bottom-left) and of the jump button (bottom-right), in
+-- canvas units; nil without touch controls
+function UI.ThumbstickTop()
+	if not UI.IsTouch() then
+		return nil
+	end
+	return (viewport().Y - TOPBAR - 220) / (UI.Scale or 1)
+end
+function UI.JumpTop()
+	if not UI.IsTouch() then
+		return nil
+	end
+	return (viewport().Y - TOPBAR - 165) / (UI.Scale or 1)
+end
+
+-- fn() runs whenever the screen size / scale changes
+function UI.OnLayout(fn)
+	table.insert(layoutCallbacks, fn)
+end
+
+-- fn(menuName or nil) runs whenever a menu opens or closes
+function UI.OnMenuChanged(fn)
+	table.insert(menuCallbacks, fn)
+end
+local function menuChanged()
+	for _, fn in ipairs(menuCallbacks) do
+		pcall(fn, currentName)
+	end
+end
+
+------------------------------------------------------------------------------------------
 -- Menu manager
 ------------------------------------------------------------------------------------------
 -- helper for menus: creates a window inside the menu layer
 function UI.Window(props)
 	props.Parent = UI.MenuLayer
-	return Lib.Window(props)
+	-- windows never exceed the screen (phones are only ~530 units tall)
+	local canvas = UI.Canvas()
+	local w = props.Size and props.Size.X.Offset or 860
+	local h = props.Size and props.Size.Y.Offset or 540
+	props.Size = UDim2.fromOffset(math.min(w, canvas.X - 24), math.min(h, canvas.Y - 12))
+	local root, content, close, header = Lib.Window(props)
+	if UI.IsCompact() then
+		root.Position = UDim2.fromScale(0.5, 0.5)
+	end
+	return root, content, close, header
 end
 
 function UI.GamepadSelect(obj)
@@ -133,6 +213,7 @@ function UI.Close()
 	end
 	C.Audio.Play("UIClose")
 	GuiService.SelectedObject = nil
+	menuChanged()
 end
 
 function UI.Open(name: string, params)
@@ -165,6 +246,7 @@ function UI.Open(name: string, params)
 	C.Audio.Play("UIOpen")
 	local close = root:FindFirstChild("Close", true)
 	UI.GamepadSelect(m.FirstSelectable and m.FirstSelectable() or close)
+	menuChanged()
 end
 
 function UI.Toggle(name: string, params)

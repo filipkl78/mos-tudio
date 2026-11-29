@@ -147,7 +147,16 @@ return function(UI)
 	function M.Open(params)
 		local data = C.Data.Get()
 		selectTab(params.Tab or tostring(data and data.Worlds.Current or 1))
-		showDetail(nil)
+		-- preselect the first discovered species so the detail panel is never empty
+		local list = speciesFor(currentTab)
+		local first = nil
+		for _, def in ipairs(list) do
+			if data and data.Index[def.Id] then
+				first = def
+				break
+			end
+		end
+		showDetail(first or list[1])
 	end
 
 	return M

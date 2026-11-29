@@ -39,6 +39,7 @@ local Enum = Env.Enum
 -- device
 local cam = Env.workspace.CurrentCamera
 Env.Data(cam).Props.ViewportSize = V2.new(profile[1], profile[2])
+Env.GuiInsets = profile[4]
 local uis = game:GetService("UserInputService")
 Env.Data(uis).Props.TouchEnabled = profile[3]
 Env.Data(uis).Props.KeyboardEnabled = not profile[3]

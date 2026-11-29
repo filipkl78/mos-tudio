@@ -450,14 +450,31 @@ return function(UI)
 		local data = C.Data.Get()
 		return data and (data.TutorialStep or 0) or 99
 	end
+	local function placeHint()
+		if UI.IsCompact() then
+			hint.AnchorPoint = Vector2.new(0, 0)
+			hint.Position = UDim2.fromOffset(560, 56)
+			hint.Size = UDim2.new(0, math.max(300, UI.Canvas().X - 560 - 150), 0, 50)
+		else
+			hint.AnchorPoint = Vector2.new(0.5, 0)
+			hint.Position = UDim2.new(0.5, 0, 0, 176)
+			hint.Size = UDim2.fromOffset(620, 54)
+		end
+	end
 	local function render()
 		local s = currentStep()
 		local step = STEPS[s + 1]
-		hint.Visible = step ~= nil
+		-- never cover an open menu
+		hint.Visible = step ~= nil and not UI.IsMenuOpen()
 		if step then
 			hintText.Text = step.Text
 		end
 	end
+	placeHint()
+	UI.OnLayout(placeHint)
+	UI.OnMenuChanged(function()
+		render()
+	end)
 	local advancing = false
 	function N.Tutorial(event: string)
 		local s = currentStep()

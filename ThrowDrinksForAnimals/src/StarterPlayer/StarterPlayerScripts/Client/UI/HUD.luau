@@ -72,7 +72,7 @@ return function(UI)
 	--------------------------------------------------------------------------------------
 	-- Left rail (menus)
 	--------------------------------------------------------------------------------------
-	local left = Lib.New("Frame", { Name = "LeftRail", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.56, 0), Size = UDim2.fromOffset(150, 380), BackgroundTransparency = 1, Grid = { Cell = UDim2.fromOffset(68, 68), Padding = UDim2.fromOffset(8, 8) }, Parent = root })
+	local left = Lib.New("Frame", { Name = "LeftRail", Position = UDim2.fromOffset(12, 300), Size = UDim2.fromOffset(144, 380), BackgroundTransparency = 1, Grid = { Cell = UDim2.fromOffset(68, 68), Padding = UDim2.fromOffset(8, 8) }, Parent = root })
 	local MENU_BUTTONS = {
 		{ "Drinks", "🥤", "Blue" }, { "Animals", "🐾", "Green" }, { "Pets", "🐶", "Orange" }, { "Shop", "🛒", "Pink" },
 		{ "Upgrades", "⬆️", "Purple" }, { "Rebirth", "♻️", "Yellow" }, { "Worlds", "🌍", "Teal" }, { "Index", "📖", "Blue" },
@@ -88,7 +88,7 @@ return function(UI)
 	--------------------------------------------------------------------------------------
 	-- Right rail (rewards / social)
 	--------------------------------------------------------------------------------------
-	local right = Lib.New("Frame", { Name = "RightRail", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.45, 0), Size = UDim2.fromOffset(70, 460), BackgroundTransparency = 1, List = { Padding = 8 }, Parent = root })
+	local right = Lib.New("Frame", { Name = "RightRail", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.45, 0), Size = UDim2.fromOffset(68, 460), BackgroundTransparency = 1, Grid = { Cell = UDim2.fromOffset(68, 68), Padding = UDim2.fromOffset(8, 8) }, Parent = root })
 	local RIGHT_BUTTONS = {
 		{ "Daily", "🎁", "Pink" }, { "Gifts", "⏰", "Orange" }, { "Quests", "📜", "Yellow" },
 		{ "Events", "🎉", "Purple" }, { "Codes", "🎟️", "Teal" }, { "Trade", "🤝", "Green" },
@@ -99,6 +99,91 @@ return function(UI)
 		end, Parent = right })
 		H.Buttons[b[1]] = btn
 	end
+
+	--------------------------------------------------------------------------------------
+	-- Responsive layout: PC / tablet / phone (keeps the rails clear of the currency pills,
+	-- the touch thumbstick (bottom-left) and the jump button (bottom-right))
+	--------------------------------------------------------------------------------------
+	local lastLayoutKey = nil
+	local function visiblePills(): number
+		local n = 0
+		for _, ch in ipairs(pills:GetChildren()) do
+			if ch:IsA("GuiObject") and ch.Visible then
+				n += 1
+			end
+		end
+		return n
+	end
+	local function relayout(force)
+		local canvas = UI.Canvas()
+		local compact = UI.IsCompact()
+		local nPills = visiblePills()
+		local key = ("%d:%d:%s:%d"):format(canvas.X, canvas.Y, tostring(compact), nPills)
+		if key == lastLayoutKey and not force then
+			return
+		end
+		lastLayoutKey = key
+		profile.Visible = not compact
+		local pillTop = compact and 8 or 84
+		local pillW = compact and 200 or 230
+		pills.Position = UDim2.fromOffset(12, pillTop)
+		for _, ch in ipairs(pills:GetChildren()) do
+			if ch:IsA("GuiObject") then
+				ch.Size = UDim2.fromOffset(pillW, ch.Size.Y.Offset)
+			end
+		end
+		-- left rail (menus)
+		local count = #MENU_BUTTONS
+		local cell, gap = 68, 8
+		local railX, railY = 12, pillTop + nPills * 44 + 8
+		local limit = UI.ThumbstickTop() or (canvas.Y - 12)
+		local cols
+		if compact then
+			-- phones: grid to the right of the currency pills, above the thumbstick
+			cell, gap = 58, 6
+			railX, railY = 12 + pillW + 10, 52
+			cols = 5
+		else
+			cols = 2
+			while cols < 5 and math.ceil(count / cols) * (cell + gap) - gap > limit - railY do
+				cols += 1
+			end
+		end
+		local rows = math.ceil(count / cols)
+		left.Position = UDim2.fromOffset(railX, railY)
+		left.Size = UDim2.fromOffset(cols * (cell + gap) - gap, rows * (cell + gap) - gap)
+		local lg = left:FindFirstChildOfClass("UIGridLayout")
+		lg.CellSize = UDim2.fromOffset(cell, cell)
+		lg.CellPadding = UDim2.fromOffset(gap, gap)
+		-- right rail (rewards)
+		local rCount = #RIGHT_BUTTONS
+		local rg = right:FindFirstChildOfClass("UIGridLayout")
+		local jumpTop = UI.JumpTop()
+		if compact then
+			rg.CellSize = UDim2.fromOffset(58, 58)
+			rg.CellPadding = UDim2.fromOffset(6, 6)
+			right.AnchorPoint = Vector2.new(1, 0)
+			right.Position = UDim2.new(1, -12, 0, 8)
+			right.Size = UDim2.fromOffset(2 * 64 - 6, math.ceil(rCount / 2) * 64 - 6)
+		else
+			rg.CellSize = UDim2.fromOffset(68, 68)
+			rg.CellPadding = UDim2.fromOffset(8, 8)
+			local colsR = 1
+			local h = rCount * 76 - 8
+			local top = canvas.Y * 0.45 - h / 2
+			if jumpTop and top + h > jumpTop - 8 then
+				colsR = 2
+				h = math.ceil(rCount / 2) * 76 - 8
+			end
+			right.AnchorPoint = Vector2.new(1, 0)
+			right.Position = UDim2.new(1, -12, 0, math.max(60, math.min(canvas.Y * 0.45 - h / 2, (jumpTop or canvas.Y) - h - 12)))
+			right.Size = UDim2.fromOffset(colsR * 76 - 8, h)
+		end
+	end
+	H.Relayout = relayout
+	UI.OnLayout(function()
+		relayout(true)
+	end)
 
 	--------------------------------------------------------------------------------------
 	-- Top centre: boosts + event timer
@@ -260,6 +345,7 @@ return function(UI)
 		titleLabel.Text = (title and title.Name or "Rookie") .. (data.Rebirths > 0 and ("  ·  ♻️ " .. data.Rebirths) or "")
 		titleLabel.TextColor3 = title and title.Color or Col.SubText
 		storageWarn.Visible = Formulas.AnimalCount(data) >= stats.Capacity
+		relayout()
 		-- drink card
 		local drinkDef, ds = Formulas.GetEquippedDrinkStats(data)
 		if lastDrink ~= drinkDef.Id then

@@ -1653,6 +1653,29 @@ function Env.RunScript(scriptInst, context)
 	end)
 end
 
+-- ScreenGui.AbsoluteSize follows the camera viewport minus the device insets
+-- (Env.GuiInsets = { left, top, right, bottom }, like CoreUISafeInsets on a real device)
+Env.GuiInsets = { 0, 58, 0, 0 }
+do
+	local prevIndex = InstMeta.__index
+	InstMeta.__index = function(self, key)
+		if key == "AbsoluteSize" then
+			local d = rawget(self, "__")
+			if d and d.Class == "ScreenGui" then
+				local cam = data(workspace).Props.CurrentCamera
+				local vp = cam and data(cam).Props.ViewportSize or roblox.Vector2.new(1280, 720)
+				local ins = Env.GuiInsets
+				local none = d.Props.ScreenInsets and d.Props.ScreenInsets.Name == "None"
+				if none then
+					return vp
+				end
+				return roblox.Vector2.new(vp.X - ins[1] - ins[3], vp.Y - ins[2] - ins[4])
+			end
+		end
+		return prevIndex(self, key)
+	end
+end
+
 -- LocalPlayer per context
 Overrides.Players.__LocalPlayer = true
 local playersData = data(players)
