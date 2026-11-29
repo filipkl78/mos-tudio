@@ -441,7 +441,7 @@ local function populate(parent, world, originOffset)
 		end
 		local z0 = world.HubHalf + W.FieldStart + (zone - 1) * W.ZoneLength
 		local centre = world.Origin + V3.new(0, 0, z0 + W.ZoneLength / 2)
-		for k = 1, 2 do
+		for k = 1, (zone == 1 and 6 or 4) do
 			local def = pool[math.floor(rand(1, #pool + 0.999))]
 			if def then
 				local rig = build(function()
@@ -449,7 +449,7 @@ local function populate(parent, world, originOffset)
 				end)
 				local pos = centre + V3.new(rand(-90, 90), 0, rand(-110, 110))
 				build(function()
-					Animator.Pose(rig, CF.new(pos) * CF.Angles(0, rand(0, math.pi * 2), 0), k == 1 and "Idle" or "Walk", rand(0, 3), 1)
+					Animator.Pose(rig, CF.new(pos) * CF.Angles(0, rand(0, math.pi * 2), 0), k % 2 == 1 and "Idle" or "Walk", rand(0, 3), 1)
 				end)
 				rig.Model.Parent = parent
 			end

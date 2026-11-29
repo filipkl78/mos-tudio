@@ -135,9 +135,11 @@ function Animals.SetWorld(worldId)
 	if not world then
 		return
 	end
-	local perZone = C.Effects.LowGraphics() and 1 or 2
+	-- a lively field: more animals close to the throw pad (only those within 520 studs animate)
+	local low = C.Effects.LowGraphics()
 	local rng = Random.new()
 	for zone = 1, 6 do
+		local perZone = (low and 2 or 4) + ((zone == 1 and not low) and 2 or 0)
 		local pool = {}
 		for _, def in ipairs(Animal.ByWorld[worldId] or {}) do
 			local r = Rarity.Index(def.Rarity)

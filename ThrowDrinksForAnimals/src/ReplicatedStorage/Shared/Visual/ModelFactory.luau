@@ -1207,7 +1207,11 @@ function ModelFactory.BuildEgg(eggDef, opts)
 		local r = math.sqrt(math.max(0.05, 1 - (y / 1.0) ^ 2)) * 0.8
 		local spot = newPart("Ball", Vector3.new(0.4, 0.4, 0.12) * s, c2)
 		spot.Name = "Spot"
-		spot.CFrame = CFrame.lookAt(Vector3.new(math.cos(a) * r, 1.0 + y, math.sin(a) * r) * s, Vector3.new(0, 1.0 + y * 1.4, 0) * s)
+		-- lie flat on the shell: face along the ellipsoid's surface normal (radii 0.8 / 1.0)
+		local px, pz = math.cos(a) * r, math.sin(a) * r
+		local normal = Vector3.new(px / 0.64, y, pz / 0.64).Unit
+		local pos = Vector3.new(px, 1.0 + y, pz) * s
+		spot.CFrame = CFrame.lookAt(pos, pos - normal)
 		spot.Parent = model
 	end
 	local band = newPart("Cyl", Vector3.new(0.18, 1.62, 1.62) * s, c2:Lerp(WHITE, 0.3))
