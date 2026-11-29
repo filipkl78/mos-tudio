@@ -10,6 +10,36 @@ i odblokowujesz kolejne światy — aż do Divine Realm, rebirthów i polowania 
 * Cała logika rozgrywki po stronie serwera, klient wysyła wyłącznie intencje
 * Grafika w 100% proceduralna (modele z części) i dźwięki wbudowane w klienta Roblox — gra działa
   **bez wgrywania żadnych assetów**
+* HUD i menu dopasowują się do PC, laptopa, tabletu i telefonu (przyciski omijają joystick i skok)
+
+## 📸 Jak to wygląda
+
+Zrzuty wygenerowane automatycznie z prawdziwego kodu gry (patrz „Podgląd wizualny” niżej).
+
+| Lobby — widok gracza | Lobby z góry |
+|---|---|
+| ![Widok gracza](docs/screenshots/world1_player.jpg) | ![Lobby](docs/screenshots/world1_lobby.jpg) |
+| **Fontanna z gigantycznym napojem świata** | **Laboratorium fuzji** |
+| ![Fontanna](docs/screenshots/world1_fountain.jpg) | ![Fusion Lab](docs/screenshots/world1_fusionlab.jpg) |
+
+**Światy 2–10** (każdy ma własny motyw, horyzont, wystrój i nazwy stref):
+
+![Światy 2-10](docs/screenshots/worlds_2_to_10.jpg)
+
+**Interfejs — PC i telefon:**
+
+| HUD (1920×1080) | Menu napojów |
+|---|---|
+| ![HUD PC](docs/screenshots/ui_pc_hud.jpg) | ![Napoje](docs/screenshots/ui_pc_drinks.jpg) |
+| **HUD na telefonie (844×390)** | **Zwierzęta na telefonie** |
+| ![HUD telefon](docs/screenshots/ui_phone_hud.jpg) | ![Zwierzęta telefon](docs/screenshots/ui_phone_animals.jpg) |
+
+**Modele** (zwierzęta świata 1 i 7, napoje świata 10, jajka):
+
+![Zwierzęta świat 1](docs/screenshots/animals_world1.jpg)
+![Zwierzęta świat 7](docs/screenshots/animals_world7.jpg)
+![Napoje świat 10](docs/screenshots/drinks_world10.jpg)
+![Jajka](docs/screenshots/eggs.jpg)
 
 ---
 
@@ -156,6 +186,22 @@ Wymagany [Lune](https://github.com/lune-org/lune) 0.8+ (uruchamiaj w katalogu `T
 Analiza statyczna: `rojo sourcemap default.project.json -o sourcemap.json` i
 `luau-lsp analyze --sourcemap=sourcemap.json --definitions=globalTypes.d.luau src`.
 
+### 📸 Podgląd wizualny (`tests/preview/`)
+Renderuje modele, światy i interfejs bez Roblox Studio — z prawdziwego kodu gry uruchomionego w emulatorze:
+
+```bash
+cd tests/preview && npm install && cd ../..          # three.js, czcionki, emoji (jednorazowo)
+lune run tests/preview/export.luau models            # wszystkie zwierzęta, napoje, pety, jajka, tiery, pozy
+lune run tests/preview/export.luau world 1           # cały świat 1 (hub, pole, wystrój, zwierzęta)
+lune run tests/preview/export_ui.luau phone          # HUD + 19 menu; profile: pc laptop phone phone_small tablet
+node tests/preview/render.mjs sheets                 # arkusze modeli  -> tests/preview/out/shots/
+node tests/preview/render.mjs world 1                # ujęcia kamery świata
+node tests/preview/render.mjs ui                     # zrzuty UI (+ raport przepełnionych tekstów)
+```
+Renderer UI odtwarza layout Robloxa (UDim2, AnchorPoint, UIListLayout/UIGridLayout, UIPadding, UIScale,
+TextScaled, UIStroke, UIGradient, ViewportFrame) oraz rysuje przyciski Roblox, joystick i skok, żeby
+sprawdzić kolizje na telefonach.
+
 ## 📁 Struktura
 Szczegóły architektury, lista Remote'ów, akcji, atrybutów i schemat danych: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
@@ -164,7 +210,7 @@ src/ReplicatedStorage/Shared   Config/ (17 configów) · Util/ (Formulas, Format
 src/ServerScriptService/Server MainServer · Services/ (28 serwisów) · World/ (WorldBuilder, Decor)
 src/ServerStorage/ServerData   CodesConfig (kody — niewidoczne dla klienta)
 src/StarterPlayer/.../Client   ClientMain · Controllers/ (10) · UI/ (Lib, Theme, HUD, Notifications, MenuKit, Menus/19)
-tests/                         walidacja, symulacja balansu, emulator Roblox + test integracyjny
+tests/                         walidacja, symulacja balansu, emulator Roblox + test integracyjny, preview/ (podgląd wizualny)
 ```
 
 ## ➕ Rozbudowa

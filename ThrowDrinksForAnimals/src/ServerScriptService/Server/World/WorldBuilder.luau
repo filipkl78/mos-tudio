@@ -70,6 +70,12 @@ local function P(parent, shape, size, cf, color, material, collide, extra)
 	return p
 end
 
+-- yaw (radians) that turns a builder's local front (-Z) toward `target`
+local function facing(pos: Vector3, target: Vector3): number
+	local d = target - pos
+	return math.atan2(-d.X, -d.Z)
+end
+
 local function model(parent, name)
 	local m = Instance.new("Model")
 	m.Name = name
@@ -344,13 +350,14 @@ local function buildGate(parent, world, pos: Vector3)
 	return m
 end
 
-local function portal(parent, name, pos: Vector3, color: Color3, label: string, attrs)
+local function portal(parent, name, pos: Vector3, color: Color3, label: string, attrs, rotY)
 	local m = model(parent, name)
+	local cf = CFrame.new(pos) * CFrame.Angles(0, rotY or 0, 0)
 	for i = 0, 15 do
 		local a = i / 16 * math.pi * 2
-		P(m, "Block", Vector3.new(2, 2, 2), CFrame.new(pos + Vector3.new(math.cos(a) * 8, 9 + math.sin(a) * 8, 0)) * CFrame.Angles(0, 0, a), color, NEON)
+		P(m, "Block", Vector3.new(2, 2, 2), cf * CFrame.new(math.cos(a) * 8, 9 + math.sin(a) * 8, 0) * CFrame.Angles(0, 0, a), color, NEON)
 	end
-	local center = P(m, "Cyl", Vector3.new(0.5, 15, 15), CFrame.new(pos + Vector3.new(0, 9, 0)) * CFrame.Angles(0, math.pi / 2, 0), color, NEON, false, { Transparency = 0.55 })
+	local center = P(m, "Cyl", Vector3.new(0.5, 15, 15), cf * CFrame.new(0, 9, 0) * CFrame.Angles(0, math.pi / 2, 0), color, NEON, false, { Transparency = 0.55 })
 	center.Name = "PortalCore"
 	P(m, "Cyl", Vector3.new(1, 18, 18), CFrame.new(pos + Vector3.new(0, 0.6, 0)) * VERT, Color3.fromRGB(60, 60, 70), SMOOTH, true)
 	billboard(center, { { Text = label, Color = Color3.new(1, 1, 1), H = 1 } }, UDim2.fromOffset(220, 40), Vector3.new(0, 11, 0), 90)
@@ -442,17 +449,45 @@ local function buildLobbyExtras(parent, world, layout)
 	local O = world.Origin
 	local pal = world.Palette
 	-- Fusion Lab
+	-- a round lab with a glass dome, a glowing fusion core and two bubbling tanks; the
+	-- entrance faces the hub centre
 	local lab = model(parent, "FusionLab")
 	local lp = O + layout.FusionLab
-	P(lab, "Block", Vector3.new(34, 14, 30), CFrame.new(lp + Vector3.new(0, 7.5, 0)), Color3.fromRGB(230, 235, 245), SMOOTH, true)
-	P(lab, "Ball", Vector3.new(30, 22, 26), CFrame.new(lp + Vector3.new(0, 15, 0)), Color3.fromRGB(150, 220, 255), Enum.Material.Glass, false, { Transparency = 0.4 })
-	for i = -1, 1 do
-		local tube = P(lab, "Cyl", Vector3.new(9, 3, 3), CFrame.new(lp + Vector3.new(i * 8, 5, -16)) * VERT, Color3.fromHSV(0.5 + i * 0.15, 0.7, 1), NEON, false, { Transparency = 0.3 })
-		Decor.Sparkle(tube, Color3.fromHSV(0.5 + i * 0.15, 0.5, 1), 4)
+	local cf = CFrame.new(lp) * CFrame.Angles(0, facing(lp, O), 0)
+	local white = Color3.fromRGB(236, 240, 250)
+	local purple = Color3.fromRGB(130, 90, 255)
+	local cyan = Color3.fromRGB(80, 220, 255)
+	local metal = Color3.fromRGB(120, 126, 145)
+	P(lab, "Cyl", Vector3.new(1.2, 44, 44), cf * CFrame.new(0, 0.6, 0) * VERT, Color3.fromRGB(58, 62, 80), SMOOTH, true)
+	P(lab, "Cyl", Vector3.new(1.25, 40, 40), cf * CFrame.new(0, 0.62, 0) * VERT, purple, NEON, false, { Transparency = 0.55 })
+	P(lab, "Cyl", Vector3.new(12, 26, 26), cf * CFrame.new(0, 7, 2) * VERT, white, SMOOTH, true)
+	P(lab, "Cyl", Vector3.new(1.6, 26.6, 26.6), cf * CFrame.new(0, 9.5, 2) * VERT, purple, SMOOTH)
+	P(lab, "Cyl", Vector3.new(0.7, 27.2, 27.2), cf * CFrame.new(0, 13.1, 2) * VERT, cyan, NEON)
+	P(lab, "Ball", Vector3.new(24, 17, 24), cf * CFrame.new(0, 13, 2), Color3.fromRGB(160, 225, 255), Enum.Material.Glass, false, { Transparency = 0.45 })
+	local labCore = P(lab, "Ball", Vector3.new(6, 6, 6), cf * CFrame.new(0, 17.5, 2), Color3.fromRGB(255, 120, 255), NEON)
+	for k = 0, 1 do
+		P(lab, "Cyl", Vector3.new(0.4, 10, 10), cf * CFrame.new(0, 17.5, 2) * CFrame.Angles(k * 1.1 + 0.4, k * 0.9, 0), cyan, NEON, false, { Transparency = 0.2 })
 	end
-	local labDoor = P(lab, "Block", Vector3.new(8, 10, 1), CFrame.new(lp + Vector3.new(0, 5.5, -15.2)), Color3.fromRGB(80, 200, 255), NEON, false, { Transparency = 0.3 })
-	local labSign = P(lab, "Block", Vector3.new(22, 4, 0.6), CFrame.new(lp + Vector3.new(0, 16, -15.6)), Color3.fromRGB(120, 80, 255), SMOOTH)
+	Decor.Sparkle(labCore, Color3.fromRGB(255, 180, 255), 6)
+	-- entrance
+	for _, x in ipairs({ -5.2, 5.2 }) do
+		P(lab, "Block", Vector3.new(2, 11, 2.4), cf * CFrame.new(x, 6.7, -11.2), purple, SMOOTH, true)
+	end
+	P(lab, "Block", Vector3.new(12.4, 2, 2.4), cf * CFrame.new(0, 12.7, -11.2), purple, SMOOTH)
+	local labDoor = P(lab, "Block", Vector3.new(8.4, 10, 0.6), cf * CFrame.new(0, 6.2, -11.6), Color3.fromRGB(80, 200, 255), NEON, false, { Transparency = 0.35 })
+	local labSign = P(lab, "Block", Vector3.new(20, 3.6, 0.6), cf * CFrame.new(0, 15.6, -10.4), Color3.fromRGB(110, 70, 240), SMOOTH)
 	surfaceText(labSign, Enum.NormalId.Front, "🧪 FUSION LAB", Color3.new(1, 1, 1))
+	-- bubbling tanks connected by pipes
+	for _, side in ipairs({ -1, 1 }) do
+		local tc = cf * CFrame.new(side * 17.5, 0, 2)
+		local liquid = side < 0 and Color3.fromRGB(120, 255, 140) or Color3.fromRGB(255, 110, 230)
+		P(lab, "Cyl", Vector3.new(1.2, 8, 8), tc * CFrame.new(0, 1.8, 0) * VERT, metal, Enum.Material.Metal, true)
+		P(lab, "Cyl", Vector3.new(13, 6.4, 6.4), tc * CFrame.new(0, 8.4, 0) * VERT, Color3.fromRGB(200, 235, 255), Enum.Material.Glass, false, { Transparency = 0.5 })
+		local fluid = P(lab, "Cyl", Vector3.new(10, 5.4, 5.4), tc * CFrame.new(0, 7.4, 0) * VERT, liquid, NEON, false, { Transparency = 0.15 })
+		P(lab, "Cyl", Vector3.new(1, 7, 7), tc * CFrame.new(0, 15.2, 0) * VERT, metal, Enum.Material.Metal)
+		P(lab, "Cyl", Vector3.new(4.6, 1.4, 1.4), tc * CFrame.new(-side * 3.6, 12, 0), metal, Enum.Material.Metal)
+		Decor.Sparkle(fluid, liquid, 3)
+	end
 	prompt(labDoor, "Fuse Animals", "Fusion Lab", { Action = "OpenMenu", Menu = "Fusion" }, 0, 16)
 
 	-- Rebirth Altar
@@ -470,8 +505,8 @@ local function buildLobbyExtras(parent, world, layout)
 	prompt(core, "Rebirth", "Rebirth Altar", { Action = "OpenMenu", Menu = "Rebirth" }, 0, 18)
 
 	-- Event portal + trading post + leaderboards
-	portal(parent, "EventPortal", O + layout.EventPortal, Color3.fromRGB(255, 120, 220), "🎉 EVENT", { Action = "Travel", World = "Event" })
-	stall(parent, "TradingPost", O + layout.TradingPost, "🤝 TRADING", Color3.fromRGB(80, 200, 120), Color3.new(1, 1, 1), { Action = "OpenMenu", Menu = "Trade" }, "Trade", 0)
+	portal(parent, "EventPortal", O + layout.EventPortal, Color3.fromRGB(255, 120, 220), "🎉 EVENT", { Action = "Travel", World = "Event" }, facing(O + layout.EventPortal, O))
+	stall(parent, "TradingPost", O + layout.TradingPost, "🤝 TRADING", Color3.fromRGB(80, 200, 120), Color3.new(1, 1, 1), { Action = "OpenMenu", Menu = "Trade" }, "Trade", facing(O + layout.TradingPost, O))
 	buildLeaderboards(parent, world, O + layout.Leaderboards)
 	-- gem egg pedestals next to the egg station
 	local gemEggs = { "GemEgg", "MegaGemEgg", "DivineGemEgg" }
@@ -806,7 +841,7 @@ local function dressHub(root, world, layout)
 	for k = 0, 3 do
 		local a = k / 4 * math.pi * 2 + math.pi / 4
 		local bp = O + Vector3.new(math.cos(a) * 26, 0.5, math.sin(a) * 26)
-		bench(deco, CFrame.lookAt(bp, O + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, math.pi, 0), pal)
+		bench(deco, CFrame.lookAt(bp, O + Vector3.new(0, 0.5, 0)), pal) -- sitters face the fountain
 	end
 	-- planters and flags along the three walls (field side stays open)
 	local k = 0

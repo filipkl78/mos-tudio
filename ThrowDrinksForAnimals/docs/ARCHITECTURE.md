@@ -92,3 +92,13 @@ W Studio bez dostępu do API automatycznie używany jest magazyn w pamięci.
   wirtualny zegar i scheduler `task.*`, serwisy, DataStore z serializacją JSON, most Remote'ów
   kopiujący argumenty jak sieć. Uruchamia prawdziwe `MainServer` i `ClientMain`.
 * `tests/gen_economy_doc.luau` — generuje `docs/ECONOMY.md`.
+* `tests/preview/` — podgląd wizualny: `export.luau` (modele i światy → JSON), `export_ui.luau`
+  (drzewo ScreenGui dla profili urządzeń → JSON), `viewer.js` (three.js), `ui.js` (layout GUI Robloxa
+  w HTML), `render.mjs` (Playwright → PNG w `tests/preview/out/shots/`).
+
+## Responsywny interfejs
+`UIController` udostępnia `UI.Canvas()` (rozmiar ekranu w jednostkach UI po `UIScale`), `UI.IsTouch()`,
+`UI.IsCompact()` (wysokość < 640 jednostek — telefony), `UI.ThumbstickTop()` / `UI.JumpTop()` (strefy
+kontrolek dotykowych), `UI.OnLayout(fn)` i `UI.OnMenuChanged(fn)`. HUD przelicza układ szyn przycisków
+przy każdej zmianie rozmiaru; okna nigdy nie wychodzą poza ekran, panele szczegółów mają przewijane
+statystyki.

@@ -500,6 +500,21 @@ local function shotsFor(world, isEvent)
 		table.insert(shots, { name = "stations", pos = v(O + V3.new(st1.X + 46, 20, st1.Z - 26)), target = v(O + V3.new(st1.X, 3, st1.Z + 50)), fov = 70 })
 		table.insert(shots, { name = "shops", pos = v(O + V3.new(h - 100, 20, -50)), target = v(O + V3.new(h - 42, 4, 30)), fov = 70 })
 		table.insert(shots, { name = "fountain", pos = v(O + V3.new(30, 14, 44)), target = v(O + V3.new(0, 8, 0)), fov = 65 })
+		local L = Content.World.HubLayout(world)
+		local function feature(name, key, dx, dy, dz)
+			local p = L[key]
+			if p then
+				table.insert(shots, { name = name, pos = v(O + p + V3.new(dx, dy, dz)), target = v(O + p + V3.new(0, 6, 0)), fov = 60 })
+			end
+		end
+		feature("pad", "ThrowPad", 26, 16, -34)
+		feature("eggs", "EggStation", -40, 16, 22)
+		feature("drinkshop", "DrinkShop", -36, 14, -26)
+		feature("questboard", "QuestBoard", -10, 12, 34)
+		feature("fusionlab", "FusionLab", -40, 18, 30)
+		feature("rebirth", "RebirthAltar", 30, 16, 30)
+		feature("eventportal", "EventPortal", -24, 12, 30)
+		feature("trading", "TradingPost", -30, 14, 26)
 	end
 	return shots
 end

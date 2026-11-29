@@ -530,7 +530,7 @@ async function world() {
   const lights = arr(data.lights).slice().sort((a, b) =>
     focus.distanceTo(new THREE.Vector3(a[0], a[1], a[2])) - focus.distanceTo(new THREE.Vector3(b[0], b[1], b[2]))).slice(0, 8);
   for (const l of lights) {
-    const pl = new THREE.PointLight(new THREE.Color().setHex(l[3], THREE.SRGBColorSpace), l[5] * 3, l[4] * 1.6, 1.5);
+    const pl = new THREE.PointLight(new THREE.Color().setHex(l[3], THREE.SRGBColorSpace), l[5] * 1.1, l[4] * 1.2, 1.5);
     pl.position.set(l[0], l[1], l[2]);
     scene.add(pl);
   }

@@ -190,7 +190,7 @@ A(1, 4, "CloverUnicorn", "Clover Unicorn", "Secret", 1.0, "Luck", { T = "Quad", 
 ------------------------------------------------------------------------------------------
 -- WORLD 2 : TROPICAL ISLAND
 ------------------------------------------------------------------------------------------
-A(2, 1, "Crab", "Crab", "Common", 1.0, "Value", { T = "Bug", C1 = c(240, 70, 50), C2 = c(255, 180, 140), S = 0.7, X = { "Claws" } }, "Scuttles sideways toward spilled drinks.")
+A(2, 1, "Crab", "Crab", "Common", 1.0, "Value", { T = "Bug", C1 = c(240, 70, 50), C2 = c(200, 45, 35), S = 0.7, X = { "Claws" } }, "Scuttles sideways toward spilled drinks.")
 A(2, 1, "Seagull", "Seagull", "Common", 1.1, "Distance", { T = "Bird", C1 = c(245, 245, 250), C2 = c(150, 155, 165), S = 0.8, Beak = c(255, 200, 60) }, "Steals anything that flies.")
 A(2, 2, "Turtle", "Turtle", "Common", 1.25, "Cash", { T = "Quad", C1 = c(120, 190, 90), C2 = c(90, 140, 60), S = 0.85, Ears = "None", Tail = "Short", Legs = 0.4, Snout = 0.3, X = { "Shell" } }, "Slow but very valuable.")
 A(2, 2, "Flamingo", "Flamingo", "Uncommon", 1.0, "Luck", { T = "Bird", C1 = c(255, 130, 170), C2 = c(255, 190, 210), S = 1.1, Legs = 2.2, Neck = 1.2, Beak = c(40, 40, 40) }, "Stands on one leg next to the drink.")
@@ -1203,7 +1203,7 @@ EventConfig.Events = {
 			{ Id = "BatPup", Name = "Bat Pup", Rarity = "Uncommon", Zone = 2, Trait = "Luck", M = { T = "Bird", C1 = c(60, 40, 70), C2 = c(255, 140, 30), S = 0.7, Ears = "Pointy", X = { "BatWings" } } },
 			{ Id = "GhostFox", Name = "Ghost Fox", Rarity = "Epic", Zone = 3, Trait = "Crit", M = { T = "Quad", C1 = c(230, 240, 255), C2 = c(140, 255, 200), S = 0.9, Ears = "Pointy", Tail = "Fluffy", Mat = "Glass", X = { "GlowEyes", "Glow" } } },
 			{ Id = "SkeletonDog", Name = "Skeleton Dog", Rarity = "Legendary", Zone = 4, Trait = "Power", M = { T = "Quad", C1 = c(240, 235, 220), C2 = c(30, 30, 30), S = 1.0, Ears = "Pointy", Tail = "Thin", Snout = 0.7, X = { "GlowEyes" } } },
-			{ Id = "HeadlessHorse", Name = "Headless Horse", Rarity = "Mythical", Zone = 4, Trait = "Distance", M = { T = "Quad", C1 = c(30, 25, 35), C2 = c(255, 120, 30), S = 1.5, Ears = "Pointy", Tail = "Flame", Legs = 1.4, Neck = 0.9, X = { "Mane", "Glow" } } },
+			{ Id = "HeadlessHorse", Name = "Headless Horse", Rarity = "Mythical", Zone = 4, Trait = "Distance", M = { T = "Quad", C1 = c(30, 25, 35), C2 = c(255, 120, 30), S = 1.5, Ears = "Pointy", Tail = "Flame", Legs = 1.4, Neck = 0.9, X = { "Mane", "Glow", "Headless" } } },
 			{ Id = "PumpkinKing", Name = "The Pumpkin King", Rarity = "Secret", Zone = 4, Trait = "Cash", M = { T = "Biped", C1 = c(255, 130, 20), C2 = c(40, 30, 40), S = 1.6, Ears = "None", Tail = "None", X = { "Crown", "Cape", "GlowEyes", "Glow" } } },
 		},
 		Egg = { Id = "SpookyEgg", Name = "Spooky Egg", Cost = 250, Colors = { c(255, 130, 30), c(60, 40, 70) }, Pets = {
@@ -1307,7 +1307,7 @@ EventConfig.Events = {
 			{ Id = "WatermelonSplash", Name = "Watermelon Splash", Rarity = "Mythical", Cost = 600, P = 1.2, D = 1.9, R = 24, L = 1.8, RB = 0.06, V = 8, Kind = "Glass", Liquid = c(255, 70, 90), Body = c(80, 200, 90), Cap = c(30, 30, 30), Fx = "Drops" },
 		},
 		Animals = {
-			{ Id = "BeachCrab", Name = "Sunbathing Crab", Rarity = "Common", Zone = 1, Trait = "Value", M = { T = "Bug", C1 = c(255, 110, 70), C2 = c(255, 200, 150), S = 0.7, X = { "Claws", "Sunglasses" } } },
+			{ Id = "BeachCrab", Name = "Sunbathing Crab", Rarity = "Common", Zone = 1, Trait = "Value", M = { T = "Bug", C1 = c(255, 110, 70), C2 = c(220, 70, 45), S = 0.7, X = { "Claws", "Sunglasses" } } },
 			{ Id = "SurfPenguin", Name = "Surfing Penguin", Rarity = "Uncommon", Zone = 2, Trait = "Distance", M = { T = "Biped", C1 = c(30, 30, 40), C2 = c(255, 255, 255), S = 0.75, Beak = c(255, 170, 40), X = { "Sunglasses" } } },
 			{ Id = "CoolDolphin", Name = "Cool Dolphin", Rarity = "Epic", Zone = 3, Trait = "Luck", M = { T = "Fish", C1 = c(80, 170, 255), C2 = c(230, 240, 255), S = 1.2, X = { "DorsalFin", "Sunglasses" } } },
 			{ Id = "TikiTurtle", Name = "Tiki Turtle", Rarity = "Legendary", Zone = 4, Trait = "Cash", M = { T = "Quad", C1 = c(90, 200, 120), C2 = c(255, 160, 60), S = 1.1, Ears = "None", Legs = 0.4, X = { "Shell", "Glow" } } },
@@ -1750,7 +1750,7 @@ egg { Id = "MeadowEgg", Name = "Meadow Egg", World = 1, Currency = "Cash", CostF
 egg { Id = "BeachEgg", Name = "Beach Egg", World = 2, Currency = "Cash", CostFrac = 0.012, Colors = { c(255, 220, 140), c(60, 200, 230) },
 	PetList = {
 		{ "Starfish", "Starfish", "Common", { Cash = 1 }, { T = BL, C1 = c(255, 140, 80), C2 = c(255, 200, 120), X = { "Star" } }, 40 },
-		{ "Crabby", "Crabby", "Common", { Training = 1 }, { T = "Bug", C1 = c(255, 90, 60), C2 = c(255, 180, 140), X = { "Claws" } }, 30 },
+		{ "Crabby", "Crabby", "Common", { Training = 1 }, { T = "Bug", C1 = c(255, 90, 60), C2 = c(210, 55, 40), X = { "Claws" } }, 30 },
 		{ "PufferFish", "Puffer Fish", "Uncommon", { Luck = 1 }, { T = F, C1 = c(255, 230, 120), C2 = c(255, 255, 220), X = { "Spikes" } }, 17 },
 		{ "SeaTurtle", "Sea Turtle", "Rare", { Range = 1 }, { T = Q, C1 = c(110, 200, 140), C2 = c(80, 150, 100), Ears = "None", Legs = 0.4, X = { "Shell" } }, 9 },
 		{ "Octopus", "Octopus", "Epic", { Cash = 1.2 }, { T = BL, C1 = c(200, 90, 220), C2 = c(255, 170, 240), X = { "Tentacles" } }, 3.4 },
@@ -2556,6 +2556,19 @@ WorldConfig.SecretDepth = -380
 WorldConfig.ThrowPadRadius = 24 -- server side tolerance (studs) to allow throws (pad radius 19 + 5)
 WorldConfig.ZoneDistanceMultipliers = { 0, 1, 2.4, 4.5, 8, 13 }
 WorldConfig.ZoneNames = { "Meadow Edge", "Near Field", "Mid Field", "Far Field", "Deep Wilds", "The Edge" }
+-- themed zone names per world (falls back to ZoneNames)
+WorldConfig.ThemeZoneNames = {
+	Green = { "Meadow Edge", "Flower Field", "Oak Grove", "Misty Hills", "Deep Wilds", "The Edge" },
+	Tropical = { "Sunny Shore", "Palm Beach", "Coral Coast", "Lagoon", "Volcano Bay", "Paradise Point" },
+	Jungle = { "Jungle Gate", "Fern Valley", "Vine Maze", "Ancient Ruins", "Temple Grounds", "Heart of the Jungle" },
+	Frozen = { "Frost Gate", "Snowy Field", "Ice Plains", "Glacier Pass", "Blizzard Peaks", "Frozen Throne" },
+	Candy = { "Sugar Gate", "Lollipop Lane", "Gumdrop Hills", "Chocolate River", "Cupcake Town", "Candy Castle" },
+	Desert = { "Oasis Gate", "Dune Sea", "Cactus Flats", "Pyramid Road", "Pharaoh Valley", "Golden Sands" },
+	Volcano = { "Ash Gate", "Ember Fields", "Lava Flows", "Obsidian Rift", "Magma Core", "Inferno Peak" },
+	Cyber = { "Data Gate", "Neon Streets", "Circuit Park", "Server Farm", "Mainframe", "The Grid" },
+	Galaxy = { "Launch Pad", "Moon Base", "Asteroid Belt", "Nebula", "Black Hole", "Edge of Space" },
+	Divine = { "Heaven's Gate", "Cloud Gardens", "Golden Steps", "Angel Plaza", "Celestial Hall", "Infinity" },
+}
 
 -- Distance (meters) at which zone 2 starts, per world. Zone k starts at Base * ZoneDistanceMultipliers[k].
 -- Tuned by tests/balance_sim.luau
@@ -2844,7 +2857,7 @@ for id, world in ipairs(WorldConfig.Worlds) do
 	for z = 1, WorldConfig.ZoneCount do
 		world.Zones[z] = {
 			Index = z,
-			Name = WorldConfig.ZoneNames[z],
+			Name = (WorldConfig.ThemeZoneNames[world.Theme] or WorldConfig.ZoneNames)[z] or WorldConfig.ZoneNames[z],
 			Start = world.DistanceBase * WorldConfig.ZoneDistanceMultipliers[z],
 			-- cash multiplier of the drink "value" when landing in this zone
 			ValueMult = 1 + (z - 1) * 0.6,
@@ -3866,12 +3879,15 @@ local function compute(rig, state: string, t: number, speed)
 	if kind == "Serpent" then
 		local amp = walk and u * 0.35 or u * 0.12
 		local f = walk and 7 or 2
+		-- celebrating serpents rear up: the front segments rise with the head (never detach)
+		local rear = state == "Celebrate" and abs(sin(t * 6)) * u * 0.8 or 0
+		local lift = { 0.72, 0.42, 0.16 }
 		for i = 1, 7 do
-			a["Seg" .. i] = CFrame.new(sin(t * f - i * 0.9) * amp, 0, 0)
+			a["Seg" .. i] = CFrame.new(sin(t * f - i * 0.9) * amp, rear * (lift[i] or 0), 0)
 		end
 		local headYaw = sin(t * f + 0.9) * 0.25
-		local headPitch = state == "Drink" and 0.5 + sin(t * 10) * 0.1 or 0
-		a.Head = CFrame.new(sin(t * f + 0.9) * amp * 0.5, state == "Celebrate" and abs(sin(t * 6)) * u * 0.8 or 0, 0) * ANG(-headPitch, headYaw, 0)
+		local headPitch = state == "Drink" and 0.5 + sin(t * 10) * 0.1 or (rear > 0 and -0.25 or 0)
+		a.Head = CFrame.new(sin(t * f + 0.9) * amp * 0.5, rear, 0) * ANG(-headPitch, headYaw, 0)
 		return a, rootOff
 	end
 
@@ -3923,8 +3939,17 @@ local function compute(rig, state: string, t: number, speed)
 	end
 
 	if kind == "Bird" then
-		local airborne = state ~= "Drink" and state ~= "Sit"
-		flap = airborne and sin(t * (walk and 20 or 6)) * (walk and 0.9 or 0.25) or 0
+		-- wings are modelled folded: flap >= 0 opens them (small flutter at rest, full beats in flight)
+		local flying = walk or state == "Fly"
+		if state == "Drink" or state == "Sit" then
+			flap = 0
+		elseif flying then
+			flap = 0.75 + sin(t * 18) * 0.7
+		elseif state == "Celebrate" then
+			flap = 0.9 + sin(t * 14) * 0.5
+		else
+			flap = 0.05 + abs(sin(t * 1.7)) * 0.08
+		end
 		if walk then
 			rootOff = rootOff * CFrame.new(0, u * 0.6 + sin(t * 10) * u * 0.1, 0)
 			legAmp = 0.2
@@ -4167,6 +4192,7 @@ return Fx
 local Fx = require(script.Parent.Fx)
 
 local ModelFactory = {}
+local NEON_ACCENTS -- filled further below
 
 local SMOOTH = Enum.Material.SmoothPlastic
 local MATERIALS = {
@@ -4265,7 +4291,11 @@ local function finalize(rig)
 	return rig
 end
 
+-- "Neon" creatures keep a shaded body; their accents glow instead (see NEON_ACCENTS)
 local function mat(m)
+	if m and m.Mat == "Neon" then
+		return SMOOTH
+	end
 	return m and MATERIALS[m.Mat] or SMOOTH
 end
 
@@ -4388,6 +4418,27 @@ local function snout(rig, g: string, headCF: CFrame, hs: number, m)
 	end
 end
 
+-- two-wedge beak (upper + lower mandible) pointing forward (-Z) from faceCF
+local function beak(rig, g: string, faceCF: CFrame, hs: number, color: Color3, scale)
+	scale = scale or 1
+	local k = math.sqrt(scale)
+	local w, h, l = hs * 0.26 * k, hs * 0.14 * k, hs * 0.36 * scale
+	local base = faceCF * CFrame.new(0, 0, -l * 0.5)
+	add(rig, g, newPart("Wedge", Vector3.new(w, h, l), color), base * CFrame.new(0, h * 0.5, 0), "Beak")
+	add(rig, g, newPart("Wedge", Vector3.new(w * 0.85, h * 0.8, l * 0.8), darker(color, 0.15)), base * CFrame.new(0, -h * 0.4, l * 0.1) * CFrame.Angles(0, 0, math.pi), "Beak")
+end
+
+-- a continuous chain of cylinders (tails): each segment starts where the previous one ended
+local function chain(rig, g: string, startCF: CFrame, segs: number, segLen: number, width: number, bend: number, colorAt, mm)
+	local cf = startCF
+	for i = 1, segs do
+		local w = width * (1 - (i - 1) / segs * 0.35)
+		add(rig, g, newPart("Cyl", Vector3.new(segLen + w * 0.7, w, w), colorAt(i), mm), cf * CFrame.new(0, 0, segLen * 0.5) * CFrame.Angles(0, math.pi / 2, 0), "TailSeg")
+		cf = cf * CFrame.new(0, 0, segLen) * CFrame.Angles(bend, 0, 0)
+	end
+	return cf
+end
+
 local function tail(rig, tailCF: CFrame, u: number, m)
 	local t = m.Tail or "Short"
 	local c1, c2 = m.C1, m.C2
@@ -4400,15 +4451,18 @@ local function tail(rig, tailCF: CFrame, u: number, m)
 		add(rig, "Tail", newPart("Ball", Vector3.new(u * 0.2, u * 0.2, u * 0.25), c1, mm), tailCF * CFrame.new(0, 0, u * 0.08))
 	elseif t == "Puff" then
 		add(rig, "Tail", newPart("Ball", Vector3.new(u * 0.3, u * 0.3, u * 0.3), c2), tailCF * CFrame.new(0, 0, u * 0.1))
-	elseif t == "Long" or t == "Thin" or t == "Ringed" then
-		local w = t == "Thin" and u * 0.07 or u * 0.12
-		local angle = t == "Thin" and -0.9 or 0.6
-		local cf = tailCF * CFrame.Angles(angle, 0, 0)
-		for i = 1, 4 do
-			local col = (t == "Ringed" and i % 2 == 0) and c2 or c1
-			add(rig, "Tail", newPart("Cyl", Vector3.new(u * 0.22, w, w), col, mm), cf * CFrame.new(0, 0, u * (0.1 + (i - 1) * 0.19)) * CFrame.Angles(0, math.pi / 2, 0))
-			cf = cf * CFrame.Angles(0.12, 0, 0)
-		end
+	elseif t == "Long" or t == "Ringed" then
+		-- S-curve: leaves the body pointing back/down, then curls upwards
+		local ringed = t == "Ringed"
+		chain(rig, "Tail", tailCF * CFrame.Angles(ringed and 0.2 or 0.55, 0, 0), 5, u * 0.18, u * (ringed and 0.13 or 0.11), ringed and -0.36 or -0.32, function(i)
+			return (ringed and i % 2 == 0) and c2 or c1
+		end, mm)
+	elseif t == "Thin" then
+		-- thin hanging tail with a tuft (rhino, elephant, boar, camel...)
+		local tip = chain(rig, "Tail", tailCF * CFrame.Angles(1.0, 0, 0), 3, u * 0.16, u * 0.06, -0.12, function()
+			return c1
+		end, mm)
+		add(rig, "Tail", newPart("Ball", Vector3.new(u * 0.12, u * 0.12, u * 0.16), darker(c1, 0.35), mm), tip, "Tuft")
 	elseif t == "Fluffy" then
 		local cf = tailCF * CFrame.Angles(0.7, 0, 0) * CFrame.new(0, 0, u * 0.35)
 		add(rig, "Tail", newPart("Ball", Vector3.new(u * 0.32, u * 0.32, u * 0.75), c1, mm), cf)
@@ -4555,9 +4609,11 @@ local function bodyFeatures(rig, g: string, bodyCF: CFrame, size: Vector3, m)
 	end
 	if has("Cracks") or has("Circuits") then
 		local cc = has("Circuits") and (m.C3 or c2) or c2
-		for i = 0, 5 do
-			local a = i / 6 * math.pi * 2
-			add(rig, g, newPart("Block", Vector3.new(sx * 0.06, sy * 0.4, sz * 0.06), cc, Enum.Material.Neon), bodyCF * CFrame.new(math.cos(a) * sx * 0.49, math.sin(a) * sy * 0.3, (i - 2.5) * sz * 0.12) * CFrame.Angles(0, 0, a), "Crack")
+		for i = 0, 6 do
+			local a = -1.25 + (i % 4) * 0.83 -- around the top and sides (0 = top)
+			local zz = (i - 3) * sz * 0.12
+			local yaw = (i % 2 == 0) and 0.5 or -0.5
+			add(rig, g, newPart("Ball", Vector3.new(sx * 0.07, sy * 0.06, sz * 0.3), cc, Enum.Material.Neon), bodyCF * CFrame.new(math.sin(a) * sx * 0.47, math.cos(a) * sy * 0.47, zz) * CFrame.Angles(0, 0, -a) * CFrame.Angles(0, yaw, 0), "Crack")
 		end
 	end
 	if has("Stars") then
@@ -4600,6 +4656,18 @@ local function wings(rig, bodyCF: CFrame, size: Vector3, m, kind: string)
 	local wc = bat and darker(m.C2, 0.1) or m.C2:Lerp(WHITE, 0.4)
 	local span = size.X * (kind == "Dragon" and 1.6 or 1.1)
 	local sets = extra and 2 or 1
+	-- feathered wings: folded along the body for birds (Animator flaps them open),
+	-- raised up and out for winged quadrupeds / bipeds (pegasus, griffin, angel)
+	local folded = kind == "Bird"
+	local spread = folded and 0 or 0.45
+	local wingMain, wingTip
+	if folded then
+		wingMain = (m.Mat == "Neon" or m.Mat == "Glass") and m.C1 or darker(m.C1, 0.1)
+		wingTip = m.C3 or m.C2
+	else
+		wingMain = m.C2:Lerp(WHITE, 0.5)
+		wingTip = WHITE:Lerp(m.C2, 0.2)
+	end
 	for set = 1, sets do
 		for _, side in ipairs({ -1, 1 }) do
 			local name = side < 0 and "WingL" or "WingR"
@@ -4607,14 +4675,42 @@ local function wings(rig, bodyCF: CFrame, size: Vector3, m, kind: string)
 				name ..= "2"
 			end
 			local pivot = bodyCF * CFrame.new(side * size.X * 0.38, size.Y * 0.25, -size.Z * 0.05 + (set - 1) * size.Z * 0.28)
+			if not bat then
+				local py = folded and size.Y * 0.22 or size.Y * 0.32
+				local pz = -size.Z * 0.1 + (set - 1) * size.Z * 0.25
+				if kind == "Biped" then
+					-- angel wings grow from the upper back, behind the shoulders
+					py, pz = size.Y * 0.28, size.Z * 0.3 + (set - 1) * size.Z * 0.1
+				end
+				pivot = bodyCF * CFrame.new(side * size.X * (kind == "Biped" and 0.22 or 0.36), py, pz) * CFrame.Angles(0, 0, side * (spread + (set - 1) * 0.35))
+			end
 			group(rig, name, "Body", pivot)
 			if bat then
-				add(rig, name, newPart("Wedge", Vector3.new(size.Z * 0.05, span * 0.55, span), wc), pivot * CFrame.new(side * span * 0.5, span * 0.05, 0) * CFrame.Angles(0, side * math.pi / 2, -side * 1.35), "Wing")
-				add(rig, name, newPart("Cyl", Vector3.new(span, size.Z * 0.07, size.Z * 0.07), darker(m.C1, 0.2)), pivot * CFrame.new(side * span * 0.5, span * 0.2, 0), "WingBone")
+				-- leathery wing: arm bone along the leading edge, membrane behind it, two finger bones
+				local wf = pivot * CFrame.Angles(0, 0, side * 0.35)
+				local bone = darker(m.C1, 0.2)
+				local bw = math.max(size.Z * 0.07, 0.05)
+				add(rig, name, newPart("Cyl", Vector3.new(span, bw, bw), bone), wf * CFrame.new(side * span * 0.5, 0, 0), "WingBone")
+				add(rig, name, newPart("Ball", Vector3.new(span * 0.98, math.max(span * 0.035, 0.05), span * 0.62), wc, nil, 0.05), wf * CFrame.new(side * span * 0.5, -bw * 0.3, span * 0.27), "Wing")
+				local wrist = Vector3.new(side * span * 0.62, 0, 0)
+				for _, tip in ipairs({ Vector3.new(side * span * 0.25, 0, span * 0.52), Vector3.new(side * span * 0.9, 0, span * 0.42) }) do
+					local a, b = (wf * CFrame.new(wrist)).Position, (wf * CFrame.new(tip)).Position
+					add(rig, name, newPart("Cyl", Vector3.new((b - a).Magnitude, bw * 0.6, bw * 0.6), bone), CFrame.lookAt(a:Lerp(b, 0.5), b) * CFrame.Angles(0, math.pi / 2, 0), "WingBone")
+				end
+				add(rig, name, newPart("Wedge", Vector3.new(bw * 0.8, bw * 2.4, bw * 2), bone), wf * CFrame.new(side * span, bw, 0), "WingClaw")
 			else
-				local wcf = pivot * CFrame.new(side * span * 0.45, 0, size.Z * 0.1) * CFrame.Angles(0, 0, side * 0.2)
-				add(rig, name, newPart("Ball", Vector3.new(span, size.Y * 0.12, size.Z * 0.65), wc, mat(m)), wcf, "Wing")
-				add(rig, name, newPart("Ball", Vector3.new(span * 0.6, size.Y * 0.1, size.Z * 0.4), WHITE:Lerp(wc, 0.4)), wcf * CFrame.new(side * span * 0.1, size.Y * 0.03, size.Z * 0.12), "Feathers")
+				local wl = size.Z * (folded and 0.9 or 1.05)
+				local wh = size.Y * (folded and 0.62 or 0.85)
+				local th = math.max(size.X * 0.1, 0.06)
+				local wcf
+				if folded then
+					wcf = pivot * CFrame.new(side * size.X * 0.1, -wh * 0.4, wl * 0.15) * CFrame.Angles(-0.35, 0, 0)
+				else
+					-- raised and swept back over the body (pegasus / griffin / angel wings)
+					wcf = pivot * CFrame.new(side * size.X * 0.12, wh * 0.3, wl * 0.24) * CFrame.Angles(kind == "Biped" and -1.0 or -0.6, 0, 0)
+				end
+				add(rig, name, newPart("Ball", Vector3.new(th, wh, wl), wingMain, mat(m)), wcf, "Wing")
+				add(rig, name, newPart("Ball", Vector3.new(th * 0.9, wh * 0.55, wl * 0.72), wingTip, mat(m)), wcf * CFrame.new(side * th * 0.2, -wh * 0.26, wl * 0.2), "Feathers")
 			end
 		end
 	end
@@ -4652,13 +4748,20 @@ local function buildQuad(rig, m, u, dragon)
 		local mid = neckBase:Lerp(headCF, 0.5)
 		add(rig, "Head", newPart("Cyl", Vector3.new(len, hs * 0.42, hs * 0.42), m.C1, mm), CFrame.lookAt(mid.Position, headCF.Position) * CFrame.Angles(0, math.pi / 2, 0), "Neck")
 	end
-	add(rig, "Head", newPart("Ball", Vector3.new(hs, hs * 0.92, hs * 0.95), m.C1, mm), headCF, "HeadMain")
-	snout(rig, "Head", headCF, hs, m)
-	eyes(rig, "Head", headCF, hs, m)
-	ears(rig, "Head", headCF, hs, m)
-	horns(rig, "Head", headCF, hs, m)
+	if m.X and table.find(m.X, "Headless") then
+		-- no head: a ghostly flame burns above the neck
+		local flame = add(rig, "Head", newPart("Ball", Vector3.new(hs * 0.7, hs * 0.9, hs * 0.7), m.C2, Enum.Material.Neon, 0.15), headCF * CFrame.new(0, -hs * 0.1, 0), "HeadFlame")
+		flame:SetAttribute("Fx", "Fire")
+		add(rig, "Head", newPart("Ball", Vector3.new(hs * 0.4, hs * 0.55, hs * 0.4), Color3.fromRGB(255, 240, 150), Enum.Material.Neon), headCF * CFrame.new(0, -hs * 0.05, 0), "HeadFlame")
+	else
+		add(rig, "Head", newPart("Ball", Vector3.new(hs, hs * 0.92, hs * 0.95), m.C1, mm), headCF, "HeadMain")
+		snout(rig, "Head", headCF, hs, m)
+		eyes(rig, "Head", headCF, hs, m)
+		ears(rig, "Head", headCF, hs, m)
+		horns(rig, "Head", headCF, hs, m)
+	end
 	if m.Beak then
-		add(rig, "Head", newPart("Wedge", Vector3.new(hs * 0.3, hs * 0.3, hs * 0.5), m.Beak), headCF * CFrame.new(0, -hs * 0.08, -hs * 0.6) * CFrame.Angles(math.pi / 2 + 0.3, 0, 0), "Beak")
+		beak(rig, "Head", headCF * CFrame.new(0, -hs * 0.08, -hs * 0.42), hs, m.Beak, 1.1)
 	end
 	if dragon then
 		for _, side in ipairs({ -1, 1 }) do
@@ -4714,7 +4817,7 @@ local function buildBiped(rig, m, u)
 	group(rig, "Head", "Body", neckBase)
 	add(rig, "Head", newPart("Ball", Vector3.new(hs, hs * 0.95, hs * 0.9), m.C1, mm), headCF, "HeadMain")
 	if m.Beak then
-		add(rig, "Head", newPart("Wedge", Vector3.new(hs * 0.3, hs * 0.25, hs * 0.4), m.Beak), headCF * CFrame.new(0, -hs * 0.1, -hs * 0.55) * CFrame.Angles(math.pi / 2 + 0.3, 0, 0), "Beak")
+		beak(rig, "Head", headCF * CFrame.new(0, -hs * 0.1, -hs * 0.4), hs, m.Beak, 1)
 	else
 		add(rig, "Head", newPart("Ball", Vector3.new(hs * 0.55, hs * 0.38, hs * 0.3), m.C2, mm), headCF * CFrame.new(0, -hs * 0.15, -hs * 0.38), "Muzzle")
 		add(rig, "Head", newPart("Ball", Vector3.new(hs * 0.15, hs * 0.1, hs * 0.08), BLACK), headCF * CFrame.new(0, -hs * 0.08, -hs * 0.53), "Nose")
@@ -4764,7 +4867,7 @@ local function buildBird(rig, m, u)
 	add(rig, "Head", newPart("Ball", Vector3.new(hs, hs, hs), m.C1, mm), headCF, "HeadMain")
 	local x = m.X or {}
 	local beakScale = table.find(x, "BigBeak") and 2.2 or 1
-	add(rig, "Head", newPart("Wedge", Vector3.new(hs * 0.3 * beakScale ^ 0.5, hs * 0.3 * beakScale ^ 0.5, hs * 0.45 * beakScale), m.Beak or Color3.fromRGB(255, 180, 50)), headCF * CFrame.new(0, -hs * 0.05, -hs * (0.45 + 0.2 * beakScale)) * CFrame.Angles(math.pi / 2 + 0.25, 0, 0), "Beak")
+	beak(rig, "Head", headCF * CFrame.new(0, -hs * 0.06, -hs * 0.4), hs, m.Beak or Color3.fromRGB(255, 180, 50), beakScale)
 	eyes(rig, "Head", headCF, hs, m)
 	ears(rig, "Head", headCF, hs, m)
 	headFeatures(rig, "Head", headCF, hs, m)
@@ -4803,6 +4906,14 @@ local function buildFish(rig, m, u)
 	add(rig, "Body", newPart("Ball", Vector3.new(bw * 0.85, bh * 0.55, bl * 0.85), m.C2, mm), bodyCF * CFrame.new(0, -bh * 0.22, 0), "Belly")
 	local headCF = bodyCF * CFrame.new(0, bh * 0.1, -bl * 0.32)
 	local hs = math.min(bw, bh) * 0.9
+	if ray then
+		hs = u * 0.42
+		headCF = bodyCF * CFrame.new(0, bh * 0.25, -bl * 0.36)
+		for _, side in ipairs({ -1, 1 }) do
+			add(rig, "Body", newPart("Ball", Vector3.new(bw * 0.5, bh * 0.5, bl * 0.5), m.C1, mm), bodyCF * CFrame.new(side * bw * 0.4, bh * 0.08, bl * 0.12) * CFrame.Angles(0, side * 0.35, side * 0.22), "WingTip")
+			add(rig, "Body", newPart("Ball", Vector3.new(u * 0.12, u * 0.1, u * 0.38), darker(m.C1, 0.15), mm), bodyCF * CFrame.new(side * bw * 0.13, 0, -bl * 0.5) * CFrame.Angles(0, side * 0.2, 0), "Fin")
+		end
+	end
 	if seahorse then
 		headCF = bodyCF * CFrame.new(0, bh * 0.5, -bl * 0.25)
 		add(rig, "Body", newPart("Ball", Vector3.new(hs * 0.8, hs * 0.8, hs * 1.2), m.C1, mm), headCF * CFrame.Angles(0.5, 0, 0), "HeadMain")
@@ -4913,7 +5024,7 @@ local function buildBug(rig, m, u)
 	local bodyCF = CFrame.new(0, u * 0.38, 0)
 	group(rig, "Body", "Root", bodyCF)
 	add(rig, "Body", newPart("Ball", Vector3.new(bw, bh, bl), m.C1, mm), bodyCF, "Torso")
-	add(rig, "Body", newPart("Ball", Vector3.new(bw * 0.8, bh * 0.4, bl * 0.8), m.C2, mm), bodyCF * CFrame.new(0, bh * 0.3, 0), "Back")
+	add(rig, "Body", newPart("Ball", Vector3.new(bw * 0.86, bh * 0.62, bl * 0.84), m.C2, mm), bodyCF * CFrame.new(0, bh * 0.22, 0.02 * bl), "Back")
 	local hs = u * 0.45
 	local headCF = bodyCF * CFrame.new(0, bh * 0.1, -bl * 0.5)
 	group(rig, "Head", "Body", headCF)
@@ -4932,10 +5043,14 @@ local function buildBug(rig, m, u)
 		end
 		if table.find(x, "Claws") then
 			local name = side < 0 and "ArmL" or "ArmR"
-			local pivot = bodyCF * CFrame.new(side * bw * 0.35, 0, -bl * 0.45)
+			local pivot = bodyCF * CFrame.new(side * bw * 0.36, -bh * 0.05, -bl * 0.36)
 			group(rig, name, "Body", pivot)
-			add(rig, name, newPart("Cyl", Vector3.new(u * 0.45, u * 0.12, u * 0.12), m.C1, mm), pivot * CFrame.Angles(0, side * 0.6, 0) * CFrame.new(0, 0, -u * 0.2) * CFrame.Angles(0, math.pi / 2, 0), "ClawArm")
-			add(rig, name, newPart("Ball", Vector3.new(u * 0.32, u * 0.2, u * 0.4), m.C1, mm), pivot * CFrame.new(side * u * 0.25, 0, -u * 0.45), "Claw")
+			local clawPos = (pivot * CFrame.new(side * u * 0.2, u * 0.06, -u * 0.4)).Position
+			local dir = (clawPos - pivot.Position).Unit
+			add(rig, name, newPart("Cyl", Vector3.new((clawPos - pivot.Position).Magnitude, u * 0.11, u * 0.11), m.C1, mm), CFrame.lookAt(pivot.Position:Lerp(clawPos, 0.5), clawPos) * CFrame.Angles(0, math.pi / 2, 0), "ClawArm")
+			local ccf = CFrame.lookAt(clawPos, clawPos + dir)
+			add(rig, name, newPart("Ball", Vector3.new(u * 0.3, u * 0.17, u * 0.42), m.C1, mm), ccf * CFrame.new(0, -u * 0.03, -u * 0.14), "Claw")
+			add(rig, name, newPart("Ball", Vector3.new(u * 0.2, u * 0.12, u * 0.32), darker(m.C1, 0.12), mm), ccf * CFrame.new(0, u * 0.09, -u * 0.16) * CFrame.Angles(0.35, 0, 0), "Claw")
 		end
 	end
 	if table.find(x, "Stinger") then
@@ -5036,6 +5151,12 @@ function ModelFactory.ApplyRarity(rig, rarityName: string, rarityColor: Color3, 
 	end
 end
 
+-- parts that glow on creatures with Mat = "Neon"
+NEON_ACCENTS = {
+	Belly = true, Feathers = true, TailFeathers = true, Crest = true, Mane = true, Stripe = true, Spot = true,
+	Crack = true, Tuft = true, Horn = true, WingClaw = true, Fin = true, Dorsal = true, Wing = false,
+}
+
 -- particle tags placed by builders (flame tails, jetpacks)
 local function applyTaggedFx(rig, noFx)
 	if noFx then
@@ -5071,6 +5192,24 @@ function ModelFactory.BuildCreature(def, unitScale: number, opts)
 	local builder = BUILDERS[m.T] or BUILDERS.Quad
 	builder(rig, m, u)
 	finalize(rig)
+	local x = m.X or {}
+	if m.Mat == "Neon" then
+		for _, p in ipairs(rig.AllParts) do
+			if NEON_ACCENTS[p.Name] then
+				p.Material = Enum.Material.Neon
+			end
+		end
+	end
+	if table.find(x, "Glow") and not opts.NoFx then
+		local body = bodyPart(rig)
+		if body then
+			local light = Instance.new("PointLight")
+			light.Color = m.C2 or m.C1
+			light.Range = u * 4
+			light.Brightness = 1.2
+			light.Parent = body
+		end
+	end
 	applyTaggedFx(rig, opts.NoFx)
 	-- rest pose
 	local Animator = require(script.Parent.Animator)
@@ -5135,11 +5274,13 @@ function ModelFactory.BuildDrink(def, opts)
 	end
 	if kind == "Bottle" or kind == "MilkBottle" then
 		local wide = kind == "MilkBottle" and 1.25 or 1
-		P("Cyl", Vector3.new(0.8, 0.5 * wide, 0.5 * wide), body, glass, 0.35, CFrame.new(0, -0.15, 0) * VERT, "Body")
-		P("Cyl", Vector3.new(0.6, 0.44 * wide, 0.44 * wide), liquid, liqMat, 0.05, CFrame.new(0, -0.22, 0) * VERT, "Liquid")
-		P("Cyl", Vector3.new(0.25, 0.52 * wide, 0.52 * wide), label, SMOOTH, 0, CFrame.new(0, -0.1, 0) * VERT, "Label")
-		P("Cyl", Vector3.new(0.28, 0.24, 0.24), body, glass, 0.35, CFrame.new(0, 0.38, 0) * VERT, "Neck")
-		P("Cyl", Vector3.new(0.12, 0.28, 0.28), cap, SMOOTH, 0, CFrame.new(0, 0.55, 0) * VERT, "Cap")
+		P("Cyl", Vector3.new(0.7, 0.5 * wide, 0.5 * wide), body, glass, 0.35, CFrame.new(0, -0.2, 0) * VERT, "Body")
+		P("Ball", Vector3.new(0.5 * wide, 0.36, 0.5 * wide), body, glass, 0.35, CFrame.new(0, 0.15, 0), "Shoulder")
+		P("Cyl", Vector3.new(0.6, 0.44 * wide, 0.44 * wide), liquid, liqMat, 0.05, CFrame.new(0, -0.24, 0) * VERT, "Liquid")
+		P("Ball", Vector3.new(0.44 * wide, 0.26, 0.44 * wide), liquid, liqMat, 0.05, CFrame.new(0, 0.06, 0), "Liquid")
+		P("Cyl", Vector3.new(0.3, 0.52 * wide, 0.52 * wide), label, SMOOTH, 0, CFrame.new(0, -0.22, 0) * VERT, "Label")
+		P("Cyl", Vector3.new(0.26, 0.22, 0.22), body, glass, 0.35, CFrame.new(0, 0.38, 0) * VERT, "Neck")
+		P("Cyl", Vector3.new(0.12, 0.27, 0.27), cap, SMOOTH, 0, CFrame.new(0, 0.55, 0) * VERT, "Cap")
 	elseif kind == "Carton" then
 		P("Block", Vector3.new(0.5, 0.7, 0.5), body, SMOOTH, 0, CFrame.new(0, -0.15, 0), "Body")
 		P("Block", Vector3.new(0.52, 0.25, 0.52), label, SMOOTH, 0, CFrame.new(0, -0.1, 0), "Label")
@@ -5184,7 +5325,7 @@ function ModelFactory.BuildDrink(def, opts)
 		P("Wedge", Vector3.new(0.35, 0.12, 0.2), cap, SMOOTH, 0, CFrame.new(-0.12, 0.45, 0), "Umbrella")
 	elseif kind == "Chalice" then
 		P("Ball", Vector3.new(0.65, 0.45, 0.65), body, Enum.Material.Foil, 0, CFrame.new(0, 0.12, 0), "Bowl")
-		P("Cyl", Vector3.new(0.04, 0.55, 0.55), liquid, Enum.Material.Neon, 0, CFrame.new(0, 0.3, 0) * VERT, "Liquid")
+		P("Cyl", Vector3.new(0.04, 0.44, 0.44), liquid, Enum.Material.Neon, 0, CFrame.new(0, 0.28, 0) * VERT, "Liquid")
 		P("Cyl", Vector3.new(0.45, 0.12, 0.12), body, Enum.Material.Foil, 0, CFrame.new(0, -0.22, 0) * VERT, "Stem")
 		P("Cyl", Vector3.new(0.06, 0.4, 0.4), body, Enum.Material.Foil, 0, CFrame.new(0, -0.45, 0) * VERT, "Base")
 		P("Ball", Vector3.new(0.1, 0.1, 0.1), cap, Enum.Material.Neon, 0, CFrame.new(0, 0.12, -0.32), "Gem")
@@ -5202,7 +5343,12 @@ function ModelFactory.BuildDrink(def, opts)
 	elseif kind == "Orb" then
 		P("Ball", Vector3.new(0.75, 0.75, 0.75), body, glass, 0.5, CFrame.new(0, 0, 0), "Body")
 		P("Ball", Vector3.new(0.45, 0.45, 0.45), liquid, Enum.Material.Neon, 0, CFrame.new(0, 0, 0), "Liquid")
-		P("Cyl", Vector3.new(0.04, 1.0, 1.0), cap, Enum.Material.Neon, 0.3, CFrame.new(0, 0, 0) * CFrame.Angles(0.4, 0, 0) * VERT, "Ring")
+		-- orbiting ring made of short tangent segments (no torus primitive in Roblox)
+		local ringCF = CFrame.Angles(0.45, 0, 0.2)
+		for i = 0, 13 do
+			local a = i / 14 * math.pi * 2
+			P("Cyl", Vector3.new(0.24, 0.05, 0.05), cap, Enum.Material.Neon, 0.1, ringCF * CFrame.new(math.cos(a) * 0.52, 0, math.sin(a) * 0.52) * CFrame.Angles(0, -a + math.pi / 2, 0), "Ring")
+		end
 		P("Cyl", Vector3.new(0.12, 0.25, 0.25), cap, Enum.Material.Foil, 0, CFrame.new(0, 0.42, 0) * VERT, "Cap")
 	else
 		P("Cyl", Vector3.new(0.8, 0.5, 0.5), body, glass, 0.3, CFrame.new() * VERT, "Body")
@@ -10327,14 +10473,26 @@ local VERT = CFrame.Angles(0, 0, math.pi / 2)
 
 local function P(parent, shape, size, cf, color, material, opts)
 	local p
+	local collide = opts and opts.Collide
 	if shape == "Wedge" then
 		p = Instance.new("WedgePart")
 	else
 		p = Instance.new("Part")
-		if shape == "Ball" then
+		-- Roblox balls/cylinders are always round: non-uniform decorative ones become meshes
+		local ellipse = (shape == "Ball" and (math.abs(size.X - size.Y) > 0.01 or math.abs(size.X - size.Z) > 0.01))
+			or (shape == "Cyl" and math.abs(size.Y - size.Z) > 0.01)
+		if ellipse and not collide then
+			local m = Instance.new("SpecialMesh")
+			m.MeshType = Enum.MeshType.Sphere
+			m.Parent = p
+		elseif shape == "Ball" then
 			p.Shape = Enum.PartType.Ball
+			local d = math.min(size.X, size.Y, size.Z)
+			size = Vector3.new(d, d, d)
 		elseif shape == "Cyl" then
 			p.Shape = Enum.PartType.Cylinder
+			local d = math.min(size.Y, size.Z)
+			size = Vector3.new(size.X, d, d)
 		end
 	end
 	p.Anchored = true
@@ -11073,10 +11231,21 @@ local function P(parent, shape, size, cf, color, material, collide, extra)
 		p = Instance.new("WedgePart")
 	else
 		p = Instance.new("Part")
-		if shape == "Ball" then
+		-- Roblox balls/cylinders are always round: non-uniform decorative ones become meshes
+		local ellipse = (shape == "Ball" and (math.abs(size.X - size.Y) > 0.01 or math.abs(size.X - size.Z) > 0.01))
+			or (shape == "Cyl" and math.abs(size.Y - size.Z) > 0.01)
+		if ellipse and collide ~= true then
+			local m = Instance.new("SpecialMesh")
+			m.MeshType = Enum.MeshType.Sphere
+			m.Parent = p
+		elseif shape == "Ball" then
 			p.Shape = Enum.PartType.Ball
+			local d = math.min(size.X, size.Y, size.Z)
+			size = Vector3.new(d, d, d)
 		elseif shape == "Cyl" then
 			p.Shape = Enum.PartType.Cylinder
+			local d = math.min(size.Y, size.Z)
+			size = Vector3.new(size.X, d, d)
 		end
 	end
 	p.Anchored = true
@@ -11097,6 +11266,12 @@ local function P(parent, shape, size, cf, color, material, collide, extra)
 	end
 	p.Parent = parent
 	return p
+end
+
+-- yaw (radians) that turns a builder's local front (-Z) toward `target`
+local function facing(pos: Vector3, target: Vector3): number
+	local d = target - pos
+	return math.atan2(-d.X, -d.Z)
 end
 
 local function model(parent, name)
@@ -11373,13 +11548,14 @@ local function buildGate(parent, world, pos: Vector3)
 	return m
 end
 
-local function portal(parent, name, pos: Vector3, color: Color3, label: string, attrs)
+local function portal(parent, name, pos: Vector3, color: Color3, label: string, attrs, rotY)
 	local m = model(parent, name)
+	local cf = CFrame.new(pos) * CFrame.Angles(0, rotY or 0, 0)
 	for i = 0, 15 do
 		local a = i / 16 * math.pi * 2
-		P(m, "Block", Vector3.new(2, 2, 2), CFrame.new(pos + Vector3.new(math.cos(a) * 8, 9 + math.sin(a) * 8, 0)) * CFrame.Angles(0, 0, a), color, NEON)
+		P(m, "Block", Vector3.new(2, 2, 2), cf * CFrame.new(math.cos(a) * 8, 9 + math.sin(a) * 8, 0) * CFrame.Angles(0, 0, a), color, NEON)
 	end
-	local center = P(m, "Cyl", Vector3.new(0.5, 15, 15), CFrame.new(pos + Vector3.new(0, 9, 0)) * CFrame.Angles(0, math.pi / 2, 0), color, NEON, false, { Transparency = 0.55 })
+	local center = P(m, "Cyl", Vector3.new(0.5, 15, 15), cf * CFrame.new(0, 9, 0) * CFrame.Angles(0, math.pi / 2, 0), color, NEON, false, { Transparency = 0.55 })
 	center.Name = "PortalCore"
 	P(m, "Cyl", Vector3.new(1, 18, 18), CFrame.new(pos + Vector3.new(0, 0.6, 0)) * VERT, Color3.fromRGB(60, 60, 70), SMOOTH, true)
 	billboard(center, { { Text = label, Color = Color3.new(1, 1, 1), H = 1 } }, UDim2.fromOffset(220, 40), Vector3.new(0, 11, 0), 90)
@@ -11471,17 +11647,45 @@ local function buildLobbyExtras(parent, world, layout)
 	local O = world.Origin
 	local pal = world.Palette
 	-- Fusion Lab
+	-- a round lab with a glass dome, a glowing fusion core and two bubbling tanks; the
+	-- entrance faces the hub centre
 	local lab = model(parent, "FusionLab")
 	local lp = O + layout.FusionLab
-	P(lab, "Block", Vector3.new(34, 14, 30), CFrame.new(lp + Vector3.new(0, 7.5, 0)), Color3.fromRGB(230, 235, 245), SMOOTH, true)
-	P(lab, "Ball", Vector3.new(30, 22, 26), CFrame.new(lp + Vector3.new(0, 15, 0)), Color3.fromRGB(150, 220, 255), Enum.Material.Glass, false, { Transparency = 0.4 })
-	for i = -1, 1 do
-		local tube = P(lab, "Cyl", Vector3.new(9, 3, 3), CFrame.new(lp + Vector3.new(i * 8, 5, -16)) * VERT, Color3.fromHSV(0.5 + i * 0.15, 0.7, 1), NEON, false, { Transparency = 0.3 })
-		Decor.Sparkle(tube, Color3.fromHSV(0.5 + i * 0.15, 0.5, 1), 4)
+	local cf = CFrame.new(lp) * CFrame.Angles(0, facing(lp, O), 0)
+	local white = Color3.fromRGB(236, 240, 250)
+	local purple = Color3.fromRGB(130, 90, 255)
+	local cyan = Color3.fromRGB(80, 220, 255)
+	local metal = Color3.fromRGB(120, 126, 145)
+	P(lab, "Cyl", Vector3.new(1.2, 44, 44), cf * CFrame.new(0, 0.6, 0) * VERT, Color3.fromRGB(58, 62, 80), SMOOTH, true)
+	P(lab, "Cyl", Vector3.new(1.25, 40, 40), cf * CFrame.new(0, 0.62, 0) * VERT, purple, NEON, false, { Transparency = 0.55 })
+	P(lab, "Cyl", Vector3.new(12, 26, 26), cf * CFrame.new(0, 7, 2) * VERT, white, SMOOTH, true)
+	P(lab, "Cyl", Vector3.new(1.6, 26.6, 26.6), cf * CFrame.new(0, 9.5, 2) * VERT, purple, SMOOTH)
+	P(lab, "Cyl", Vector3.new(0.7, 27.2, 27.2), cf * CFrame.new(0, 13.1, 2) * VERT, cyan, NEON)
+	P(lab, "Ball", Vector3.new(24, 17, 24), cf * CFrame.new(0, 13, 2), Color3.fromRGB(160, 225, 255), Enum.Material.Glass, false, { Transparency = 0.45 })
+	local labCore = P(lab, "Ball", Vector3.new(6, 6, 6), cf * CFrame.new(0, 17.5, 2), Color3.fromRGB(255, 120, 255), NEON)
+	for k = 0, 1 do
+		P(lab, "Cyl", Vector3.new(0.4, 10, 10), cf * CFrame.new(0, 17.5, 2) * CFrame.Angles(k * 1.1 + 0.4, k * 0.9, 0), cyan, NEON, false, { Transparency = 0.2 })
 	end
-	local labDoor = P(lab, "Block", Vector3.new(8, 10, 1), CFrame.new(lp + Vector3.new(0, 5.5, -15.2)), Color3.fromRGB(80, 200, 255), NEON, false, { Transparency = 0.3 })
-	local labSign = P(lab, "Block", Vector3.new(22, 4, 0.6), CFrame.new(lp + Vector3.new(0, 16, -15.6)), Color3.fromRGB(120, 80, 255), SMOOTH)
+	Decor.Sparkle(labCore, Color3.fromRGB(255, 180, 255), 6)
+	-- entrance
+	for _, x in ipairs({ -5.2, 5.2 }) do
+		P(lab, "Block", Vector3.new(2, 11, 2.4), cf * CFrame.new(x, 6.7, -11.2), purple, SMOOTH, true)
+	end
+	P(lab, "Block", Vector3.new(12.4, 2, 2.4), cf * CFrame.new(0, 12.7, -11.2), purple, SMOOTH)
+	local labDoor = P(lab, "Block", Vector3.new(8.4, 10, 0.6), cf * CFrame.new(0, 6.2, -11.6), Color3.fromRGB(80, 200, 255), NEON, false, { Transparency = 0.35 })
+	local labSign = P(lab, "Block", Vector3.new(20, 3.6, 0.6), cf * CFrame.new(0, 15.6, -10.4), Color3.fromRGB(110, 70, 240), SMOOTH)
 	surfaceText(labSign, Enum.NormalId.Front, "🧪 FUSION LAB", Color3.new(1, 1, 1))
+	-- bubbling tanks connected by pipes
+	for _, side in ipairs({ -1, 1 }) do
+		local tc = cf * CFrame.new(side * 17.5, 0, 2)
+		local liquid = side < 0 and Color3.fromRGB(120, 255, 140) or Color3.fromRGB(255, 110, 230)
+		P(lab, "Cyl", Vector3.new(1.2, 8, 8), tc * CFrame.new(0, 1.8, 0) * VERT, metal, Enum.Material.Metal, true)
+		P(lab, "Cyl", Vector3.new(13, 6.4, 6.4), tc * CFrame.new(0, 8.4, 0) * VERT, Color3.fromRGB(200, 235, 255), Enum.Material.Glass, false, { Transparency = 0.5 })
+		local fluid = P(lab, "Cyl", Vector3.new(10, 5.4, 5.4), tc * CFrame.new(0, 7.4, 0) * VERT, liquid, NEON, false, { Transparency = 0.15 })
+		P(lab, "Cyl", Vector3.new(1, 7, 7), tc * CFrame.new(0, 15.2, 0) * VERT, metal, Enum.Material.Metal)
+		P(lab, "Cyl", Vector3.new(4.6, 1.4, 1.4), tc * CFrame.new(-side * 3.6, 12, 0), metal, Enum.Material.Metal)
+		Decor.Sparkle(fluid, liquid, 3)
+	end
 	prompt(labDoor, "Fuse Animals", "Fusion Lab", { Action = "OpenMenu", Menu = "Fusion" }, 0, 16)
 
 	-- Rebirth Altar
@@ -11499,8 +11703,8 @@ local function buildLobbyExtras(parent, world, layout)
 	prompt(core, "Rebirth", "Rebirth Altar", { Action = "OpenMenu", Menu = "Rebirth" }, 0, 18)
 
 	-- Event portal + trading post + leaderboards
-	portal(parent, "EventPortal", O + layout.EventPortal, Color3.fromRGB(255, 120, 220), "🎉 EVENT", { Action = "Travel", World = "Event" })
-	stall(parent, "TradingPost", O + layout.TradingPost, "🤝 TRADING", Color3.fromRGB(80, 200, 120), Color3.new(1, 1, 1), { Action = "OpenMenu", Menu = "Trade" }, "Trade", 0)
+	portal(parent, "EventPortal", O + layout.EventPortal, Color3.fromRGB(255, 120, 220), "🎉 EVENT", { Action = "Travel", World = "Event" }, facing(O + layout.EventPortal, O))
+	stall(parent, "TradingPost", O + layout.TradingPost, "🤝 TRADING", Color3.fromRGB(80, 200, 120), Color3.new(1, 1, 1), { Action = "OpenMenu", Menu = "Trade" }, "Trade", facing(O + layout.TradingPost, O))
 	buildLeaderboards(parent, world, O + layout.Leaderboards)
 	-- gem egg pedestals next to the egg station
 	local gemEggs = { "GemEgg", "MegaGemEgg", "DivineGemEgg" }
@@ -11727,6 +11931,245 @@ local function buildGround(parent, area, pal, material)
 end
 
 ------------------------------------------------------------------------------------------
+-- Hub dressing: tiled floor, centre fountain with a giant drink, planters, flags, gym floor
+------------------------------------------------------------------------------------------
+local WHITE = Color3.new(1, 1, 1)
+
+local function planter(parent, pos: Vector3, pal, rng, kind)
+	local m = model(parent, "Planter")
+	local wood = pal.Trunk or Color3.fromRGB(120, 82, 50)
+	P(m, "Block", Vector3.new(8, 2.4, 8), CFrame.new(pos + Vector3.new(0, 1.7, 0)), pal.HubTrim:Lerp(wood, 0.5), Enum.Material.WoodPlanks, true)
+	P(m, "Block", Vector3.new(7, 0.4, 7), CFrame.new(pos + Vector3.new(0, 2.95, 0)), (pal.Ground or Color3.fromRGB(90, 160, 70)):Lerp(Color3.new(0, 0, 0), 0.35), Enum.Material.Ground)
+	local leaves = pal.Leaves or Color3.fromRGB(70, 160, 70)
+	if kind == 1 then
+		-- round shrub
+		P(m, "Ball", Vector3.new(6.5, 5, 6.5), CFrame.new(pos + Vector3.new(0, 5.2, 0)), leaves, Enum.Material.Grass)
+		P(m, "Ball", Vector3.new(4, 3.4, 4), CFrame.new(pos + Vector3.new(1, 7, -0.6)), pal.Leaves2 or leaves, Enum.Material.Grass)
+	else
+		-- flowers
+		local colors = { pal.Accent, Color3.fromRGB(255, 110, 150), WHITE, Color3.fromRGB(170, 120, 255) }
+		for i = 1, 7 do
+			local fp = pos + Vector3.new(rng:NextNumber(-2.6, 2.6), 0, rng:NextNumber(-2.6, 2.6))
+			P(m, "Cyl", Vector3.new(1.6, 0.25, 0.25), CFrame.new(fp + Vector3.new(0, 3.9, 0)) * VERT, Color3.fromRGB(70, 150, 60), SMOOTH)
+			P(m, "Ball", Vector3.new(1.3, 1.3, 1.3), CFrame.new(fp + Vector3.new(0, 4.8, 0)), colors[(i % #colors) + 1], SMOOTH)
+		end
+		P(m, "Ball", Vector3.new(6, 1.6, 6), CFrame.new(pos + Vector3.new(0, 3.3, 0)), leaves, Enum.Material.Grass)
+	end
+	return m
+end
+
+local function flagPole(parent, pos: Vector3, color: Color3, facing: number)
+	local m = model(parent, "Flag")
+	P(m, "Cyl", Vector3.new(18, 0.6, 0.6), CFrame.new(pos + Vector3.new(0, 9, 0)) * VERT, Color3.fromRGB(230, 230, 235), Enum.Material.Metal)
+	P(m, "Ball", Vector3.new(1.2, 1.2, 1.2), CFrame.new(pos + Vector3.new(0, 18.4, 0)), Color3.fromRGB(255, 210, 80), Enum.Material.Foil)
+	local cf = CFrame.new(pos) * CFrame.Angles(0, facing, 0)
+	P(m, "Block", Vector3.new(0.2, 4.5, 6), cf * CFrame.new(0, 15.2, 3.2), color, Enum.Material.Fabric)
+	P(m, "Block", Vector3.new(0.22, 1, 6), cf * CFrame.new(0, 13.3, 3.2), WHITE, Enum.Material.Fabric)
+	return m
+end
+
+local function bench(parent, cf: CFrame, pal)
+	local m = model(parent, "Bench")
+	local wood = pal.Trunk or Color3.fromRGB(140, 95, 60)
+	P(m, "Block", Vector3.new(7, 0.5, 2.2), cf * CFrame.new(0, 2, 0), wood, Enum.Material.WoodPlanks, true)
+	P(m, "Block", Vector3.new(7, 1.6, 0.4), cf * CFrame.new(0, 3.4, 1.1) * CFrame.Angles(-0.15, 0, 0), wood, Enum.Material.WoodPlanks)
+	for _, x in ipairs({ -3, 3 }) do
+		P(m, "Block", Vector3.new(0.5, 2, 2), cf * CFrame.new(x, 0.9, 0), Color3.fromRGB(60, 60, 70), Enum.Material.Metal)
+	end
+	return m
+end
+
+local function signatureDrink(world)
+	local list = Content.Drink.GetByWorld(world.Id)
+	-- the rarest drink sold in this world is the statue
+	return list[#list] or list[1]
+end
+
+local function fountain(parent, world, pos: Vector3)
+	local pal = world.Palette
+	local m = model(parent, "Fountain")
+	local stone = pal.Hub:Lerp(Color3.fromRGB(150, 150, 160), 0.45)
+	P(m, "Cyl", Vector3.new(2.6, 34, 34), CFrame.new(pos + Vector3.new(0, 1.3, 0)) * VERT, stone, Enum.Material.Marble, true)
+	P(m, "Cyl", Vector3.new(0.6, 30, 30), CFrame.new(pos + Vector3.new(0, 2.4, 0)) * VERT, pal.Water or Color3.fromRGB(80, 170, 235), Enum.Material.Glass, false, { Transparency = 0.15 })
+	P(m, "Cyl", Vector3.new(7, 9, 9), CFrame.new(pos + Vector3.new(0, 5, 0)) * VERT, stone, Enum.Material.Marble, true)
+	P(m, "Cyl", Vector3.new(1, 11, 11), CFrame.new(pos + Vector3.new(0, 8.9, 0)) * VERT, pal.HubTrim, SMOOTH)
+	-- water jets
+	for i = 0, 5 do
+		local a = i / 6 * math.pi * 2
+		local jp = pos + Vector3.new(math.cos(a) * 11, 0, math.sin(a) * 11)
+		P(m, "Cyl", Vector3.new(4, 0.9, 0.9), CFrame.new(jp + Vector3.new(0, 4, 0)) * VERT, (pal.Water or Color3.fromRGB(80, 170, 235)):Lerp(WHITE, 0.4), Enum.Material.Glass, false, { Transparency = 0.35 })
+		P(m, "Ball", Vector3.new(1.6, 1.6, 1.6), CFrame.new(jp + Vector3.new(0, 6.2, 0)), WHITE, Enum.Material.Glass, false, { Transparency = 0.3 })
+	end
+	-- the giant signature drink of this world
+	local def = signatureDrink(world)
+	if def then
+		local statue = ModelFactory.BuildDrink(def, { Scale = 9, NoFx = true })
+		statue.Name = "GiantDrink"
+		for _, d in ipairs(statue:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.CastShadow = true
+			end
+		end
+		statue:PivotTo(CFrame.new(pos + Vector3.new(0, 9.4 + 0.65 * 9, 0)) * CFrame.Angles(0, math.rad(30), 0))
+		statue.Parent = m
+		local plate = P(m, "Block", Vector3.new(12, 2.4, 0.6), CFrame.new(pos + Vector3.new(0, 5.6, -4.7)) * CFrame.Angles(0, math.pi, 0), pal.HubTrim, SMOOTH)
+		surfaceText(plate, Enum.NormalId.Back, string.upper(def.Name), WHITE)
+	end
+	return m
+end
+
+local function dressHub(root, world, layout)
+	local O = world.Origin
+	local pal = world.Palette
+	local h = world.HubHalf
+	local deco = model(root, "HubDecor")
+	local rng = Random.new(world.Id * 131)
+	-- tiled floor (thin plates over the concrete base, the gaps read as grout lines)
+	local tile = 20
+	local n = math.floor(h * 2 / tile)
+	local off = -n * tile / 2 + tile / 2
+	local c1, c2 = pal.Hub, pal.Hub:Lerp(pal.HubTrim, 0.16)
+	for i = 0, n - 1 do
+		for j = 0, n - 1 do
+			P(deco, "Block", Vector3.new(tile - 0.5, 0.2, tile - 0.5), CFrame.new(O + Vector3.new(off + i * tile, 0.58, off + j * tile)), (i + j) % 2 == 0 and c1 or c2, SMOOTH)
+		end
+	end
+	-- centre fountain with benches
+	fountain(deco, world, O)
+	for k = 0, 3 do
+		local a = k / 4 * math.pi * 2 + math.pi / 4
+		local bp = O + Vector3.new(math.cos(a) * 26, 0.5, math.sin(a) * 26)
+		bench(deco, CFrame.lookAt(bp, O + Vector3.new(0, 0.5, 0)), pal) -- sitters face the fountain
+	end
+	-- planters and flags along the three walls (field side stays open)
+	local k = 0
+	for z = -h + 16, h - 12, 28 do
+		for _, side in ipairs({ -1, 1 }) do
+			k += 1
+			local pos = O + Vector3.new(side * (h - 5), 0, z)
+			if k % 3 == 0 then
+				flagPole(deco, pos, k % 2 == 0 and pal.Accent or pal.HubTrim, side < 0 and 0 or math.pi)
+			else
+				planter(deco, pos, pal, rng, k % 2)
+			end
+		end
+	end
+	for x = -h + 16, h - 16, 28 do
+		if math.abs(x) > 34 then -- keep the gate clear
+			k += 1
+			local pos = O + Vector3.new(x, 0, -h + 5)
+			if k % 3 == 0 then
+				flagPole(deco, pos, k % 2 == 0 and pal.Accent or pal.HubTrim, math.pi / 2)
+			else
+				planter(deco, pos, pal, rng, k % 2)
+			end
+		end
+	end
+	-- gym floor under the training stations
+	local stations = Training.Stations[world.Id]
+	if stations and #stations > 0 then
+		local first = Training.LocalPosition(world, 1)
+		local last = Training.LocalPosition(world, #stations)
+		local zc = (first.Z + last.Z) / 2
+		local len = math.abs(last.Z - first.Z) + 30
+		P(deco, "Block", Vector3.new(30, 0.25, len), CFrame.new(O + Vector3.new(first.X, 0.72, zc)), Color3.fromRGB(55, 58, 70), Enum.Material.Rubber)
+		P(deco, "Block", Vector3.new(30.8, 0.2, len + 0.8), CFrame.new(O + Vector3.new(first.X, 0.66, zc)), pal.HubTrim, SMOOTH)
+		local sign = P(deco, "Block", Vector3.new(1, 5, 18), CFrame.new(O + Vector3.new(first.X - 17, 8, zc)), Color3.fromRGB(45, 45, 55), SMOOTH)
+		for _, dz in ipairs({ -8, 8 }) do
+			P(deco, "Block", Vector3.new(0.8, 10, 0.8), CFrame.new(O + Vector3.new(first.X - 17, 5, zc + dz)), Color3.fromRGB(90, 95, 110), Enum.Material.Metal)
+		end
+		surfaceText(sign, Enum.NormalId.Right, "💪 GYM", pal.HubTrim)
+	end
+	return deco
+end
+
+------------------------------------------------------------------------------------------
+-- Field lane fences and the horizon (keeps the world from ending in a flat edge)
+------------------------------------------------------------------------------------------
+local function fieldFence(root, world)
+	local O = world.Origin
+	local pal = world.Palette
+	local fence = model(root, "FieldFence")
+	local z0 = world.HubHalf + World.FieldStart
+	local z1 = z0 + World.FieldLength()
+	local fw = World.FieldWidth
+	local post = pal.HubTrim:Lerp(WHITE, 0.55)
+	for _, side in ipairs({ -1, 1 }) do
+		local x = side * (fw / 2 + 1.5)
+		for z = z0, z1, 26 do
+			P(fence, "Block", Vector3.new(1.2, 4.2, 1.2), CFrame.new(O + Vector3.new(x, 2.1, z)), post, SMOOTH, true)
+			P(fence, "Block", Vector3.new(1.5, 0.5, 1.5), CFrame.new(O + Vector3.new(x, 4.4, z)), pal.HubTrim, SMOOTH)
+		end
+		for zone = 1, World.ZoneCount do
+			local zs = z0 + (zone - 1) * World.ZoneLength
+			local zc = zs + World.ZoneLength / 2
+			for _, y in ipairs({ 1.6, 3.3 }) do
+				P(fence, "Block", Vector3.new(0.5, 0.5, World.ZoneLength), CFrame.new(O + Vector3.new(x, y, zc)), post, SMOOTH)
+			end
+		end
+	end
+	return fence
+end
+
+local HORIZON = {
+	Green = { "Hill", "Hill", "Mountain" }, Tropical = { "Hill", "Mountain" }, Jungle = { "Hill", "Mountain" },
+	Frozen = { "Mountain", "Mountain" }, Candy = { "Hill" }, Desert = { "Dune", "Mountain" },
+	Volcano = { "Mountain" }, Cyber = { "Tower" }, Galaxy = { "Asteroid" }, Divine = { "CloudBank" },
+}
+
+local function horizon(root, world, area)
+	local O = world.Origin
+	local pal = world.Palette
+	local m = model(root, "Horizon")
+	local rng = Random.new(world.Id * 7907)
+	local kinds = HORIZON[world.Theme] or { "Hill" }
+	local rock = pal.Rock or Color3.fromRGB(150, 150, 160)
+	local function piece(pos: Vector3, size: number)
+		local kind = kinds[rng:NextInteger(1, #kinds)]
+		if kind == "Hill" then
+			P(m, "Ball", Vector3.new(size * 1.6, size * 0.7, size * 1.3), CFrame.new(pos), (pal.Ground2 or pal.Ground):Lerp(pal.Leaves or pal.Ground, 0.3), world.GroundMaterial)
+			P(m, "Ball", Vector3.new(size * 0.9, size * 0.95, size * 0.8), CFrame.new(pos + Vector3.new(size * 0.25, 0, 0)), pal.Ground:Lerp(pal.Leaves2 or pal.Ground, 0.4), world.GroundMaterial)
+		elseif kind == "Mountain" then
+			local snow = world.Theme == "Frozen" or world.Theme == "Green" or world.Theme == "Jungle"
+			local lava = world.Theme == "Volcano"
+			P(m, "Ball", Vector3.new(size * 1.5, size * 1.7, size * 1.3), CFrame.new(pos), rock, Enum.Material.Slate)
+			P(m, "Ball", Vector3.new(size * 0.8, size * 1.25, size * 0.75), CFrame.new(pos + Vector3.new(size * 0.1, size * 0.45, 0)), rock:Lerp(Color3.new(0, 0, 0), 0.12), Enum.Material.Slate)
+			if snow then
+				P(m, "Ball", Vector3.new(size * 0.42, size * 0.4, size * 0.4), CFrame.new(pos + Vector3.new(size * 0.1, size * 1.02, 0)), Color3.fromRGB(250, 252, 255), Enum.Material.Snow)
+			elseif lava then
+				P(m, "Ball", Vector3.new(size * 0.3, size * 0.18, size * 0.3), CFrame.new(pos + Vector3.new(size * 0.1, size * 1.05, 0)), Color3.fromRGB(255, 120, 30), NEON)
+			end
+		elseif kind == "Dune" then
+			P(m, "Ball", Vector3.new(size * 2, size * 0.55, size * 1.2), CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0), pal.Ground2 or pal.Ground, Enum.Material.Sand)
+		elseif kind == "Tower" then
+			for i = 0, 2 do
+				local hgt = size * rng:NextNumber(1.2, 2.6)
+				local bp = pos + Vector3.new(rng:NextNumber(-size, size) * 0.6, hgt / 2, rng:NextNumber(-size, size) * 0.4)
+				P(m, "Block", Vector3.new(size * 0.35, hgt, size * 0.35), CFrame.new(bp), Color3.fromRGB(30, 32, 48), SMOOTH)
+				P(m, "Block", Vector3.new(size * 0.36, 1.5, size * 0.36), CFrame.new(bp + Vector3.new(0, hgt * (0.2 + i * 0.12), 0)), pal.Accent, NEON)
+			end
+		elseif kind == "Asteroid" then
+			P(m, "Ball", Vector3.new(size, size * 0.8, size * 0.9), CFrame.new(pos + Vector3.new(0, size * rng:NextNumber(0.4, 1.6), 0)) * CFrame.Angles(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0), rock, Enum.Material.Slate)
+		elseif kind == "CloudBank" then
+			for i = 0, 2 do
+				P(m, "Ball", Vector3.new(size * 1.2, size * 0.5, size * 0.8), CFrame.new(pos + Vector3.new((i - 1) * size * 0.7, size * 0.15 + i % 2 * size * 0.12, 0)), Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic)
+			end
+		end
+	end
+	local w = area.Width
+	for z = area.ZMin, area.ZMax, 150 do
+		for _, side in ipairs({ -1, 1 }) do
+			piece(O + Vector3.new(side * (w + rng:NextNumber(10, 70)), 0, z + rng:NextNumber(-40, 40)), rng:NextNumber(90, 160))
+		end
+	end
+	for x = -w, w, 150 do
+		piece(O + Vector3.new(x + rng:NextNumber(-30, 30), 0, area.ZMax + rng:NextNumber(20, 80)), rng:NextNumber(90, 160))
+		piece(O + Vector3.new(x + rng:NextNumber(-30, 30), 0, area.ZMin - rng:NextNumber(20, 80)), rng:NextNumber(90, 160))
+	end
+	return m
+end
+
+------------------------------------------------------------------------------------------
 -- World assembly
 ------------------------------------------------------------------------------------------
 local function buildHub(parent, world, layout)
@@ -11773,10 +12216,15 @@ local function buildHub(parent, world, layout)
 	else
 		P(hub, "Cyl", Vector3.new(0.5, 12, 12), CFrame.new(sp + Vector3.new(0, 0.7, 0)) * VERT, pal.Accent, NEON, false, { Transparency = 0.5 })
 	end
-	-- world name banner
-	local banner = P(hub, "Block", Vector3.new(40, 8, 1), CFrame.new(O + Vector3.new(0, 20, h - 4)) * CFrame.Angles(0, math.pi, 0), pal.HubTrim, SMOOTH)
-	surfaceText(banner, Enum.NormalId.Front, "WORLD " .. world.Id .. " · " .. string.upper(world.Name), Color3.new(1, 1, 1))
-	surfaceText(banner, Enum.NormalId.Back, "WORLD " .. world.Id .. " · " .. string.upper(world.Name), Color3.new(1, 1, 1))
+	-- world name banners on both side walls (kept out of the throwing view)
+	for _, side in ipairs({ -1, 1 }) do
+		local bp = O + Vector3.new(side * (h - 1), 0, h * 0.42)
+		for _, dz in ipairs({ -19, 19 }) do
+			P(hub, "Block", Vector3.new(1.6, 20, 1.6), CFrame.new(bp + Vector3.new(0, 10, dz)), pal.HubTrim, SMOOTH, true)
+		end
+		local banner = P(hub, "Block", Vector3.new(1, 8, 40), CFrame.new(bp + Vector3.new(0, 15.5, 0)), pal.HubTrim, SMOOTH)
+		surfaceText(banner, side < 0 and Enum.NormalId.Right or Enum.NormalId.Left, "WORLD " .. world.Id .. " · " .. string.upper(world.Name), Color3.new(1, 1, 1))
+	end
 	return hub
 end
 
@@ -11828,6 +12276,10 @@ function WorldBuilder.BuildWorld(world)
 		FieldStart = world.HubHalf + World.FieldStart, FieldEnd = fieldEnd,
 	}
 	buildGround(root, area, pal, world.GroundMaterial)
+	dressHub(root, world, layout)
+	fieldFence(root, world)
+	horizon(root, world, area)
+	task.wait()
 	buildScenery(root, world, world.Decor, pal, world.Id * 7919, area)
 	buildSecrets(root, world)
 	-- invisible boundary walls
@@ -14067,6 +14519,11 @@ local menus: any = {}
 local current = nil
 local currentName = nil
 local dim
+local layoutCallbacks = {}
+local menuCallbacks = {}
+
+-- height of the Roblox top bar that the ScreenGui insets (CoreUISafeInsets)
+local TOPBAR = 58
 
 local MENU_MODULES = {
 	"Drinks", "Animals", "Pets", "Eggs", "Shop", "Upgrades", "Rebirth", "Worlds", "Index", "Settings",
@@ -14098,7 +14555,14 @@ local function buildRoot()
 		UI.Scale = scale.Scale
 	end
 	rescale()
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		rescale()
+		task.defer(function()
+			for _, fn in ipairs(layoutCallbacks) do
+				pcall(fn)
+			end
+		end)
+	end)
 	-- the content frames live in a virtual canvas so anchors work at every scale
 	local function layer(name, z)
 		local f = Instance.new("Frame")
@@ -14128,12 +14592,80 @@ local function buildRoot()
 end
 
 ------------------------------------------------------------------------------------------
+-- Responsive layout helpers (sizes are in UI units = pixels / UI.Scale)
+------------------------------------------------------------------------------------------
+local function viewport(): Vector2
+	local cam = workspace.CurrentCamera
+	return cam and cam.ViewportSize or Vector2.new(1280, 720)
+end
+
+-- usable canvas size in UI units (the ScreenGui already excludes the top bar and notches)
+function UI.Canvas(): Vector2
+	local s = UI.Scale or 1
+	local abs = UI.Gui and UI.Gui.AbsoluteSize
+	if abs and abs.X > 200 and abs.Y > 150 then
+		return Vector2.new(abs.X / s, abs.Y / s)
+	end
+	local vp = viewport()
+	return Vector2.new(vp.X / s, math.max(200, vp.Y - TOPBAR) / s)
+end
+
+-- phones / tablets without a keyboard (on-screen thumbstick + jump button)
+function UI.IsTouch(): boolean
+	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+end
+
+-- short screens (phones in landscape): compact HUD layout
+function UI.IsCompact(): boolean
+	return UI.Canvas().Y < 640
+end
+
+-- top of the touch thumbstick area (bottom-left) and of the jump button (bottom-right), in
+-- canvas units; nil without touch controls
+function UI.ThumbstickTop()
+	if not UI.IsTouch() then
+		return nil
+	end
+	return (viewport().Y - TOPBAR - 220) / (UI.Scale or 1)
+end
+function UI.JumpTop()
+	if not UI.IsTouch() then
+		return nil
+	end
+	return (viewport().Y - TOPBAR - 165) / (UI.Scale or 1)
+end
+
+-- fn() runs whenever the screen size / scale changes
+function UI.OnLayout(fn)
+	table.insert(layoutCallbacks, fn)
+end
+
+-- fn(menuName or nil) runs whenever a menu opens or closes
+function UI.OnMenuChanged(fn)
+	table.insert(menuCallbacks, fn)
+end
+local function menuChanged()
+	for _, fn in ipairs(menuCallbacks) do
+		pcall(fn, currentName)
+	end
+end
+
+------------------------------------------------------------------------------------------
 -- Menu manager
 ------------------------------------------------------------------------------------------
 -- helper for menus: creates a window inside the menu layer
 function UI.Window(props)
 	props.Parent = UI.MenuLayer
-	return Lib.Window(props)
+	-- windows never exceed the screen (phones are only ~530 units tall)
+	local canvas = UI.Canvas()
+	local w = props.Size and props.Size.X.Offset or 860
+	local h = props.Size and props.Size.Y.Offset or 540
+	props.Size = UDim2.fromOffset(math.min(w, canvas.X - 24), math.min(h, canvas.Y - 12))
+	local root, content, close, header = Lib.Window(props)
+	if UI.IsCompact() then
+		root.Position = UDim2.fromScale(0.5, 0.5)
+	end
+	return root, content, close, header
 end
 
 function UI.GamepadSelect(obj)
@@ -14176,6 +14708,7 @@ function UI.Close()
 	end
 	C.Audio.Play("UIClose")
 	GuiService.SelectedObject = nil
+	menuChanged()
 end
 
 function UI.Open(name: string, params)
@@ -14208,6 +14741,7 @@ function UI.Open(name: string, params)
 	C.Audio.Play("UIOpen")
 	local close = root:FindFirstChild("Close", true)
 	UI.GamepadSelect(m.FirstSelectable and m.FirstSelectable() or close)
+	menuChanged()
 end
 
 function UI.Toggle(name: string, params)
@@ -14863,7 +15397,7 @@ return function(UI)
 	--------------------------------------------------------------------------------------
 	-- Left rail (menus)
 	--------------------------------------------------------------------------------------
-	local left = Lib.New("Frame", { Name = "LeftRail", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.56, 0), Size = UDim2.fromOffset(150, 380), BackgroundTransparency = 1, Grid = { Cell = UDim2.fromOffset(68, 68), Padding = UDim2.fromOffset(8, 8) }, Parent = root })
+	local left = Lib.New("Frame", { Name = "LeftRail", Position = UDim2.fromOffset(12, 300), Size = UDim2.fromOffset(144, 380), BackgroundTransparency = 1, Grid = { Cell = UDim2.fromOffset(68, 68), Padding = UDim2.fromOffset(8, 8) }, Parent = root })
 	local MENU_BUTTONS = {
 		{ "Drinks", "🥤", "Blue" }, { "Animals", "🐾", "Green" }, { "Pets", "🐶", "Orange" }, { "Shop", "🛒", "Pink" },
 		{ "Upgrades", "⬆️", "Purple" }, { "Rebirth", "♻️", "Yellow" }, { "Worlds", "🌍", "Teal" }, { "Index", "📖", "Blue" },
@@ -14879,7 +15413,7 @@ return function(UI)
 	--------------------------------------------------------------------------------------
 	-- Right rail (rewards / social)
 	--------------------------------------------------------------------------------------
-	local right = Lib.New("Frame", { Name = "RightRail", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.45, 0), Size = UDim2.fromOffset(70, 460), BackgroundTransparency = 1, List = { Padding = 8 }, Parent = root })
+	local right = Lib.New("Frame", { Name = "RightRail", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.45, 0), Size = UDim2.fromOffset(68, 460), BackgroundTransparency = 1, Grid = { Cell = UDim2.fromOffset(68, 68), Padding = UDim2.fromOffset(8, 8) }, Parent = root })
 	local RIGHT_BUTTONS = {
 		{ "Daily", "🎁", "Pink" }, { "Gifts", "⏰", "Orange" }, { "Quests", "📜", "Yellow" },
 		{ "Events", "🎉", "Purple" }, { "Codes", "🎟️", "Teal" }, { "Trade", "🤝", "Green" },
@@ -14890,6 +15424,91 @@ return function(UI)
 		end, Parent = right })
 		H.Buttons[b[1]] = btn
 	end
+
+	--------------------------------------------------------------------------------------
+	-- Responsive layout: PC / tablet / phone (keeps the rails clear of the currency pills,
+	-- the touch thumbstick (bottom-left) and the jump button (bottom-right))
+	--------------------------------------------------------------------------------------
+	local lastLayoutKey = nil
+	local function visiblePills(): number
+		local n = 0
+		for _, ch in ipairs(pills:GetChildren()) do
+			if ch:IsA("GuiObject") and ch.Visible then
+				n += 1
+			end
+		end
+		return n
+	end
+	local function relayout(force)
+		local canvas = UI.Canvas()
+		local compact = UI.IsCompact()
+		local nPills = visiblePills()
+		local key = ("%d:%d:%s:%d"):format(canvas.X, canvas.Y, tostring(compact), nPills)
+		if key == lastLayoutKey and not force then
+			return
+		end
+		lastLayoutKey = key
+		profile.Visible = not compact
+		local pillTop = compact and 8 or 84
+		local pillW = compact and 200 or 230
+		pills.Position = UDim2.fromOffset(12, pillTop)
+		for _, ch in ipairs(pills:GetChildren()) do
+			if ch:IsA("GuiObject") then
+				ch.Size = UDim2.fromOffset(pillW, ch.Size.Y.Offset)
+			end
+		end
+		-- left rail (menus)
+		local count = #MENU_BUTTONS
+		local cell, gap = 68, 8
+		local railX, railY = 12, pillTop + nPills * 44 + 8
+		local limit = UI.ThumbstickTop() or (canvas.Y - 12)
+		local cols
+		if compact then
+			-- phones: grid to the right of the currency pills, above the thumbstick
+			cell, gap = 58, 6
+			railX, railY = 12 + pillW + 10, 52
+			cols = 5
+		else
+			cols = 2
+			while cols < 5 and math.ceil(count / cols) * (cell + gap) - gap > limit - railY do
+				cols += 1
+			end
+		end
+		local rows = math.ceil(count / cols)
+		left.Position = UDim2.fromOffset(railX, railY)
+		left.Size = UDim2.fromOffset(cols * (cell + gap) - gap, rows * (cell + gap) - gap)
+		local lg = left:FindFirstChildOfClass("UIGridLayout")
+		lg.CellSize = UDim2.fromOffset(cell, cell)
+		lg.CellPadding = UDim2.fromOffset(gap, gap)
+		-- right rail (rewards)
+		local rCount = #RIGHT_BUTTONS
+		local rg = right:FindFirstChildOfClass("UIGridLayout")
+		local jumpTop = UI.JumpTop()
+		if compact then
+			rg.CellSize = UDim2.fromOffset(58, 58)
+			rg.CellPadding = UDim2.fromOffset(6, 6)
+			right.AnchorPoint = Vector2.new(1, 0)
+			right.Position = UDim2.new(1, -12, 0, 8)
+			right.Size = UDim2.fromOffset(2 * 64 - 6, math.ceil(rCount / 2) * 64 - 6)
+		else
+			rg.CellSize = UDim2.fromOffset(68, 68)
+			rg.CellPadding = UDim2.fromOffset(8, 8)
+			local colsR = 1
+			local h = rCount * 76 - 8
+			local top = canvas.Y * 0.45 - h / 2
+			if jumpTop and top + h > jumpTop - 8 then
+				colsR = 2
+				h = math.ceil(rCount / 2) * 76 - 8
+			end
+			right.AnchorPoint = Vector2.new(1, 0)
+			right.Position = UDim2.new(1, -12, 0, math.max(60, math.min(canvas.Y * 0.45 - h / 2, (jumpTop or canvas.Y) - h - 12)))
+			right.Size = UDim2.fromOffset(colsR * 76 - 8, h)
+		end
+	end
+	H.Relayout = relayout
+	UI.OnLayout(function()
+		relayout(true)
+	end)
 
 	--------------------------------------------------------------------------------------
 	-- Top centre: boosts + event timer
@@ -15051,6 +15670,7 @@ return function(UI)
 		titleLabel.Text = (title and title.Name or "Rookie") .. (data.Rebirths > 0 and ("  ·  ♻️ " .. data.Rebirths) or "")
 		titleLabel.TextColor3 = title and title.Color or Col.SubText
 		storageWarn.Visible = Formulas.AnimalCount(data) >= stats.Capacity
+		relayout()
 		-- drink card
 		local drinkDef, ds = Formulas.GetEquippedDrinkStats(data)
 		if lastDrink ~= drinkDef.Id then
@@ -15876,16 +16496,19 @@ end
 -- detail panel: returns a table with fields to fill
 function Kit.Detail(parent)
 	local d = {}
-	d.Icon = Lib.New("Frame", { Name = "IconHolder", Size = UDim2.new(1, -20, 0, 150), Position = UDim2.fromOffset(10, 8), BackgroundTransparency = 1, Parent = parent })
-	d.Title = Lib.DarkText({ Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 160), Text = "", MaxText = 26, Parent = parent })
-	d.Sub = Lib.Text({ Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 190), Text = "", MaxText = 18, Parent = parent })
-	d.Desc = Lib.DarkText({ Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 212), Text = "", TextWrapped = true, MaxText = 14, TextColor3 = Col.SubText, Parent = parent })
-	d.Stats = Lib.New("Frame", { Size = UDim2.new(1, -20, 0, 150), Position = UDim2.fromOffset(10, 248), BackgroundTransparency = 1, List = { Padding = 0 }, Parent = parent })
+	-- responsive: the model preview takes a share of the panel height, the stats scroll in the
+	-- space left between the description and the buttons (never overlapping them)
+	local ICON = 0.24
+	d.Icon = Lib.New("Frame", { Name = "IconHolder", Size = UDim2.new(1, -20, ICON, -8), Position = UDim2.fromOffset(10, 6), BackgroundTransparency = 1, Parent = parent })
+	d.Title = Lib.DarkText({ Size = UDim2.new(1, -20, 0, 28), Position = UDim2.new(0, 10, ICON, 0), Text = "", MaxText = 26, Parent = parent })
+	d.Sub = Lib.Text({ Size = UDim2.new(1, -20, 0, 20), Position = UDim2.new(0, 10, ICON, 28), Text = "", MaxText = 18, Parent = parent })
+	d.Desc = Lib.DarkText({ Size = UDim2.new(1, -20, 0, 32), Position = UDim2.new(0, 10, ICON, 48), Text = "", TextWrapped = true, MaxText = 14, TextColor3 = Col.SubText, Parent = parent })
+	d.Stats = Lib.Scroll({ Name = "Stats", Size = UDim2.new(1, -14, 1 - ICON, -(82 + 108)), Position = UDim2.new(0, 10, ICON, 82), List = { Padding = 0 }, Parent = parent })
 	d.Buttons = Lib.New("Frame", { AnchorPoint = Vector2.new(0, 1), Size = UDim2.new(1, -20, 0, 96), Position = UDim2.new(0, 10, 1, -8), BackgroundTransparency = 1, Grid = { Cell = UDim2.new(0.5, -4, 0, 44), Padding = UDim2.fromOffset(8, 8) }, Parent = parent })
 	function d.Clear()
 		Lib.Clear(d.Icon)
 		for _, ch in ipairs(d.Stats:GetChildren()) do
-			if not ch:IsA("UIListLayout") then
+			if ch:IsA("GuiObject") then
 				ch:Destroy()
 			end
 		end
@@ -15894,16 +16517,31 @@ function Kit.Detail(parent)
 				ch:Destroy()
 			end
 		end
+		local grid = d.Buttons:FindFirstChildOfClass("UIGridLayout")
+		if grid then
+			grid.CellSize = UDim2.new(0.5, -4, 0, 44)
+		end
 		d.Title.Text = ""
 		d.Sub.Text = ""
 		d.Desc.Text = ""
 	end
 	function d.Stat(label, value, order)
-		local _, v = Lib.StatRow({ Label = label, Value = value, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 24), Parent = d.Stats })
+		local _, v = Lib.StatRow({ Label = label, Value = value, LayoutOrder = order, Size = UDim2.new(1, -6, 0, 24), Parent = d.Stats })
 		return v
 	end
 	function d.Button(text, color, onClick, order)
 		local b = Lib.Button({ Text = text, Color = color, TextSize = 18, LayoutOrder = order, OnClick = onClick, Parent = d.Buttons })
+		-- 5-6 actions switch to three columns so they always fit the 2-row button area
+		local n = 0
+		for _, ch in ipairs(d.Buttons:GetChildren()) do
+			if ch:IsA("GuiButton") then
+				n += 1
+			end
+		end
+		local grid = d.Buttons:FindFirstChildOfClass("UIGridLayout")
+		if grid then
+			grid.CellSize = n > 4 and UDim2.new(1 / 3, -6, 0, 44) or UDim2.new(0.5, -4, 0, 44)
+		end
 		return b
 	end
 	function d.Rarity(rarity)
@@ -15924,6 +16562,22 @@ function Kit.Toolbar(parent, y, opts)
 	end
 	for i, extra in ipairs(opts.Buttons or {}) do
 		Lib.Button({ Size = UDim2.fromOffset(extra.Width or 130, 36), Text = extra.Text, Color = extra.Color or "Green", TextSize = 16, OnClick = extra.OnClick, LayoutOrder = 10 + i, Parent = bar })
+	end
+	-- share the row proportionally so the toolbar always fits narrow (phone) columns
+	local items, total = {}, 0
+	for _, ch in ipairs(bar:GetChildren()) do
+		if ch:IsA("GuiObject") then
+			table.insert(items, ch)
+			total += ch.Size.X.Offset
+		end
+	end
+	local gaps = 6 * math.max(0, #items - 1)
+	for _, ch in ipairs(items) do
+		local f = ch.Size.X.Offset / math.max(total, 1)
+		ch.Size = UDim2.new(f, -gaps * f, 0, ch.Size.Y.Offset)
+		local limit = Instance.new("UISizeConstraint")
+		limit.MaxSize = Vector2.new(ch.Size.X.Scale * total + 40, 36)
+		limit.Parent = ch
 	end
 	return bar
 end
@@ -17245,7 +17899,16 @@ return function(UI)
 	function M.Open(params)
 		local data = C.Data.Get()
 		selectTab(params.Tab or tostring(data and data.Worlds.Current or 1))
-		showDetail(nil)
+		-- preselect the first discovered species so the detail panel is never empty
+		local list = speciesFor(currentTab)
+		local first = nil
+		for _, def in ipairs(list) do
+			if data and data.Index[def.Id] then
+				first = def
+				break
+			end
+		end
+		showDetail(first or list[1])
 	end
 
 	return M
@@ -18909,14 +19572,31 @@ return function(UI)
 		local data = C.Data.Get()
 		return data and (data.TutorialStep or 0) or 99
 	end
+	local function placeHint()
+		if UI.IsCompact() then
+			hint.AnchorPoint = Vector2.new(0, 0)
+			hint.Position = UDim2.fromOffset(560, 56)
+			hint.Size = UDim2.new(0, math.max(300, UI.Canvas().X - 560 - 150), 0, 50)
+		else
+			hint.AnchorPoint = Vector2.new(0.5, 0)
+			hint.Position = UDim2.new(0.5, 0, 0, 176)
+			hint.Size = UDim2.fromOffset(620, 54)
+		end
+	end
 	local function render()
 		local s = currentStep()
 		local step = STEPS[s + 1]
-		hint.Visible = step ~= nil
+		-- never cover an open menu
+		hint.Visible = step ~= nil and not UI.IsMenuOpen()
 		if step then
 			hintText.Text = step.Text
 		end
 	end
+	placeHint()
+	UI.OnLayout(placeHint)
+	UI.OnMenuChanged(function()
+		render()
+	end)
 	local advancing = false
 	function N.Tutorial(event: string)
 		local s = currentStep()
