@@ -1,0 +1,17 @@
+{
+  "name": "wolczyn-afera",
+  "version": "1.0.0",
+  "description": "Wołczyn: Afera – sandbox 3D z otwartym światem w przeglądarce",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --dev",
+    "osm": "bash tools/fetch_osm.sh && node tools/process_osm.mjs",
+    "serve": "npx --yes http-server dist -p 8080 -c-1"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "three": "^0.170.0"
+  },
+  "private": true
+}

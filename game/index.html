@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wołczyn: Afera</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="cinema"><i></i><i></i></div>
+  <div id="vignette"></div>
+  <div id="flash"></div>
+  <div id="bubbles"></div>
+  <div id="mm-wrap">
+    <canvas id="minimap" width="220" height="220"></canvas><div id="mm-n">N</div>
+    <div class="bars"><div class="bar hp"><i id="health"></i></div><div class="bar ar"><i id="armor"></i></div><div class="bar st"><i id="stamina"></i></div></div>
+  </div>
+  <div id="tr"><div id="clock">09:30</div><div id="weather"></div><div id="money">0 zł</div><div id="wanted"></div><div id="weapon"></div></div>
+  <div id="objective"></div><div id="timer"></div>
+  <div id="targetbar"><i></i></div>
+  <div id="notify"></div>
+  <div id="prompt"></div>
+  <div id="help"></div>
+  <div id="street"></div>
+  <div id="popup"></div>
+  <div id="phone"></div>
+  <div id="subtitle"></div>
+  <div id="big"></div>
+  <div id="speedo"></div>
+  <div id="crosshair"></div><div id="hitmarker"></div>
+  <div id="fps"></div>
+</div>
+<div id="mapview"><canvas id="bigmap"></canvas><div id="maplegend"></div></div>
+<div id="shop"></div>
+<div id="menu"></div>
+<div id="loading"><div class="lt">WOŁCZYN<span>AFERA</span></div><div class="lb"><i id="loadbar"></i></div><div id="loadtxt">Ładowanie…</div><div class="ln">Wskazówka: kliknij w okno gry, aby sterować myszą. Esc otwiera menu.</div></div>
+<div id="err"></div>
+<script src="game.js"></script>
+</body>
+</html>

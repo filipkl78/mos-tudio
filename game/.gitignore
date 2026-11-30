@@ -1,0 +1,6 @@
+node_modules/
+dist/game.js
+dist/game.js.map
+dist/index.html
+dist/style.css
+data/wolczyn_osm.json
