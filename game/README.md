@@ -7,6 +7,7 @@ Sandbox 3D z otwartym światem, w którym akcja dzieje się w Wołczynie (wojew�
 ## Jak zagrać
 
 - **Najprościej:** otwórz plik `dist/wolczyn-afera.html` w Chrome, Edge albo Firefoksie (wystarczy dwuklik). Cała gra mieści się w jednym pliku.
+- Wersja online (prywatny link, udostępnia się go z menu Share): https://claude.ai/artifact/AuacGdkSBvquriv4ZXsh3C
 - Kliknij w okno gry, żeby sterować myszą. **Esc** otwiera pauzę i menu.
 
 ### Sterowanie
@@ -56,11 +57,11 @@ Gra potrafi zbudować miasto z prawdziwych danych OpenStreetMap: ulic, budynków
 
 ```bash
 npm install
-npm run osm      # pobiera dane Wołczyna z Overpass API i zapisuje src/data/map.json
+npm run osm      # pobiera dane Wołczyna z Overpass API (4 mniejsze zapytania, serwery zapasowe) i zapisuje src/data/map.json
 npm run build    # buduje dist/wolczyn-afera.html
 ```
 
-Bez danych OSM (plik `src/data/map.json` z `"source":"none"`) gra używa wbudowanego, przybliżonego układu miasta. Składa się on z rynku, DK42 (Namysłowska – Kluczborska), Dworcowej, Byczyńskiej, Opolskiej, osiedla, strefy przemysłowej, torów i stawu. Po dodaniu `?proc` do adresu gra zawsze wczyta układ wbudowany.
+Inny serwer Overpass można wskazać zmienną `OVERPASS_URL`. Bez danych OSM (plik `src/data/map.json` z `"source":"none"`) gra używa wbudowanego, przybliżonego układu miasta. Składa się on z rynku, DK42 (Namysłowska – Kluczborska), Dworcowej, Byczyńskiej, Opolskiej, osiedla, strefy przemysłowej, torów i stawu. Po dodaniu `?proc` do adresu gra zawsze wczyta układ wbudowany.
 
 Dane mapy: © OpenStreetMap contributors, licencja ODbL.
 
