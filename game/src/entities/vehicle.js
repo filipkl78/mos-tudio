@@ -89,10 +89,10 @@ export function buildVehicleMesh(type, color) {
   const bump = new THREE.BoxGeometry(W + 0.04, 0.16, 0.12);
   const fb = new THREE.Mesh(bump, T.bus ? paint : M.dark); fb.position.set(0, 0.22 * H + 0.12, L / 2 + 0.02); body.add(fb);
   const rb = fb.clone(); rb.position.z = -L / 2 - 0.02; body.add(rb);
-  const hl = new THREE.BoxGeometry(0.28, 0.12, 0.05); const yF = T.bus ? 0.3 * H : 0.44 * H;
-  for (const s of [-1, 1]) { const m = new THREE.Mesh(hl, M.head); m.position.set(s * (W / 2 - 0.25), yF, L / 2 + 0.005); body.add(m); const t = new THREE.Mesh(hl, M.tail); t.position.set(s * (W / 2 - 0.22), T.van ? 0.4 * H : 0.5 * H, -L / 2 - 0.005); body.add(t); }
-  const grill = new THREE.Mesh(new THREE.BoxGeometry(W * 0.4, 0.1, 0.03), M.dark); grill.position.set(0, yF, L / 2 + 0.01); body.add(grill);
-  const plate = new THREE.BoxGeometry(0.52, 0.12, 0.02); const pf = new THREE.Mesh(plate, M.plate); pf.position.set(0, 0.22 * H + 0.12, L / 2 + 0.09); body.add(pf); const pr = pf.clone(); pr.position.z = -L / 2 - 0.09; body.add(pr);
+  const hl = new THREE.BoxGeometry(0.3, 0.13, 0.05); const yF = T.bus ? 0.3 * H : 0.44 * H;
+  for (const s of [-1, 1]) { const m = new THREE.Mesh(hl, M.head); m.position.set(s * (W / 2 - 0.25), yF, L / 2 + 0.07); body.add(m); const t = new THREE.Mesh(hl, M.tail); t.position.set(s * (W / 2 - 0.22), T.van ? 0.4 * H : 0.5 * H, -L / 2 - 0.07); body.add(t); }
+  const grill = new THREE.Mesh(new THREE.BoxGeometry(W * 0.4, 0.1, 0.03), M.dark); grill.position.set(0, yF, L / 2 + 0.075); body.add(grill);
+  const plate = new THREE.BoxGeometry(0.52, 0.12, 0.02); const pf = new THREE.Mesh(plate, M.plate); pf.position.set(0, 0.22 * H + 0.12, L / 2 + 0.1); body.add(pf); const pr = pf.clone(); pr.position.z = -L / 2 - 0.1; body.add(pr);
   // lusterka
   if (!T.bus) for (const s of [-1, 1]) { const mm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.08), paint); mm.position.set(s * (W / 2 + 0.06), 0.66 * H, (T.glass[0][0]) * L - 0.05); body.add(mm); }
   // wnętrze (siedzenia widoczne przez szyby)

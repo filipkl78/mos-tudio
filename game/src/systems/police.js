@@ -37,6 +37,8 @@ export class Police {
     if (this.copSees(x, z)) { this.setLevel(lvl, name); return; }
     // świadkowie dzwonią
     const wit = G.pedMgr.witnesses(x, z, kind); const callers = wit.filter((p) => p !== victim && !p.dead && Math.random() < 0.55 + G.economy.repOf('mieszkancy') * -0.003);
+    if (!callers.length && ['shooting', 'murder', 'explosion', 'carjack', 'roadkill'].includes(kind) && Math.random() < 0.65) { // ktoś z okna dzwoni na policję
+      const pp = G.player.pos; setTimeout(() => { if (this.level === 0 && !G.player.dead && dist(G.player.pos.x, G.player.pos.z, x, z) < 220) { this.setLevel(lvl, name + ' (zgłoszenie mieszkańca)'); this.lastSeen = { x, z }; this.seen = false; } }, 6000 + Math.random() * 5000); return; }
     if (callers.length) { const c = callers[0]; c.crime = { kind, x, z, lvl, name }; c.callT = 4 + Math.random() * 3; c.setState('phone'); c.talk(pick(CHAT.witness), 3, '#ffe0a0'); G.hud.notify('Świadek dzwoni na policję…', 'warn'); }
   }
   report(crime, caller) { if (!crime) return; if (this.level === 0) { this.setLevel(crime.lvl, crime.name + ' (zgłoszenie)'); this.lastSeen = { x: crime.x, z: crime.z }; this.seen = false; } }
@@ -106,7 +108,7 @@ export class Police {
     v.steer = clamp(-diff * 2.6, -1, 1);
     let vt = v.T.vmax * 0.9; if (Math.abs(diff) > 0.6) vt = Math.min(vt, 12); if (Math.abs(diff) > 1.3) vt = 7;
     // gracz pieszo – zatrzymaj się i wysiądź
-    if (!lv && d < 22) vt = Math.max(0, (d - 8) * 0.8);
+    if (!lv) vt = Math.min(vt, Math.sqrt(Math.max(0, 2 * 7 * (d - 9)))); // hamowanie przed pieszym
     if (lv && d < 10 && this.level <= 1 && lv.speed < 2) vt = 0;
     // przeszkody
     const obs = G.traffic.obstacleAhead(v); if (obs && obs.who !== pl && obs.who !== lv && obs.d < 9) vt = Math.min(vt, 3);

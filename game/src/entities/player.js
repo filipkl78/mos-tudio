@@ -63,7 +63,7 @@ export class Player {
       this._breakNote = false; v.locked = false; if (Math.random() < 0.45) { v.alarm = 10; G.audio.alarm(0); G.hud.notify('Alarm samochodowy!', 'warn'); G.police.crime('theft', v.pos.x, v.pos.z); }
       else if (Math.random() < 0.4) G.police.crime('theft', v.pos.x, v.pos.z); this.stats.carsStolen++; G.economy.rep('mieszkancy', -1);
     }
-    else if (!v.ownedByPlayer && !v.everStolen) { if (v.parked) this.stats.carsStolen++; }
+    else if (!v.ownedByPlayer && !v.everStolen) { if (v.parked || v.copCar) this.stats.carsStolen++; if (v.T.police) G.police.crime('theft', v.pos.x, v.pos.z); }
     v.everStolen = true; this.enterTarget = null; this.enterVehicle(v);
   }
   enterVehicle(v) {

@@ -143,7 +143,7 @@ export function generateProcMap() {
   for (let i = 0; i < 5; i++) addB(40 + i * 75, -470 - (i % 2) * 55, 28, 18, 0, 8 + (i % 3), 'industrial', 'flat', i === 0 ? 'Zakład Mięsny' : '', 1);
   // Domy jednorodzinne wzdłuż ulic
   for (const rd of out.roads) {
-    if (!['residential', 'tertiary', 'secondary', 'primary'].includes(rd.t)) continue;
+    if (!['residential', 'tertiary', 'secondary', 'primary'].includes(rd.t) || rd.n === 'Rynek') continue;
     const pts = rd.i.map((i) => [out.verts[i * 2], out.verts[i * 2 + 1]]);
     for (let s = 0; s < pts.length - 1; s++) {
       const [ax, az] = pts[s], [bx, bz] = pts[s + 1]; const len = Math.hypot(bx - ax, bz - az); const dx = (bx - ax) / len, dz = (bz - az) / len; const ang = Math.atan2(dz, dx);
@@ -153,7 +153,7 @@ export function generateProcMap() {
           if (R() < 0.12) continue;
           const px = ax + dx * t, pz = az + dz * t; const nx = -dz * side, nz = dx * side;
           const hw = 4.5 + R() * 2.5, hd = 4 + R() * 2; const off = rd.w / 2 + 5 + hd + R() * 4;
-          const cx = px + nx * off, cz = pz + nz * off; const isFarm = Math.hypot(cx, cz) > 900;
+          const cx = px + nx * off, cz = pz + nz * off; const isFarm = Math.hypot(cx, cz) > 900; if (Math.abs(cx) < RY + 20 && Math.abs(cz) < RY + 20) continue;
           const b = addB(cx, cz, hw, hd, ang, 6 + R() * 2.5, 'house', R() < 0.75 ? 'gable' : 'hip', '', 2);
           if (b >= 0 && R() < 0.5) { const gx = cx + nx * (hd + 6) + dx * (hw + 2), gz = cz + nz * (hd + 6) + dz * (hw + 2); addB(gx, gz, 3, 3.2, ang, 2.6, 'garage', 'flat', '', 1); }
           if (b >= 0 && isFarm && R() < 0.6) { const gx = cx + nx * (hd + 14), gz = cz + nz * (hd + 14); addB(gx, gz, 10, 6, ang, 7, 'barn', 'gable', '', 1); }

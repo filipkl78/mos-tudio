@@ -15,8 +15,10 @@ function companion(m, p) {
     const pl = G.player; const v = pl.vehicle;
     if (p.vehicle) { if (!v || p.vehicle !== v) { const veh = p.vehicle; const i = veh.passengers.indexOf(p); if (i >= 0) veh.passengers.splice(i, 1); p.vehicle = null; const dp = veh.doorPos(-1); p.pos.set(dp.x, 0, dp.z); p.mesh.visible = true; } return true; }
     const tx = v ? v.doorPos(-1) : pl.pos; const d = dist(p.pos.x, p.pos.z, tx.x, tx.z);
-    if (v && d < 2.2 && v.speed < 2 && !v.bike) { p.vehicle = v; v.passengers.push(p); p.mesh.visible = false; return true; }
-    if (d > 2.2 || v) { p.anim = d > 6 ? 'run' : 'walk'; p.moveTo(tx.x, tx.z, d > 6 ? 5.2 : 1.8, dt, v ? 0.3 : 2); } else { p.anim = 'idle'; p.speed = 0; }
+    let gx = tx.x, gz = tx.z; // omijanie budynków: trasa po chodnikach, gdy brak widoczności
+    if (d > 4 && !G.world.lineOfSight(p.pos.x, p.pos.z, tx.x, tx.z, 1)) { if (!p._route || G.time - p._routeT > 2) { p._route = G.world.graph.route(p.pos.x, p.pos.z, tx.x, tx.z, false); p._ri = 0; p._routeT = G.time; } const R = p._route; if (R) { while (p._ri < R.length - 2 && dist(p.pos.x, p.pos.z, R[p._ri], R[p._ri + 1]) < 2) p._ri += 2; gx = R[p._ri]; gz = R[p._ri + 1]; } }
+    if (v && (d < 2.6 || dist(p.pos.x, p.pos.z, v.pos.x, v.pos.z) < v.T.W / 2 + 1.8) && v.speed < 2.5 && !v.bike) { p.vehicle = v; v.passengers.push(p); p.mesh.visible = false; p.talk(pick(['No, jedziemy!', 'Dzięki, że podjechałeś.', 'Tylko ostrożnie!']), 2); return true; }
+    if (d > 2.2 || v) { p.anim = d > 6 ? 'run' : 'walk'; p.moveTo(gx, gz, d > 6 ? (p.look.type === 'elder' ? 3.2 : 5.2) : 1.8, dt, v ? 0.3 : 2); } else { p.anim = 'idle'; p.speed = 0; }
     return true;
   };
   return () => { p.script = p._oldScript; if (p.vehicle) { const veh = p.vehicle; const i = veh.passengers.indexOf(p); if (i >= 0) veh.passengers.splice(i, 1); p.vehicle = null; const dp = veh.doorPos(-1); p.pos.set(dp.x, 0, dp.z); p.mesh.visible = true; } };
@@ -39,7 +41,7 @@ export const STORY = [
     *run(m) {
       yield m.say([['', 'Wołczyn, powiat kluczborski. Po pięciu latach pracy w Holandii wracasz do rodzinnego miasta.'], ['Wujek Heniek (telefon)', 'Kamil! Jesteś już? Przyjdź do warsztatu, mam do ciebie sprawę.'], ['Kamil', 'Już idę, wujku. Tylko nie mów, że znowu masz kłopoty.'], ['Wujek Heniek (telefon)', 'Pogadamy na miejscu. Zaznaczyłem ci warsztat na mapie.']]);
       G.hud.help('WASD – ruch • Shift – sprint • Spacja – skok • mysz – kamera • M – mapa • Esc – menu', 12);
-      yield m.goto(m.door('carrepair', 4), 'Idź do warsztatu wujka Heńka (żółty znacznik i trasa na minimapie)', { r: 3.5 });
+      yield m.goto(m.door('carrepair', 4), 'Idź do warsztatu wujka Heńka – trasa na minimapie (szybciej: „pożycz” auto klawiszem F)', { r: 3.5 });
       yield m.say([['Wujek Heniek', 'No proszę, Kamil! Zmężniałeś. Chodź, uściskaj starego wujka.'], ['Wujek Heniek', 'Zanim pogadamy na poważnie – głodny jestem jak wilk. Weź mojego Poloneza i skocz do Żabki po hot-dogi.'], ['Kamil', 'Ten Polonez jeszcze jeździ?'], ['Wujek Heniek', 'Jeździ, jeździ. Lepiej niż niejeden Passat. Kluczyki w stacyjce.']]);
       const sp = m.roadNear(m.door('carrepair', 6).x, m.door('carrepair', 6).z, 30); const car = m.vehicle('polonez', sp.x, sp.z, sp.h || 0, { color: '#8a1a1a' }); car.ownedByPlayer = true; car.keep = true;
       yield m.enter(car, 'Wsiądź do Poloneza wujka (F)');

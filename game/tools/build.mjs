@@ -14,3 +14,6 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'); const css =
 const single = html.replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${css}\n</style>`).replace('<script src="game.js"></script>', () => `<script>\n${js.replace(/<\/script/gi, '<\\/script')}\n</script>`);
 fs.writeFileSync(path.join(dist, 'wolczyn-afera.html'), single);
 console.log('dist/wolczyn-afera.html', (single.length / 1024 / 1024).toFixed(2), 'MB');
+// wariant do publikacji jako Artifact (bez własnego szkieletu dokumentu)
+const art = single.replace(/<!doctype html>\s*/i, '').replace(/<html[^>]*>\s*/i, '').replace(/<\/?head>\s*/gi, '').replace(/<\/?body>\s*/gi, '').replace(/<\/html>\s*/i, '').replace(/<meta charset="utf-8">\s*/i, '').replace(/<meta name="viewport"[^>]*>\s*/i, '');
+if (process.argv.includes('--artifact')) { fs.writeFileSync(path.join(dist, 'artifact.html'), art); console.log('dist/artifact.html'); }
