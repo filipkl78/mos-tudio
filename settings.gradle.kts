@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Jedzenie"
 include(":app")
+include(":kasa")

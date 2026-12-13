@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Kasa" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#FF00695C</item>
+        <item name="android:windowBackground">#FFF2F6F5</item>
+    </style>
+</resources>

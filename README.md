@@ -1,4 +1,35 @@
-# Smaczna Kuchnia — aplikacja do zamawiania jedzenia (Android, tablet)
+# Aplikacje na tablet (Android)
+
+W repozytorium są dwie aplikacje:
+
+| Moduł | Aplikacja | Budowanie |
+|---|---|---|
+| `app` | Smaczna Kuchnia — zamawianie jedzenia | `./gradlew :app:assembleDebug` |
+| `kasa` | Kasa samoobsługowa | `./gradlew :kasa:assembleDebug` |
+
+---
+
+# Kasa samoobsługowa (`kasa`)
+
+Kasa samoobsługowa w stylu sklepowych kiosków. Działa w poziomie, ekran nie gaśnie, paski systemowe są ukryte.
+
+- **Skanowanie kamerą** — kamera włącza się od razu na ekranie zakupów i rozpoznaje kody EAN-13/EAN-8/UPC/Code 128 (ML Kit, bez internetu). Przycisk 🔄 przełącza przednią/tylną kamerę.
+- **Wpisywanie kodu** — obok kamery klawiatura numeryczna do ręcznego wpisania kodu.
+- **Bez kodu** — owoce, warzywa (ważenie — w demo symulowana waga) i pieczywo na sztuki.
+- **Szukaj** — wyszukiwanie produktu po nazwie.
+- **Karta stałego klienta** — numer telefonu (dowolne 9 cyfr), ceny z kartą.
+- **Promocje** — „Drugi 50% taniej”, ceny z kartą, podsumowanie oszczędności.
+- **Alkohol** — wymaga potwierdzenia wieku przez obsługę.
+- **Obsługa (PIN `1234`)** — usuwanie produktów, anulowanie zakupów, potwierdzanie wieku.
+- **Torby** — pytanie o torbę przed płatnością.
+- **Płatność (symulowana)** — karta, BLIK (kod `000000` = odrzucenie), telefon/zegarek.
+- **Paragon** — podgląd z rozbiciem PTU, oznaczony jako *wydruk niefiskalny*; po 30 s kasa wraca do ekranu startowego.
+
+Kody testowe produktów (do wpisania ręcznie): `2000000000015` mleko, `2000000000022` masło, `2000000000169` piwo (18+) — pełna lista w `kasa/.../data/Catalog.kt` oraz w zakładce „Szukaj”.
+
+---
+
+# Smaczna Kuchnia — aplikacja do zamawiania jedzenia (`app`)
 
 Aplikacja na tablety z Androidem do składania zamówień w restauracji: przy stoliku (kiosk / tablet na stole), na wynos lub z dostawą.
 
