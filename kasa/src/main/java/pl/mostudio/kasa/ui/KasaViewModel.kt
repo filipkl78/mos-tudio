@@ -6,11 +6,22 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import pl.mostudio.kasa.data.SalesStore
+import pl.mostudio.kasa.data.formatPrice
+import pl.mostudio.kasa.server.PanelServer
+import java.io.File
 import pl.mostudio.kasa.data.Catalog
 import pl.mostudio.kasa.data.CompletedTransaction
 import pl.mostudio.kasa.data.Line
@@ -35,7 +46,30 @@ sealed interface StaffAction {
 /** Komunikat w pasku na górze ekranu zakupów. */
 data class Notice(val text: String, val isError: Boolean = false, val id: Long = System.nanoTime())
 
-class KasaViewModel : ViewModel() {
+class KasaViewModel(app: Application) : AndroidViewModel(app) {
+
+    // ---------- Historia sprzedaży i panel w przeglądarce ----------
+    private val sales = SalesStore(File(app.filesDir, "sales.json"))
+
+    /** Zwiększany po każdej sprzedaży — panel przelicza wtedy statystyki. */
+    private var salesVersion by mutableIntStateOf(0)
+
+    var panelAddress by mutableStateOf<String?>(null)
+        private set
+    var panelError by mutableStateOf<String?>(null)
+        private set
+    var panelsConnected by mutableIntStateOf(0)
+        private set
+
+    private val panelServer: PanelServer? = runCatching {
+        val html = app.assets.open("panel.html").bufferedReader().use { it.readText() }
+        PanelServer(PANEL_PORT, html) { cmd -> withContext(Dispatchers.Main) { handlePanelCommand(cmd) } }
+    }.getOrNull()
+
+    override fun onCleared() {
+        panelServer?.stop()
+        super.onCleared()
+    }
 
     var screen by mutableStateOf(Screen.Welcome)
         private set
@@ -174,7 +208,13 @@ class KasaViewModel : ViewModel() {
     var showStaffPanel by mutableStateOf(false)
         private set
 
-    fun requestStaff(action: StaffAction) { pendingStaffAction = action }
+    /** Rośnie przy każdej nowej prośbie — panel zatwierdza tylko aktualną. */
+    private var staffRequestId by mutableIntStateOf(0)
+
+    fun requestStaff(action: StaffAction) {
+        staffRequestId++
+        pendingStaffAction = action
+    }
     fun cancelStaff() { pendingStaffAction = null }
     fun closeStaffPanel() { showStaffPanel = false }
 
@@ -183,6 +223,11 @@ class KasaViewModel : ViewModel() {
         if (pin != Catalog.STAFF_PIN) return false
         val action = pendingStaffAction
         pendingStaffAction = null
+        executeStaffAction(action)
+        return true
+    }
+
+    private fun executeStaffAction(action: StaffAction?) {
         when (action) {
             is StaffAction.RemoveLine -> {
                 val removed = lines.firstOrNull { it.id == action.lineId }
@@ -194,7 +239,6 @@ class KasaViewModel : ViewModel() {
             StaffAction.Help -> showStaffPanel = true
             null -> Unit
         }
-        return true
     }
 
     private fun verifyAge() {
@@ -306,7 +350,7 @@ class KasaViewModel : ViewModel() {
         private set
     var secondsToReset by mutableIntStateOf(0)
         private set
-    private var transactionNumber = 1
+    private var transactionNumber = sales.nextNumber
     private var resetJob: Job? = null
 
     private fun finishTransaction() {
@@ -318,6 +362,10 @@ class KasaViewModel : ViewModel() {
             method = paymentMethod ?: PaymentMethod.Card,
             timestamp = System.currentTimeMillis(),
         )
+        completed?.let { tx ->
+            sales.add(SalesStore.fromTransaction(tx))
+            salesVersion++
+        }
         screen = Screen.Finished
         resetJob?.cancel()
         resetJob = viewModelScope.launch {
@@ -350,5 +398,160 @@ class KasaViewModel : ViewModel() {
         completed = null
         lastScannedCode = null
         screen = Screen.Welcome
+    }
+
+    // ---------- Panel sklepu (przeglądarka na laptopie) ----------
+
+    // Musi być na końcu klasy: korzysta z pól zadeklarowanych wyżej.
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            val server = panelServer
+            if (server == null) {
+                panelError = "Brak pliku panelu"
+                return@launch
+            }
+            runCatching { server.start() }.onFailure { panelError = "Nie udało się uruchomić panelu: ${it.message}" }
+        }
+        // Każda zmiana stanu kasy od razu trafia do paneli w przeglądarce.
+        viewModelScope.launch {
+            snapshotFlow { panelStateJson() }.collectLatest { json ->
+                panelServer?.publish(json)
+            }
+        }
+        // Adres IP może się zmienić (inne Wi-Fi) — odświeżamy co kilka sekund.
+        viewModelScope.launch {
+            while (true) {
+                val ip = withContext(Dispatchers.IO) { PanelServer.localIpAddress() }
+                panelAddress = ip?.let { "http://$it:$PANEL_PORT" }
+                panelsConnected = panelServer?.connectedPanels ?: 0
+                delay(3000)
+            }
+        }
+    }
+
+
+    private fun handlePanelCommand(cmd: JSONObject) {
+        when (cmd.optString("type")) {
+            "approve" -> {
+                if (cmd.optInt("requestId") != staffRequestId) return
+                val action = pendingStaffAction ?: return
+                pendingStaffAction = null
+                if (action == StaffAction.Help) {
+                    notice = Notice("Obsługa jest w drodze 🙋")
+                } else {
+                    executeStaffAction(action)
+                }
+            }
+            "reject" -> {
+                if (cmd.optInt("requestId") != staffRequestId || pendingStaffAction == null) return
+                pendingStaffAction = null
+                notice = Notice("Obsługa odrzuciła prośbę", isError = true)
+                errorBeep++
+            }
+            "removeLine" -> {
+                if (screen != Screen.Shopping) return
+                val id = cmd.optLong("lineId")
+                val removed = lines.firstOrNull { it.id == id } ?: return
+                lines.removeAll { it.id == id }
+                notice = Notice("Obsługa usunęła: ${removed.product.name}")
+            }
+            "verifyAge" -> if (screen == Screen.Shopping || screen == Screen.Payment) verifyAge()
+            "cancelTransaction" -> if (screen == Screen.Shopping || screen == Screen.Payment) resetAll()
+            "clearSales" -> {
+                sales.clear()
+                transactionNumber = 1
+                salesVersion++
+            }
+        }
+    }
+
+    /** Pełny stan kasy dla panelu. Czyta stan Compose, więc każda zmiana wywołuje wysyłkę. */
+    private fun panelStateJson(): String {
+        salesVersion // odczyt = subskrypcja zmian historii
+        val t = totals
+        val loyalty = loyaltyActive
+        val json = JSONObject()
+        json.put("type", "state")
+        json.put("screen", screen.name)
+        json.put("loyalty", loyalty)
+        json.put("needsAgeCheck", needsAgeCheck)
+        json.put("count", count)
+        json.put("lastLineId", lastLineId ?: -1)
+        json.put("lines", JSONArray().apply {
+            lines.forEach { l ->
+                put(JSONObject().apply {
+                    put("id", l.id)
+                    put("name", l.product.name)
+                    put("emoji", l.product.emoji)
+                    put("detail", if (l.isWeighed) "%d,%03d kg".format(l.grams / 1000, l.grams % 1000) else "${l.quantity} szt.")
+                    put("total", formatPrice(l.total(loyalty)))
+                    put("discounts", JSONArray().apply {
+                        l.discounts(loyalty).forEach { (label, amount) -> put("$label ${formatPrice(-amount)}") }
+                    })
+                    put("age", l.product.ageRestricted)
+                })
+            }
+        })
+        json.put("totals", JSONObject().apply {
+            put("regular", formatPrice(t.regular))
+            put("discount", if (t.discount > 0) formatPrice(-t.discount) else "")
+            put("toPay", formatPrice(t.toPay))
+        })
+        val pending = pendingStaffAction
+        json.put("request", if (pending == null) JSONObject.NULL else JSONObject().apply {
+            put("id", staffRequestId)
+            put("kind", pending.javaClass.simpleName)
+            put("label", when (pending) {
+                is StaffAction.RemoveLine -> "Usunięcie produktu: " +
+                    (lines.firstOrNull { it.id == pending.lineId }?.product?.name ?: "?")
+                StaffAction.VerifyAge -> "Weryfikacja wieku (alkohol 18+)"
+                StaffAction.CancelTransaction -> "Anulowanie całych zakupów"
+                StaffAction.Help -> "Klient wzywa pomocy"
+            })
+        })
+        json.put("payment", JSONObject().apply {
+            put("state", paymentState.name)
+            put("method", paymentMethod?.label ?: "")
+        })
+
+        // Statystyki sprzedaży
+        val today = sales.today()
+        val todaySum = today.sumOf { it.total }
+        json.put("stats", JSONObject().apply {
+            put("todayRevenue", formatPrice(todaySum))
+            put("todayCount", today.size)
+            put("todayAvg", if (today.isEmpty()) formatPrice(0) else formatPrice(todaySum / today.size))
+            put("todaySavings", formatPrice(today.sumOf { it.discount }))
+            put("allRevenue", formatPrice(sales.all.sumOf { it.total }))
+            put("allCount", sales.all.size)
+            put("top", JSONArray().apply {
+                sales.topProducts(today).forEach { p ->
+                    put(JSONObject().apply {
+                        put("name", p.name)
+                        put("emoji", p.emoji)
+                        put("amount", if (p.isWeighed) "%.3f kg".format(p.amount).replace('.', ',') else "${p.amount.toInt()} szt.")
+                        put("revenue", formatPrice(p.revenue))
+                    })
+                }
+            })
+            put("recent", JSONArray().apply {
+                sales.all.takeLast(15).reversed().forEach { r ->
+                    put(JSONObject().apply {
+                        put("number", r.number)
+                        put("time", r.timestamp)
+                        put("total", formatPrice(r.total))
+                        put("method", r.method)
+                        put("loyalty", r.loyalty)
+                        put("items", r.items.size)
+                    })
+                }
+            })
+        })
+        json.put("sentAt", System.currentTimeMillis())
+        return json.toString()
+    }
+
+    companion object {
+        const val PANEL_PORT = 8080
     }
 }

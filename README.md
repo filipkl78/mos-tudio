@@ -25,6 +25,14 @@ Kasa samoobsługowa w stylu sklepowych kiosków. Działa w poziomie, ekran nie g
 - **Płatność (symulowana)** — karta, BLIK (kod `000000` = odrzucenie), telefon/zegarek.
 - **Paragon** — podgląd z rozbiciem PTU, oznaczony jako *wydruk niefiskalny*; po 30 s kasa wraca do ekranu startowego.
 
+## Panel sklepu na laptopie
+
+Kasa uruchamia na tablecie mały serwer (Ktor, port 8080). Na laptopie w tej samej sieci Wi-Fi wystarczy otworzyć w przeglądarce adres widoczny na dole ekranu startowego kasy, np. `http://192.168.1.25:8080`. Nic nie trzeba instalować.
+
+- **Na żywo:** stan kasy i koszyk klienta, zmiany przychodzą natychmiast (WebSocket), w nagłówku pomiar opóźnienia.
+- **Zatwierdzanie:** prośby z kasy (wiek 18+, usunięcie produktu, anulowanie, wezwanie obsługi) — przyciski Zatwierdź / Odrzuć, opcjonalny dźwięk.
+- **Zarobki:** utarg dziś, liczba transakcji, średni koszyk, rabaty, najlepiej sprzedające się produkty, ostatnie transakcje, suma od początku. Historia zapisuje się na tablecie (`sales.json`).
+
 Kody testowe produktów (do wpisania ręcznie): `2000000000015` mleko, `2000000000022` masło, `2000000000169` piwo (18+) — pełna lista w `kasa/.../data/Catalog.kt` oraz w zakładce „Szukaj”.
 
 ---

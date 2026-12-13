@@ -174,7 +174,8 @@ private fun StaffPinDialog(action: StaffAction, onSubmit: (String) -> Boolean, o
             onBackspace = { pin = pin.dropLast(1) },
             onClear = { pin = "" },
         )
-        Text("Tryb demo — PIN: ${Catalog.STAFF_PIN}", style = MaterialTheme.typography.bodyMedium,
+        Text("Obsługa może też zatwierdzić w panelu na laptopie.\nTryb demo — PIN: ${Catalog.STAFF_PIN}",
+            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onClick = onDismiss) { Text("Zamknij") }
     }
@@ -184,6 +185,11 @@ private fun StaffPinDialog(action: StaffAction, onSubmit: (String) -> Boolean, o
 private fun StaffPanel(vm: KasaViewModel) {
     KioskDialog(vm::closeStaffPanel, width = 480) {
         Text("🔧 Panel obsługi", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            vm.panelAddress?.let { "Panel na laptopie: $it" + if (vm.panelsConnected > 0) " (połączono)" else "" }
+                ?: "Panel na laptopie: brak Wi-Fi",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (vm.needsAgeCheck) {
             Button(onClick = vm::staffVerifyAge, modifier = Modifier.fillMaxWidth().height(60.dp)) {
                 Text("Potwierdź wiek klienta (18+)")

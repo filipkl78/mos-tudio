@@ -81,12 +81,23 @@ fun WelcomeScreen(vm: KasaViewModel) {
                 modifier = Modifier.padding(top = 24.dp),
             )
         }
-        Text(
-            Catalog.STORE_NAME + " · kasa samoobsługowa",
-            color = Color.White.copy(alpha = 0.7f),
-            modifier = Modifier
+        Column(
+            Modifier
                 .align(Alignment.BottomCenter)
                 .padding(24.dp),
-        )
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                when {
+                    vm.panelError != null -> "⚠️ " + vm.panelError
+                    vm.panelAddress != null -> "💻 Panel sklepu na laptopie: " + vm.panelAddress +
+                        if (vm.panelsConnected > 0) "  ·  połączono (${vm.panelsConnected})" else ""
+                    else -> "💻 Panel sklepu: połącz tablet z Wi-Fi"
+                },
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(Catalog.STORE_NAME + " · kasa samoobsługowa", color = Color.White.copy(alpha = 0.7f))
+        }
     }
 }
