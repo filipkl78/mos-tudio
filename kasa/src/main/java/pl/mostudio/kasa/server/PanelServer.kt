@@ -1,10 +1,15 @@
 package pl.mostudio.kasa.server
 
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.response.header
+import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
@@ -20,25 +25,41 @@ import java.net.NetworkInterface
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 
+class PanelAsset(val contentType: ContentType, val bytes: ByteArray)
+
+class Download(val bytes: ByteArray, val contentType: String, val fileName: String, val inline: Boolean)
+
+/** Jedno otwarte okno panelu w przeglądarce. */
+class PanelSession(val ws: DefaultWebSocketServerSession) {
+    @Volatile var employeeId: String? = null
+    @Volatile var token: String? = null
+}
+
+interface PanelBackend {
+    /** Pierwsza wiadomość po połączeniu (lista pracowników do logowania). */
+    suspend fun hello(): String
+
+    /** Polecenie z panelu. Zwraca wiadomości do wysłania tylko tej przeglądarce. */
+    suspend fun onCommand(session: PanelSession, msg: JSONObject): List<String>
+
+    /** Pliki do pobrania: e-paragony PDF, dokumenty zwrotu, eksport CSV. */
+    suspend fun download(path: String, query: Map<String, String>): Download?
+}
+
 /**
- * Serwer na tablecie: pod "/" strona panelu, pod "/ws" połączenie WebSocket.
- * Kasa wysyła stan do wszystkich otwartych paneli natychmiast po każdej zmianie,
- * panel odsyła polecenia (zatwierdź, odrzuć, usuń produkt…).
+ * Serwer na tablecie: strona panelu (HTML/JS/CSS), połączenie na żywo (WebSocket) i pliki do pobrania.
+ * Stan kasy trafia do wszystkich zalogowanych paneli od razu po każdej zmianie.
  */
 class PanelServer(
     private val port: Int,
-    private val pageHtml: String,
-    /** Wywoływane dla każdego polecenia z panelu (poza "ping"). */
-    private val onCommand: suspend (JSONObject) -> Unit,
+    private val assets: Map<String, PanelAsset>,
+    private val backend: PanelBackend,
 ) {
-    private val sessions = ConcurrentHashMap.newKeySet<DefaultWebSocketServerSession>()
+    private val sessions = ConcurrentHashMap.newKeySet<PanelSession>()
+    private val latest = ConcurrentHashMap<String, String>()
     private var server: EmbeddedServer<*, *>? = null
 
-    @Volatile
-    var latestState: String = "{}"
-        private set
-
-    val connectedPanels: Int get() = sessions.size
+    val connectedPanels: Int get() = sessions.count { it.employeeId != null }
 
     fun start() {
         server = embeddedServer(CIO, port = port, host = "0.0.0.0") {
@@ -46,34 +67,69 @@ class PanelServer(
                 pingPeriod = 10.seconds
             }
             routing {
-                get("/") { call.respondText(pageHtml, ContentType.Text.Html) }
+                get("/") { serveAsset(call, "index.html") }
+                get("/app.js") { serveAsset(call, "app.js") }
+                get("/style.css") { serveAsset(call, "style.css") }
+                get("/paragon/{file}") { serveDownload(call, "paragon/" + call.parameters["file"]) }
+                get("/zwrot/{file}") { serveDownload(call, "zwrot/" + call.parameters["file"]) }
+                get("/export/{file}") { serveDownload(call, "export/" + call.parameters["file"]) }
                 webSocket("/ws") {
-                    sessions += this
+                    val session = PanelSession(this)
+                    sessions += session
                     try {
-                        send(Frame.Text(latestState))
+                        send(Frame.Text(backend.hello()))
                         for (frame in incoming) {
                             if (frame !is Frame.Text) continue
                             val msg = runCatching { JSONObject(frame.readText()) }.getOrNull() ?: continue
                             if (msg.optString("type") == "ping") {
                                 // Echo do pomiaru opóźnienia w panelu
                                 send(Frame.Text(JSONObject().put("type", "pong").put("t", msg.opt("t")).toString()))
-                            } else {
-                                onCommand(msg)
+                                continue
                             }
+                            val replies = runCatching { backend.onCommand(session, msg) }.getOrElse {
+                                listOf(JSONObject().put("type", "result").put("ok", false)
+                                    .put("message", "Błąd: ${it.message}").toString())
+                            }
+                            replies.forEach { send(Frame.Text(it)) }
                         }
                     } finally {
-                        sessions -= this
+                        sessions -= session
                     }
                 }
             }
         }.start(wait = false)
     }
 
-    /** Wysyła nowy stan do wszystkich paneli. */
-    suspend fun publish(stateJson: String) {
-        latestState = stateJson
+    private suspend fun serveAsset(call: ApplicationCall, name: String) {
+        val asset = assets[name]
+        if (asset == null) {
+            call.respondText("Brak pliku $name", status = HttpStatusCode.NotFound)
+            return
+        }
+        call.response.header(HttpHeaders.CacheControl, "no-cache")
+        call.respondBytes(asset.bytes, asset.contentType)
+    }
+
+    private suspend fun serveDownload(call: ApplicationCall, path: String) {
+        val query = call.request.queryParameters.entries().associate { it.key to (it.value.firstOrNull() ?: "") }
+        val d = runCatching { backend.download(path, query) }.getOrNull()
+        if (d == null) {
+            call.respondText("Nie znaleziono pliku albo brak dostępu.", status = HttpStatusCode.NotFound)
+            return
+        }
+        call.response.header(HttpHeaders.ContentDisposition, (if (d.inline) "inline" else "attachment") + "; filename=\"${d.fileName}\"")
+        call.respondBytes(d.bytes, ContentType.parse(d.contentType))
+    }
+
+    /** Ostatnie wiadomości każdego typu — wysyłane przeglądarce zaraz po zalogowaniu. */
+    fun latestMessages(): List<String> = latest.values.toList()
+
+    /** Wysyła nowy stan do wszystkich zalogowanych paneli. */
+    suspend fun publish(type: String, json: String) {
+        latest[type] = json
         for (s in sessions) {
-            runCatching { s.send(Frame.Text(stateJson)) }.onFailure { sessions -= s }
+            if (s.employeeId == null) continue
+            runCatching { s.ws.send(Frame.Text(json)) }.onFailure { sessions -= s }
         }
     }
 
@@ -87,6 +143,7 @@ class PanelServer(
         fun localIpAddress(): String? = runCatching {
             NetworkInterface.getNetworkInterfaces().toList()
                 .filter { it.isUp && !it.isLoopback }
+                .sortedByDescending { it.name.startsWith("wlan") }
                 .flatMap { it.inetAddresses.toList() }
                 .filterIsInstance<Inet4Address>()
                 .firstOrNull { it.isSiteLocalAddress }

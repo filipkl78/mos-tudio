@@ -27,7 +27,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import pl.mostudio.kasa.data.Catalog
+import pl.mostudio.kasa.data.DefaultCatalog
+import pl.mostudio.kasa.ui.ShopTab
+import pl.mostudio.kasa.ui.theme.Amber
 import pl.mostudio.kasa.ui.KasaViewModel
 import pl.mostudio.kasa.ui.theme.Teal
 import pl.mostudio.kasa.ui.theme.TealDark
@@ -75,10 +77,34 @@ fun WelcomeScreen(vm: KasaViewModel) {
                         .height(84.dp),
                 ) { Text("💚 Mam kartę klienta", fontSize = 22.sp) }
             }
+            OutlinedButton(
+                onClick = {
+                    vm.start()
+                    vm.selectTab(ShopTab.Deposit)
+                },
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(2.dp, Color.White.copy(alpha = 0.7f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                modifier = Modifier
+                    .width(660.dp)
+                    .height(64.dp),
+            ) { Text("♻️ Oddaj butelki i puszki (kaucja)", fontSize = 20.sp) }
             Text(
-                "Skanuj kamerą albo wpisuj kody ręcznie · płatność kartą, BLIK lub telefonem",
+                "Skanuj kamerą albo wpisuj kody · kupony i karta klienta · płatność kartą, BLIK lub telefonem",
                 color = Color.White.copy(alpha = 0.8f),
                 modifier = Modifier.padding(top = 24.dp),
+            )
+        }
+        if (vm.settings.demoMode) {
+            Text(
+                "🧪 TRYB DEMO",
+                color = Color.Black,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(20.dp)
+                    .background(Amber, RoundedCornerShape(50))
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
         Column(
@@ -97,7 +123,7 @@ fun WelcomeScreen(vm: KasaViewModel) {
                 color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
             )
-            Text(Catalog.STORE_NAME + " · kasa samoobsługowa", color = Color.White.copy(alpha = 0.7f))
+            Text(DefaultCatalog.STORE_NAME + " · kasa samoobsługowa", color = Color.White.copy(alpha = 0.7f))
         }
     }
 }

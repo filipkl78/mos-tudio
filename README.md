@@ -11,29 +11,51 @@ W repozytorium są dwie aplikacje:
 
 # Kasa samoobsługowa (`kasa`)
 
-Kasa samoobsługowa w stylu sklepowych kiosków. Działa w poziomie, ekran nie gaśnie, paski systemowe są ukryte.
+Kasa samoobsługowa w stylu sklepowych kiosków (własna nazwa i wygląd). Działa w poziomie, ekran nie gaśnie, paski systemowe są ukryte.
 
-- **Skanowanie kamerą** — kamera włącza się od razu na ekranie zakupów i rozpoznaje kody EAN-13/EAN-8/UPC/Code 128 (ML Kit, bez internetu). Przycisk 🔄 przełącza przednią/tylną kamerę.
-- **Wpisywanie kodu** — obok kamery klawiatura numeryczna do ręcznego wpisania kodu.
-- **Bez kodu** — owoce, warzywa (ważenie — w demo symulowana waga) i pieczywo na sztuki.
-- **Szukaj** — wyszukiwanie produktu po nazwie.
-- **Karta stałego klienta** — numer telefonu (dowolne 9 cyfr), ceny z kartą.
-- **Promocje** — „Drugi 50% taniej”, ceny z kartą, podsumowanie oszczędności.
-- **Alkohol** — wymaga potwierdzenia wieku przez obsługę.
-- **Obsługa (PIN `1234`)** — usuwanie produktów, anulowanie zakupów, potwierdzanie wieku.
-- **Torby** — pytanie o torbę przed płatnością.
-- **Płatność (symulowana)** — karta, BLIK (kod `000000` = odrzucenie), telefon/zegarek.
-- **Paragon** — podgląd z rozbiciem PTU, oznaczony jako *wydruk niefiskalny*; po 30 s kasa wraca do ekranu startowego.
+## Na tablecie (klient)
+
+- **Skanuj** — kamera włącza się od razu i rozpoznaje kody EAN-13/EAN-8/UPC/Code 128 (ML Kit, bez internetu); obok klawiatura do wpisania kodu. Ten sam ekran rozpoznaje **kupony** (kody 28…) i **bony kaucyjne** (29…).
+- **Bez kodu** — owoce i warzywa na wagę (waga symulowana) oraz pieczywo na sztuki. **Szukaj** — po nazwie.
+- **Moja karta** — dodanie karty klienta numerem telefonu, ceny z kartą, lista kuponów do aktywowania.
+- **Kaucja** — zwrot opakowań: każdy zeskanowany kod = jedno opakowanie (domyślnie 0,50 zł). Kasa wydaje **bon kaucyjny z kodem kreskowym** — można go od razu odliczyć albo zrobić mu zdjęcie i zeskanować przy kolejnych zakupach (bon działa tylko raz; nadwyżka trafia na nowy bon). Produkty w opakowaniach kaucyjnych doliczają kaucję do ceny.
+- **Alkohol 18+**, **usuwanie produktów**, **anulowanie** — tylko obsługa (PIN pracownika albo panel na laptopie).
+- **Blokada transakcji** — po 3 nierozpoznanych kodach z rzędu albo z panelu; odblokowuje obsługa.
+- **Tryb awarii** — ekran „Kasa chwilowo nieczynna” (włączany w panelu obsługi lub na laptopie).
+- **Komunikaty głosowe** — kasa mówi po polsku, co robić na kolejnych etapach (syntezator mowy Androida).
+- **Licznik czasu** zakupów — w nagłówku, na paragonie i w statystykach.
+- **Płatność (symulowana)** — karta, BLIK (`000000` = odrzucenie), telefon/zegarek. **Tryb demonstracyjny** dodaje „Bez płatności (demo)”; takie zakupy nie liczą się do utargu ani stanów magazynu.
+- **Paragon i e-paragon** — podgląd na ekranie, PDF do pobrania kodem QR (telefon w tym samym Wi-Fi) albo „Udostępnij PDF”. Oznaczony jako *wydruk niefiskalny*.
 
 ## Panel sklepu na laptopie
 
-Kasa uruchamia na tablecie mały serwer (Ktor, port 8080). Na laptopie w tej samej sieci Wi-Fi wystarczy otworzyć w przeglądarce adres widoczny na dole ekranu startowego kasy, np. `http://192.168.1.25:8080`. Nic nie trzeba instalować.
+Kasa uruchamia na tablecie serwer (port 8080). Na laptopie w tej samej sieci Wi-Fi otwórz adres z dołu ekranu startowego kasy, np. `http://192.168.1.25:8080`, i zaloguj się (na start: **Kierownik**, PIN **1234**).
 
-- **Na żywo:** stan kasy i koszyk klienta, zmiany przychodzą natychmiast (WebSocket), w nagłówku pomiar opóźnienia.
-- **Zatwierdzanie:** prośby z kasy (wiek 18+, usunięcie produktu, anulowanie, wezwanie obsługi) — przyciski Zatwierdź / Odrzuć, opcjonalny dźwięk.
-- **Zarobki:** utarg dziś, liczba transakcji, średni koszyk, rabaty, najlepiej sprzedające się produkty, ostatnie transakcje, suma od początku. Historia zapisuje się na tablecie (`sales.json`).
+- **Na żywo** — koszyk klienta, etap, licznik czasu, prośby z kasy (Zatwierdź / Odrzuć), wstrzymanie i odblokowanie, tryb demo, głos, tryb awarii, kwota kaucji, nierozpoznane kody (z przyciskiem „Dodaj produkt”), kończący się towar.
+- **Sprzedaż i zwroty** — transakcje z e-paragonem PDF, **zwroty i korekty** (kwota liczona z tego, co klient zapłacił; towar wraca na stan; dokument PDF), bony kaucyjne.
+- **Produkty i magazyn** — dodawanie i edycja produktów i cen, stany, ostrzeżenia, **przyjęcie dostawy**, **kody kreskowe do testów** (do zeskanowania z ekranu albo wydruku).
+- **Raporty** — dzień, miesiąc lub dowolny okres: utarg, zwroty, VAT, formy płatności, najlepsze produkty, kaucja; **eksport do Excela (CSV)**.
+- **Pracownicy** — każdy ma własny PIN (kierownik / kasjer). **Dziennik** — kto, co i kiedy zatwierdził lub zmienił.
 
-Kody testowe produktów (do wpisania ręcznie): `2000000000015` mleko, `2000000000022` masło, `2000000000169` piwo (18+) — pełna lista w `kasa/.../data/Catalog.kt` oraz w zakładce „Szukaj”.
+Dane (produkty, magazyn, sprzedaż, bony, pracownicy, dziennik) są zapisywane na tablecie.
+
+## Kody testowe
+
+| Kod | Co to jest |
+|---|---|
+| `2000000000015` | Mleko 3,2% 1 l (taniej z kartą) |
+| `2000000000138` | Woda 1,5 l (kaucja 0,50 zł, drugi 50% taniej) |
+| `2000000000169` | Piwo 0,5 l (18+, kaucja 0,50 zł) |
+| `2800000000011` | Kupon −10% (z kartą klienta) |
+| `2800000000028` | Kupon −5 zł przy zakupach od 40 zł |
+| `2800000000035` | Kupon −20 zł od 150 zł (z kartą) |
+| `2800000000042` | Kupon −5% na wszystko |
+
+Pełna lista: zakładka „Szukaj” na kasie albo „Produkty i magazyn → Kody do testów” w panelu.
+
+## Testy
+
+`./gradlew :kasa:testDebugUnitTest` — testy logiki kasy (Robolectric): kaucja i bony, kupony, blokada, wiek 18+, tryb demo, tryb awarii, zwroty.
 
 ---
 

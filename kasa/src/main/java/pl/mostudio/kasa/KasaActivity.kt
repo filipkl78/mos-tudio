@@ -17,7 +17,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import pl.mostudio.kasa.ui.KasaViewModel
 import pl.mostudio.kasa.ui.Screen
 import pl.mostudio.kasa.ui.screens.FinishedScreen
+import pl.mostudio.kasa.ui.rememberSpeaker
 import pl.mostudio.kasa.ui.screens.KasaDialogs
+import pl.mostudio.kasa.ui.screens.LockOverlay
+import pl.mostudio.kasa.ui.screens.OutOfOrderScreen
 import pl.mostudio.kasa.ui.screens.PaymentScreen
 import pl.mostudio.kasa.ui.screens.ShoppingScreen
 import pl.mostudio.kasa.ui.screens.WelcomeScreen
@@ -46,19 +49,26 @@ class KasaActivity : ComponentActivity() {
 @Composable
 fun KasaApp(vm: KasaViewModel = viewModel()) {
     val beeper = rememberBeeper()
+    val speaker = rememberSpeaker()
     LaunchedEffect(vm.scanBeep) { if (vm.scanBeep > 0) beeper.ok() }
     LaunchedEffect(vm.errorBeep) { if (vm.errorBeep > 0) beeper.error() }
+    LaunchedEffect(vm.speech) { vm.speech?.let { speaker.say(it.text) } }
 
     // Przycisk „wstecz” nie zamyka kasy; z płatności wraca do skanowania.
     BackHandler(enabled = true) {
         if (vm.screen == Screen.Payment) vm.backToShopping()
     }
 
-    when (vm.screen) {
-        Screen.Welcome -> WelcomeScreen(vm)
-        Screen.Shopping -> ShoppingScreen(vm)
-        Screen.Payment -> PaymentScreen(vm)
-        Screen.Finished -> FinishedScreen(vm)
+    if (vm.settings.outOfOrder) {
+        OutOfOrderScreen(vm)
+    } else {
+        when (vm.screen) {
+            Screen.Welcome -> WelcomeScreen(vm)
+            Screen.Shopping -> ShoppingScreen(vm)
+            Screen.Payment -> PaymentScreen(vm)
+            Screen.Finished -> FinishedScreen(vm)
+        }
+        if (vm.locked) LockOverlay(vm)
     }
     KasaDialogs(vm)
 }

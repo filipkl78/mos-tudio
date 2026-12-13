@@ -1,132 +1,315 @@
 package pl.mostudio.kasa.data
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 data class SaleItem(
+    val code: String,
     val name: String,
     val emoji: String,
-    /** Sztuki albo kilogramy. */
     val amount: Double,
     val isWeighed: Boolean,
-    val total: Grosze,
+    /** Cena katalogowa za sztukę / kilogram. */
+    val unitPrice: Grosze,
+    /** Wartość bez rabatów. */
+    val regular: Grosze,
+    val discounts: List<Amount>,
+    /** Zapłacono za pozycję (po rabatach i proporcjonalnym udziale kuponów). */
+    val paid: Grosze,
+    /** Kaucja za opakowania tej pozycji. */
+    val deposit: Grosze,
+    val vat: Vat,
 )
 
 data class SaleRecord(
     val number: Int,
     val timestamp: Long,
-    val total: Grosze,
-    val discount: Grosze,
+    val durationMs: Long,
+    /** Kto co zatwierdził w trakcie zakupów, np. „Weryfikacja wieku: Anna”. */
+    val approvals: List<String>,
+    val items: List<SaleItem>,
+    val regular: Grosze,
+    val lineDiscount: Grosze,
+    val coupons: List<Amount>,
+    val deposits: Grosze,
+    val vouchers: List<Amount>,
+    val toPay: Grosze,
     val method: String,
     val loyalty: Boolean,
-    val items: List<SaleItem>,
+    val demo: Boolean,
+    val vat: List<VatRow>,
+    /** Losowy klucz w adresie e-paragonu, żeby nie dało się zgadywać cudzych paragonów. */
+    val receiptKey: String,
+    val newVoucherCode: String? = null,
+    val newVoucherAmount: Grosze = 0,
+) {
+    val discount: Grosze get() = lineDiscount + coupons.sumOf { it.value }
+    val productsTotal: Grosze get() = regular - discount
+}
+
+data class ReturnItem(
+    val itemIndex: Int,
+    val code: String,
+    val name: String,
+    val emoji: String,
+    val amount: Double,
+    val isWeighed: Boolean,
+    val refund: Grosze,
+)
+
+data class ReturnRecord(
+    val id: Int,
+    val saleNumber: Int,
+    val timestamp: Long,
+    val employee: String,
+    val reason: String,
+    val method: String,
+    val items: List<ReturnItem>,
+    val total: Grosze,
 )
 
 data class ProductStat(val name: String, val emoji: String, val amount: Double, val isWeighed: Boolean, val revenue: Grosze)
+data class MethodStat(val method: String, val count: Int, val total: Grosze)
+data class DayStat(val day: String, val count: Int, val revenue: Grosze)
 
-/** Historia sprzedaży zapisywana w pliku JSON na tablecie — utarg nie znika po restarcie. */
-class SalesStore(private val file: File) {
+data class Summary(
+    val count: Int,
+    val demoCount: Int,
+    val revenue: Grosze,
+    val discounts: Grosze,
+    val deposits: Grosze,
+    val vouchersUsed: Grosze,
+    val returnsTotal: Grosze,
+    val returnsCount: Int,
+    val avgDurationMs: Long,
+    val methods: List<MethodStat>,
+    val vat: List<VatRow>,
+    val top: List<ProductStat>,
+    val days: List<DayStat>,
+    val vouchersIssued: Int,
+    val vouchersIssuedValue: Grosze,
+    val containers: Int,
+) {
+    val net: Grosze get() = revenue - returnsTotal
+    val avg: Grosze get() = if (count == 0) 0 else revenue / count
+}
 
-    private val records = mutableListOf<SaleRecord>()
-    val all: List<SaleRecord> get() = records
+object Dates {
+    private val day = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
+    private val dateTime = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT)
+    private val time = SimpleDateFormat("HH:mm:ss", Locale.ROOT)
+
+    fun dayKey(t: Long): String = day.format(Date(t))
+    fun dateTime(t: Long): String = dateTime.format(Date(t))
+    fun time(t: Long): String = time.format(Date(t))
+    fun parseDay(s: String): Long? = runCatching { day.parse(s)?.time }.getOrNull()
+
+    fun startOfDay(t: Long): Long = Calendar.getInstance().apply {
+        timeInMillis = t
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    fun addDays(t: Long, days: Int): Long = Calendar.getInstance().apply { timeInMillis = t; add(Calendar.DAY_OF_MONTH, days) }.timeInMillis
+}
+
+/** Historia sprzedaży i zwrotów — dopisywana do plików na tablecie. */
+class SalesStore(dir: File) {
+    private val salesFile = File(dir, "sales.jsonl")
+    private val returnsFile = File(dir, "returns.jsonl")
+    private val legacyFile = File(dir, "sales.json")
+
+    private val sales = mutableListOf<SaleRecord>()
+    private val returns = mutableListOf<ReturnRecord>()
+
+    var version by mutableIntStateOf(0)
+        private set
+
+    val allSales: List<SaleRecord> get() = sales
+    val allReturns: List<ReturnRecord> get() = returns
 
     init {
-        runCatching {
-            if (file.exists()) {
-                val arr = JSONArray(file.readText())
-                for (i in 0 until arr.length()) records += fromJson(arr.getJSONObject(i))
-            }
-        }
+        migrateLegacy()
+        readLines(salesFile).forEach { runCatching { sales += saleFromJson(it) } }
+        readLines(returnsFile).forEach { runCatching { returns += returnFromJson(it) } }
     }
 
-    val nextNumber: Int get() = (records.maxOfOrNull { it.number } ?: 0) + 1
+    val nextNumber: Int get() = (sales.maxOfOrNull { it.number } ?: 0) + 1
+    val nextReturnId: Int get() = (returns.maxOfOrNull { it.id } ?: 0) + 1
+
+    fun find(number: Int): SaleRecord? = sales.firstOrNull { it.number == number }
 
     fun add(record: SaleRecord) {
-        records += record
-        save()
+        sales += record
+        runCatching { salesFile.appendText(saleToJson(record).toString() + "\n") }
+        version++
     }
+
+    fun addReturn(record: ReturnRecord) {
+        returns += record
+        runCatching { returnsFile.appendText(returnToJson(record).toString() + "\n") }
+        version++
+    }
+
+    /** Ile już zwrócono z każdej pozycji paragonu: indeks pozycji -> ilość. */
+    fun returnedAmounts(saleNumber: Int): Map<Int, Double> =
+        returns.filter { it.saleNumber == saleNumber }
+            .flatMap { it.items }
+            .groupBy { it.itemIndex }
+            .mapValues { (_, items) -> items.sumOf { it.amount } }
 
     fun clear() {
-        records.clear()
-        save()
+        sales.clear(); returns.clear()
+        salesFile.delete(); returnsFile.delete()
+        version++
     }
 
-    private fun save() {
+    fun summary(from: Long, to: Long, vouchers: List<Voucher>): Summary {
+        val inRange = sales.filter { it.timestamp in from until to }
+        val real = inRange.filter { !it.demo }
+        val rets = returns.filter { it.timestamp in from until to }
+        val issued = vouchers.filter { it.createdAt in from until to && it.containers > 0 }
+        return Summary(
+            count = real.size,
+            demoCount = inRange.size - real.size,
+            revenue = real.sumOf { it.toPay },
+            discounts = real.sumOf { it.discount },
+            deposits = real.sumOf { it.deposits },
+            vouchersUsed = real.sumOf { s -> s.vouchers.sumOf { it.value } },
+            returnsTotal = rets.sumOf { it.total },
+            returnsCount = rets.size,
+            avgDurationMs = if (real.isEmpty()) 0 else real.sumOf { it.durationMs } / real.size,
+            methods = real.groupBy { it.method }.map { (m, l) -> MethodStat(m, l.size, l.sumOf { it.toPay }) }
+                .sortedByDescending { it.total },
+            vat = real.flatMap { it.vat }.groupBy { it.vat }.toSortedMap()
+                .map { (v, rows) -> VatRow(v, rows.sumOf { it.gross }, rows.sumOf { it.tax }) },
+            top = real.flatMap { it.items }.groupBy { it.code + "|" + it.name }
+                .map { (_, items) ->
+                    ProductStat(items.first().name, items.first().emoji, items.sumOf { it.amount },
+                        items.first().isWeighed, items.sumOf { it.paid })
+                }
+                .sortedByDescending { it.revenue }.take(10),
+            days = real.groupBy { Dates.dayKey(it.timestamp) }.toSortedMap()
+                .map { (d, l) -> DayStat(d, l.size, l.sumOf { it.toPay }) },
+            vouchersIssued = issued.size,
+            vouchersIssuedValue = issued.sumOf { it.amount },
+            containers = issued.sumOf { it.containers },
+        )
+    }
+
+    // ------------------------------------------------------------ JSON
+
+    private fun readLines(f: File): List<JSONObject> =
+        runCatching { if (f.exists()) f.readLines().filter { it.isNotBlank() }.map { JSONObject(it) } else emptyList() }
+            .getOrDefault(emptyList())
+
+    /** Poprzednia wersja aplikacji trzymała sprzedaż w sales.json — przenosimy ją. */
+    private fun migrateLegacy() {
+        if (!legacyFile.exists() || salesFile.exists()) return
         runCatching {
-            val arr = JSONArray()
-            records.forEach { arr.put(toJson(it)) }
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(arr.toString())
-            tmp.renameTo(file)
+            val arr = JSONArray(legacyFile.readText())
+            val text = arr.objects().joinToString("") { saleToJson(saleFromJson(it)).toString() + "\n" }
+            salesFile.writeText(text)
+            legacyFile.renameTo(File(legacyFile.parentFile, "sales.json.bak"))
         }
     }
 
-    fun today(now: Long = System.currentTimeMillis()): List<SaleRecord> {
-        val start = Calendar.getInstance().apply {
-            timeInMillis = now
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        return records.filter { it.timestamp >= start }
-    }
-
-    fun topProducts(from: List<SaleRecord>, limit: Int = 8): List<ProductStat> =
-        from.flatMap { it.items }
-            .groupBy { it.name }
-            .map { (name, items) ->
-                ProductStat(name, items.first().emoji, items.sumOf { it.amount }, items.first().isWeighed, items.sumOf { it.total })
-            }
-            .sortedByDescending { it.revenue }
-            .take(limit)
-
     companion object {
-        fun fromTransaction(tx: CompletedTransaction): SaleRecord = SaleRecord(
-            number = tx.number,
-            timestamp = tx.timestamp,
-            total = tx.totals.toPay,
-            discount = tx.totals.discount,
-            method = tx.method.label,
-            loyalty = tx.loyalty,
-            items = tx.lines.map { l ->
-                SaleItem(
-                    name = l.product.name,
-                    emoji = l.product.emoji,
-                    amount = if (l.isWeighed) l.grams / 1000.0 else l.quantity.toDouble(),
-                    isWeighed = l.isWeighed,
-                    total = l.total(tx.loyalty),
-                )
-            },
-        )
+        private fun amountsToJson(list: List<Amount>) =
+            JSONArray().apply { list.forEach { put(JSONObject().put("label", it.label).put("value", it.value)) } }
 
-        private fun toJson(r: SaleRecord) = JSONObject().apply {
-            put("number", r.number); put("timestamp", r.timestamp); put("total", r.total)
-            put("discount", r.discount); put("method", r.method); put("loyalty", r.loyalty)
+        private fun amountsFromJson(arr: JSONArray?): List<Amount> =
+            arr?.objects()?.map { Amount(it.getString("label"), it.getInt("value")) } ?: emptyList()
+
+        fun saleToJson(s: SaleRecord): JSONObject = JSONObject().apply {
+            put("number", s.number); put("timestamp", s.timestamp); put("durationMs", s.durationMs)
+            put("approvals", JSONArray(s.approvals))
+            put("items", JSONArray().apply {
+                s.items.forEach { i ->
+                    put(JSONObject().apply {
+                        put("code", i.code); put("name", i.name); put("emoji", i.emoji); put("amount", i.amount)
+                        put("weighed", i.isWeighed); put("unitPrice", i.unitPrice); put("regular", i.regular)
+                        put("discounts", amountsToJson(i.discounts)); put("paid", i.paid)
+                        put("deposit", i.deposit); put("vat", i.vat.name)
+                    })
+                }
+            })
+            put("regular", s.regular); put("lineDiscount", s.lineDiscount)
+            put("coupons", amountsToJson(s.coupons)); put("deposits", s.deposits)
+            put("vouchers", amountsToJson(s.vouchers)); put("toPay", s.toPay)
+            put("method", s.method); put("loyalty", s.loyalty); put("demo", s.demo)
+            put("vat", JSONArray().apply {
+                s.vat.forEach { put(JSONObject().put("vat", it.vat.name).put("gross", it.gross).put("tax", it.tax)) }
+            })
+            put("receiptKey", s.receiptKey)
+            put("newVoucherCode", s.newVoucherCode ?: JSONObject.NULL)
+            put("newVoucherAmount", s.newVoucherAmount)
+        }
+
+        fun saleFromJson(o: JSONObject): SaleRecord {
+            val toPay = if (o.has("toPay")) o.getInt("toPay") else o.optInt("total")
+            val lineDiscount = if (o.has("lineDiscount")) o.getInt("lineDiscount") else o.optInt("discount")
+            val items = o.optJSONArray("items")?.objects()?.map { i ->
+                val paid = if (i.has("paid")) i.getInt("paid") else i.optInt("total")
+                SaleItem(
+                    code = i.optString("code"), name = i.getString("name"), emoji = i.optString("emoji"),
+                    amount = i.optDouble("amount", 1.0), isWeighed = i.optBoolean("weighed"),
+                    unitPrice = i.optInt("unitPrice"), regular = if (i.has("regular")) i.getInt("regular") else paid,
+                    discounts = amountsFromJson(i.optJSONArray("discounts")), paid = paid,
+                    deposit = i.optInt("deposit"),
+                    vat = runCatching { Vat.valueOf(i.optString("vat")) }.getOrDefault(Vat.C),
+                )
+            } ?: emptyList()
+            return SaleRecord(
+                number = o.getInt("number"),
+                timestamp = o.getLong("timestamp"),
+                durationMs = o.optLong("durationMs"),
+                approvals = o.optJSONArray("approvals")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+                items = items,
+                regular = if (o.has("regular")) o.getInt("regular") else toPay + lineDiscount,
+                lineDiscount = lineDiscount,
+                coupons = amountsFromJson(o.optJSONArray("coupons")),
+                deposits = o.optInt("deposits"),
+                vouchers = amountsFromJson(o.optJSONArray("vouchers")),
+                toPay = toPay,
+                method = o.optString("method"),
+                loyalty = o.optBoolean("loyalty"),
+                demo = o.optBoolean("demo"),
+                vat = o.optJSONArray("vat")?.objects()?.map {
+                    VatRow(Vat.valueOf(it.getString("vat")), it.getInt("gross"), it.getInt("tax"))
+                } ?: emptyList(),
+                receiptKey = o.optString("receiptKey").ifBlank { "x" + o.getInt("number") },
+                newVoucherCode = if (o.isNull("newVoucherCode")) null else o.getString("newVoucherCode"),
+                newVoucherAmount = o.optInt("newVoucherAmount"),
+            )
+        }
+
+        fun returnToJson(r: ReturnRecord): JSONObject = JSONObject().apply {
+            put("id", r.id); put("saleNumber", r.saleNumber); put("timestamp", r.timestamp)
+            put("employee", r.employee); put("reason", r.reason); put("method", r.method); put("total", r.total)
             put("items", JSONArray().apply {
                 r.items.forEach { i ->
-                    put(JSONObject().apply {
-                        put("name", i.name); put("emoji", i.emoji); put("amount", i.amount)
-                        put("weighed", i.isWeighed); put("total", i.total)
-                    })
+                    put(JSONObject().put("index", i.itemIndex).put("code", i.code).put("name", i.name)
+                        .put("emoji", i.emoji).put("amount", i.amount).put("weighed", i.isWeighed).put("refund", i.refund))
                 }
             })
         }
 
-        private fun fromJson(o: JSONObject): SaleRecord {
-            val items = o.getJSONArray("items")
-            return SaleRecord(
-                number = o.getInt("number"),
-                timestamp = o.getLong("timestamp"),
-                total = o.getInt("total"),
-                discount = o.optInt("discount"),
-                method = o.optString("method"),
-                loyalty = o.optBoolean("loyalty"),
-                items = (0 until items.length()).map { i ->
-                    val it = items.getJSONObject(i)
-                    SaleItem(it.getString("name"), it.optString("emoji"), it.getDouble("amount"),
-                        it.optBoolean("weighed"), it.getInt("total"))
-                },
-            )
-        }
+        fun returnFromJson(o: JSONObject): ReturnRecord = ReturnRecord(
+            id = o.getInt("id"), saleNumber = o.getInt("saleNumber"), timestamp = o.getLong("timestamp"),
+            employee = o.optString("employee"), reason = o.optString("reason"), method = o.optString("method"),
+            total = o.getInt("total"),
+            items = o.getJSONArray("items").objects().map { i ->
+                ReturnItem(i.getInt("index"), i.optString("code"), i.getString("name"), i.optString("emoji"),
+                    i.getDouble("amount"), i.optBoolean("weighed"), i.getInt("refund"))
+            },
+        )
     }
 }
