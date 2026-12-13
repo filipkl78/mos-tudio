@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Jedzenie" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#FFE65100</item>
+        <item name="android:windowBackground">#FFFFF8F3</item>
+    </style>
+</resources>
