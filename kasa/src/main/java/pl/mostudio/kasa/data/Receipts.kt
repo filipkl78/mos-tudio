@@ -66,6 +66,8 @@ object ReceiptContent {
             add(ReceiptRow("Reszta", formatPrice(s.change)))
         }
         s.mobileBasket?.let { add(ReceiptRow("Skanuj i kupuj: koszyk $it")) }
+        if (s.cashback > 0) add(ReceiptRow("Wypłata gotówki z karty (poza paragonem)", formatPrice(s.cashback)))
+        if (s.cashier.isNotBlank()) add(ReceiptRow("Kasjer: ${s.cashier}"))
         if (s.newVoucherCode != null) add(ReceiptRow("Reszta na nowym bonie", formatPrice(s.newVoucherAmount)))
         if (s.discount > 0) add(ReceiptRow("Twoja oszczędność", formatPrice(s.discount), bold = true))
         if (s.loyalty) {

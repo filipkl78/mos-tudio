@@ -270,6 +270,8 @@
   // ------------------------------------------------------------------ NA ŻYWO
   function statusText(s) {
     if (s.outOfOrder) return '🚧 Tryb awarii — kasa nieczynna';
+    if (s.cashierMode && !s.cashier) return '🧑‍💼 Kasa pracownika — zamknięta (nikt nie jest zalogowany)';
+    if (s.cashierMode && s.screen === 'Shopping') return `🧑‍💼 Kasa pracownika · kasjer: ${s.cashier}` + (s.payment && s.payment.state === 'Approved' ? ' · płatność' : '');
     if (s.locked) return '⏸ Transakcja wstrzymana: ' + s.lockReason;
     switch (s.screen) {
       case 'Welcome': return '⏸ Kasa czeka na klienta';
@@ -450,6 +452,7 @@
       f.lockAfterUnknown.value = st.lockAfterUnknown;
       f.pointsPerZloty.value = st.pointsPerZloty;
       f.charityEnabled.checked = st.charityEnabled;
+      f.charityPopup.checked = st.charityPopup;
       f.charityName.value = st.charityName;
     }
   }
@@ -465,7 +468,7 @@
     send({
       type: 'setSettings', kioskName: f.kioskName.value.trim(), depositRate: rate,
       inactivitySeconds: ints[0], randomCheckEvery: ints[1], lockAfterUnknown: ints[2], pointsPerZloty: ints[3],
-      charityEnabled: f.charityEnabled.checked, charityName: f.charityName.value.trim(),
+      charityEnabled: f.charityEnabled.checked, charityName: f.charityName.value.trim(), charityPopup: f.charityPopup.checked,
     });
   });
   $('restoreFile').addEventListener('change', async (e) => {
@@ -1331,7 +1334,7 @@
     }
     updateBrandPreview();
     fillForm($('featuresForm'), {
-      cashEnabled: st.cashEnabled, kidsMode: st.kidsMode, produceCamera: st.produceCamera, mobileEnabled: st.mobileEnabled,
+      kioskMode: st.kioskMode, cashEnabled: st.cashEnabled, kidsMode: st.kidsMode, produceCamera: st.produceCamera, mobileEnabled: st.mobileEnabled,
       queueEnabled: st.queueEnabled, queuePrefix: st.queuePrefix, expressLimit: st.expressLimit,
     });
     $('mobileLink').innerHTML = st.mobileEnabled
@@ -1394,7 +1397,7 @@
     const f = e.target;
     const express = Number(f.expressLimit.value || 0);
     if (!Number.isInteger(express) || express < 0) { toast('Kasa ekspresowa: wpisz liczbę produktów (0 = wyłączona)', false); return; }
-    send({ type: 'setSettings', cashEnabled: f.cashEnabled.checked, kidsMode: f.kidsMode.checked, produceCamera: f.produceCamera.checked,
+    send({ type: 'setSettings', kioskMode: f.kioskMode.value, cashEnabled: f.cashEnabled.checked, kidsMode: f.kidsMode.checked, produceCamera: f.produceCamera.checked,
       mobileEnabled: f.mobileEnabled.checked, queueEnabled: f.queueEnabled.checked, queuePrefix: f.queuePrefix.value.trim().toUpperCase(),
       expressLimit: express });
   });

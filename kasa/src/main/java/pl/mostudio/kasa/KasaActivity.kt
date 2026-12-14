@@ -26,6 +26,7 @@ import pl.mostudio.kasa.ui.rememberSpeaker
 import pl.mostudio.kasa.ui.screens.FinishedScreen
 import pl.mostudio.kasa.ui.screens.AlbumDialog
 import pl.mostudio.kasa.ui.screens.CalledTicketOverlay
+import pl.mostudio.kasa.ui.screens.CashierApp
 import pl.mostudio.kasa.ui.screens.InventoryScreen
 import pl.mostudio.kasa.ui.screens.TeachScreen
 import pl.mostudio.kasa.ui.screens.TicketDialog
@@ -119,6 +120,10 @@ fun KasaApp(vm: KasaViewModel) {
         ) {
             if (vm.settings.outOfOrder) {
                 OutOfOrderScreen(vm)
+            } else if (vm.cashierMode && vm.screen != Screen.Inventory && vm.screen != Screen.Teach) {
+                // Kasa pracownika (z kasjerem)
+                CashierApp(vm)
+                if (vm.locked) LockOverlay(vm)
             } else {
                 when (vm.screen) {
                     Screen.Welcome -> WelcomeScreen(vm)

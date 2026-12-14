@@ -75,6 +75,9 @@ data class SaleRecord(
     /** Nazwa i adres sklepu w chwili sprzedaży (na paragon). */
     val store: String = "",
     val storeAddress: String = "",
+    /** Kasa pracownika: kto obsługiwał i ile gotówki wypłacono z karty (cashback). */
+    val cashier: String = "",
+    val cashback: Grosze = 0,
 ) {
     val discount: Grosze get() = lineDiscount + coupons.sumOf { it.value } + bundles.sumOf { it.value } + rewards.sumOf { it.value }
     val productsTotal: Grosze get() = regular - discount
@@ -328,6 +331,8 @@ class SalesStore(dir: File) {
             if (s.kids) { put("kids", true); put("kidsTask", s.kidsTask); put("kidsTaskDone", s.kidsTaskDone); put("sticker", s.sticker) }
             s.mobileBasket?.let { put("mobileBasket", it) }
             put("store", s.store); put("storeAddress", s.storeAddress)
+            if (s.cashier.isNotBlank()) put("cashier", s.cashier)
+            if (s.cashback > 0) put("cashback", s.cashback)
         }
 
         fun saleFromJson(o: JSONObject): SaleRecord {
@@ -385,6 +390,8 @@ class SalesStore(dir: File) {
                 mobileBasket = o.stringOrNull("mobileBasket"),
                 store = o.optString("store"),
                 storeAddress = o.optString("storeAddress"),
+                cashier = o.optString("cashier"),
+                cashback = o.optInt("cashback"),
             )
         }
 

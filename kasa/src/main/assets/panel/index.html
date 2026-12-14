@@ -318,6 +318,7 @@
               <label>Punkty za każdą złotówkę (0 = bez punktów)<input name="pointsPerZloty" inputmode="numeric"></label>
             </div>
             <label class="check"><input type="checkbox" name="charityEnabled"> Proponuj zaokrąglenie kwoty na cel charytatywny</label>
+            <label class="check"><input type="checkbox" name="charityPopup"> Pokazuj zachętę do zbiórki na początku zakupów</label>
             <label>Na jaki cel<input name="charityName" placeholder="np. Schronisko dla zwierząt"></label>
             <div class="actions"><button class="primary mgr">Zapisz ustawienia</button></div>
           </form>
@@ -359,6 +360,10 @@
         <section class="card">
           <h2>⚙️ Funkcje kasy</h2>
           <form class="form" id="featuresForm">
+            <label>Tryb kasy<select name="kioskMode">
+              <option value="self">Kasa samoobsługowa (klient sam skanuje)</option>
+              <option value="cashier">Kasa pracownika (kasjer obsługuje klienta)</option>
+            </select></label>
             <label class="switch-row"><span><b>💵 Gotówka na niby</b><small>Banknoty i monety na ekranie, kasa wydaje resztę.</small></span><input type="checkbox" name="cashEnabled"></label>
             <label class="switch-row"><span><b>🧸 Tryb dla dzieci</b><small>Zadania zakupowe, portfel z kieszonkowym i album naklejek.</small></span><input type="checkbox" name="kidsMode"></label>
             <label class="switch-row"><span><b>🍎 Rozpoznawanie owoców kamerą</b><small>W zakładce „Bez kodu” kasa podpowiada „Czy to…?”.</small></span><input type="checkbox" name="produceCamera"></label>

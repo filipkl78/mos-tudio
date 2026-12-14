@@ -179,6 +179,8 @@ class PanelBridge(
             })
             val req = vm.pendingStaffAction
             put("request", if (req == null) JSONObject.NULL else JSONObject().put("id", vm.staffRequestId).put("label", requestLabel(req)))
+            put("cashierMode", vm.cashierMode)
+            put("cashier", vm.cashier?.let { it.name } ?: JSONObject.NULL)
             put("payment", JSONObject().put("state", vm.paymentState.name).put("method", vm.paymentMethod?.label ?: "")
                 .put("cashInserted", formatPrice(vm.cashInserted.cashTotal())).put("cashChange", formatPrice(vm.cashChange.cashTotal())))
             val kidsTask = shop.kids.task
@@ -472,6 +474,7 @@ class PanelBridge(
             put("randomCheckEvery", s.randomCheckEvery)
             put("charityEnabled", s.charityEnabled)
             put("charityName", s.charityName)
+            put("charityPopup", s.charityPopup)
             put("pointsPerZloty", s.pointsPerZloty)
             put("kioskName", s.kioskName)
             put("storeName", s.storeName); put("storeAddress", s.storeAddress); put("storeLogo", s.storeLogo)
@@ -482,7 +485,7 @@ class PanelBridge(
                         .put("dark", "#%06X".format(c.dark.toArgb() and 0xFFFFFF)))
                 }
             })
-            put("cashEnabled", s.cashEnabled); put("expressLimit", s.expressLimit)
+            put("cashEnabled", s.cashEnabled); put("expressLimit", s.expressLimit); put("kioskMode", s.kioskMode)
             put("queueEnabled", s.queueEnabled); put("queuePrefix", s.queuePrefix)
             put("kidsMode", s.kidsMode); put("produceCamera", s.produceCamera); put("mobileEnabled", s.mobileEnabled)
             put("notifyService", s.notifyService)
@@ -965,6 +968,7 @@ class PanelBridge(
             val topic = str("ntfyTopic", s.ntfyTopic, 64)
             val color = str("storeColor", s.storeColor, 20)
             val prefix = str("queuePrefix", s.queuePrefix, 3).uppercase()
+            val mode = str("kioskMode", s.kioskMode, 10)
             when {
                 express != 0 && express !in 3..50 -> return listOf(result(false, "Kasa ekspresowa: 0 (wyłączona) albo 3–50 produktów"))
                 hour !in 0..23 -> return listOf(result(false, "Godzina raportu: od 0 do 23"))
@@ -979,6 +983,7 @@ class PanelBridge(
                     return listOf(result(false, "Temat ntfy: 6–64 znaki, litery bez polskich znaków, cyfry, - i _"))
                 BrandColor.entries.none { it.key == color } -> return listOf(result(false, "Nieznany kolor sklepu"))
                 !Regex("[A-Z]{0,3}").matches(prefix) -> return listOf(result(false, "Litera numerków: od 0 do 3 liter A–Z"))
+                mode !in setOf("self", "cashier") -> return listOf(result(false, "Nieznany tryb kasy"))
             }
             vm.updateSettings(me, "Zmieniono ustawienia: " + changed.mapNotNull { EXTRA_SETTING_LABELS[it] }.distinct().joinToString(", ")) {
                 it.copy(
@@ -991,6 +996,8 @@ class PanelBridge(
                     queueEnabled = bool("queueEnabled", it.queueEnabled),
                     queuePrefix = prefix,
                     kidsMode = bool("kidsMode", it.kidsMode),
+                    charityPopup = bool("charityPopup", it.charityPopup),
+                    kioskMode = mode,
                     produceCamera = bool("produceCamera", it.produceCamera),
                     mobileEnabled = bool("mobileEnabled", it.mobileEnabled),
                     notifyService = service,
@@ -1218,6 +1225,7 @@ class PanelBridge(
             "storeName" to "wygląd sklepu", "storeAddress" to "wygląd sklepu", "storeLogo" to "wygląd sklepu", "storeColor" to "wygląd sklepu",
             "cashEnabled" to "gotówka", "expressLimit" to "kasa ekspresowa", "queueEnabled" to "numerki", "queuePrefix" to "numerki",
             "kidsMode" to "tryb dla dzieci", "produceCamera" to "rozpoznawanie owoców", "mobileEnabled" to "Skanuj i kupuj",
+            "charityPopup" to "zachęta do zbiórki", "kioskMode" to "tryb kasy",
             "notifyService" to "powiadomienia", "telegramToken" to "powiadomienia", "telegramChatId" to "powiadomienia",
             "ntfyTopic" to "powiadomienia", "notifyHelp" to "powiadomienia", "notifyLowStock" to "powiadomienia",
             "notifyDaily" to "powiadomienia", "sheetsUrl" to "raport do arkusza", "reportHour" to "raport do arkusza",

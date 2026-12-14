@@ -86,45 +86,47 @@ import pl.mostudio.kasa.ui.theme.SaleRed
 
 @Composable
 fun ShoppingScreen(vm: KasaViewModel) {
-    Row(Modifier.fillMaxSize()) {
+    val cancel = {
+        if (vm.lines.isEmpty() && vm.containers.isEmpty()) vm.resetAll()
+        else vm.requestStaff(StaffAction.CancelTransaction)
+    }
+    Row(
+        Modifier
+            .fillMaxSize()
+            .background(ScoBackground)
+    ) {
         Column(
             Modifier
                 .weight(1.45f)
                 .fillMaxHeight()
-                .padding(16.dp),
+                .padding(start = 16.dp, top = 12.dp, end = 12.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Header(vm)
+            ScoHeader(vm)
             ExpressBanner(vm)
             if (vm.settings.kidsMode) KidsTaskBar(vm)
             NoticeBar(vm)
             if (vm.needsAgeCheck) AgeBanner(onCall = { vm.requestStaff(StaffAction.VerifyAge) })
-            TabBar(vm)
-            Box(
-                Modifier
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White,
+                shadowElevation = 1.dp,
+                modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
+                    .fillMaxWidth(),
             ) {
-                when (vm.tab) {
-                    ShopTab.Scan -> ScanPanel(vm)
-                    ShopTab.NoCode -> NoCodePanel(vm)
-                    ShopTab.Search -> SearchPanel(vm.shop.products.all, onPick = vm::selectProduct)
-                    ShopTab.MyCard -> MyCardPanel(vm)
-                    ShopTab.Deposit -> DepositPanel(vm)
+                Box(Modifier.padding(14.dp)) {
+                    when (vm.tab) {
+                        ShopTab.Scan -> ScanHome(vm)
+                        ShopTab.NoCode -> PickerPanel(vm)
+                        ShopTab.Search -> SearchPanel(vm.shop.products.all, onPick = vm::selectProduct, onCode = vm::enterCode)
+                        ShopTab.MyCard -> MyCardPanel(vm)
+                        ShopTab.Deposit -> DepositPanel(vm)
+                    }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { vm.requestStaff(StaffAction.Help) }, modifier = Modifier.height(48.dp)) {
-                    Text(S.CallStaff.t())
-                }
-                Box(Modifier.weight(1f))
-                TextButton(
-                    onClick = {
-                        if (vm.lines.isEmpty() && vm.containers.isEmpty()) vm.resetAll()
-                        else vm.requestStaff(StaffAction.CancelTransaction)
-                    },
-                ) { Text(S.CancelShopping.t(), color = SaleRed) }
-            }
+            ScoSearchBar(vm)
+            ScoBottomBar(vm, onCancel = cancel)
         }
 
         ReceiptPanel(
@@ -133,37 +135,6 @@ fun ShoppingScreen(vm: KasaViewModel) {
                 .weight(1f)
                 .fillMaxHeight(),
         )
-    }
-}
-
-@Composable
-private fun Header(vm: KasaViewModel) {
-    val elapsed = rememberElapsedMs(vm.startedAt)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                when (vm.tab) {
-                    ShopTab.Deposit -> S.TitleDeposit.t()
-                    ShopTab.MyCard -> S.TitleMyCard.t()
-                    ShopTab.NoCode -> S.TitleNoCode.t()
-                    ShopTab.Search -> S.TitleSearch.t()
-                    ShopTab.Scan -> S.TitleScan.t()
-                },
-                style = MaterialTheme.typography.headlineMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(S.KioskSubtitle.t(vm.settings.storeName + " · " + vm.settings.kioskName),
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        LanguageSwitch(vm)
-        if (vm.settings.demoMode) Chip("🧪 DEMO", color = Amber.copy(alpha = 0.35f))
-        Chip("⏱ ${formatClock(elapsed)}")
-        if (vm.loyaltyActive) {
-            Chip("💚 " + S.PointsShort.t(vm.availablePoints), color = MaterialTheme.colorScheme.primaryContainer)
-        } else {
-            OutlinedButton(onClick = { vm.selectTab(ShopTab.MyCard) }, modifier = Modifier.height(44.dp)) { Text(S.HaveCardShort.t()) }
-        }
     }
 }
 
@@ -230,195 +201,10 @@ private fun AgeBanner(onCall: () -> Unit) {
     }
 }
 
-@Composable
-private fun TabBar(vm: KasaViewModel) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ShopTab.entries.forEach { t ->
-            val selected = t == vm.tab
-            Button(
-                onClick = { vm.selectTab(t) },
-                colors = if (selected) ButtonDefaults.buttonColors()
-                else ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-                border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(horizontal = 6.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(52.dp),
-            ) {
-                Text(t.label.t(), fontSize = 15.sp, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 17.sp)
-            }
-        }
-    }
-}
-
-// ------------------------------------------------------------------ Skanuj / wpisz kod
-
-/** Kamera włączona od razu + klawiatura do ręcznego wpisania kodu (produkt, kupon, bon, karta podarunkowa). */
-@Composable
-private fun ScanPanel(vm: KasaViewModel) {
-    var typed by rememberSaveable { mutableStateOf("") }
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        CameraBox(
-            onCode = vm::onCameraCode,
-            hint = S.CameraHint.t(),
-            useFrontCamera = vm.useFrontCamera,
-            onToggleCamera = { vm.useFrontCamera = !vm.useFrontCamera },
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-        )
-        BoxWithConstraints(
-            Modifier
-                .width(280.dp)
-                .fillMaxHeight()
-        ) {
-            val keyHeight = keyHeightFor(maxHeight, 214.dp)
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(S.OrTypeCode.t(), style = MaterialTheme.typography.titleLarge)
-                CodeDisplay(typed, placeholder = S.CodePlaceholder.t(), fontSize = 21, height = 58.dp)
-                NumericKeypad(
-                    onDigit = { if (typed.length < 14) typed += it },
-                    onBackspace = { typed = typed.dropLast(1) },
-                    onClear = { typed = "" },
-                    keyHeight = keyHeight,
-                )
-                Button(
-                    onClick = { if (vm.enterCode(typed)) typed = "" },
-                    enabled = typed.isNotEmpty(),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp),
-                ) { Text(S.Add.t(), fontSize = 20.sp) }
-            }
-        }
-    }
-}
-
 // ------------------------------------------------------------------ Bez kodu / Szukaj
 
-/** Produkty bez kodu: kamera rozpoznaje owoce i warzywa („Czy to…?”) albo wybór z listy. */
 @Composable
-private fun NoCodePanel(vm: KasaViewModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (vm.settings.produceCamera) {
-            if (vm.produceCamera) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(240.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    CameraBox(
-                        onCode = {},
-                        hint = S.ProduceLooking.t(),
-                        useFrontCamera = vm.useFrontCamera,
-                        onToggleCamera = { vm.useFrontCamera = !vm.useFrontCamera },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        onScores = vm::onProduceScores,
-                    )
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(S.ProduceIsIt.t(), style = MaterialTheme.typography.titleLarge)
-                        if (vm.produceSuggestions.isEmpty()) {
-                            Text(
-                                if (vm.produceNothing) S.ProduceNone.t() else S.ProduceLooking.t(),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        vm.produceSuggestions.forEach { p ->
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { vm.pickSuggestion(p) },
-                            ) {
-                                Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    ProductVisual(p, size = 44.dp, emojiSize = 32.sp)
-                                    Text(p.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis)
-                                    Text("✓", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                                }
-                            }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = vm::toggleProduceCamera) { Text(S.ProduceClose.t()) }
-                    }
-                }
-            } else {
-                OutlinedButton(
-                    onClick = vm::toggleProduceCamera,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                ) { Text(S.ProduceCamera.t(), fontSize = 20.sp) }
-            }
-        }
-        Box(Modifier.weight(1f)) {
-            ProductGrid(vm.shop.products.all.filter { !it.hasBarcode }, vm.priceContext, onPick = vm::selectProduct)
-        }
-    }
-}
-
-@Composable
-private fun ProductGrid(products: List<Product>, ctx: PriceContext, onPick: (Product) -> Unit) {
-    val lang = LocalLang.current
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 140.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        items(products, key = { it.code }) { p ->
-            val promo = ctx.discounts(Line(0, p, 1, grams = 1000)).lastOrNull()
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 2.dp,
-                modifier = Modifier.clickable { onPick(p) },
-            ) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp, horizontal = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    ProductVisual(p, size = 64.dp, emojiSize = 44.sp)
-                    Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        formatPrice(p.price) + unitLabel(p.isWeighed, lang),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    if (promo != null) {
-                        Text("🔥 " + promo.first, color = SaleRed, style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchPanel(all: List<Product>, onPick: (Product) -> Unit) {
+private fun SearchPanel(all: List<Product>, onPick: (Product) -> Unit, onCode: (String) -> Boolean) {
     val lang = LocalLang.current
     var query by rememberSaveable { mutableStateOf("") }
     val results = remember(query, all) {
@@ -437,6 +223,17 @@ private fun SearchPanel(all: List<Product>, onPick: (Product) -> Unit) {
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth(),
         )
+        // Same cyfry: kod z opakowania (produkt, kupon, bon, karta podarunkowa, koszyk z telefonu)
+        val code = query.trim()
+        if (code.length >= 4 && code.all { it.isDigit() }) {
+            Button(
+                onClick = { if (onCode(code)) query = "" },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+            ) { Text(S.ScoAddCode.t(code), fontSize = 20.sp) }
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(results, key = { it.code }) { p ->
                 Surface(
@@ -521,6 +318,8 @@ private fun MyCardPanel(vm: KasaViewModel) {
                             .fillMaxWidth()
                             .height(58.dp),
                     ) { Text(S.AddCard.t(), fontSize = 20.sp) }
+                    // Numer z innego kraju: okienko z listą numerów kierunkowych
+                    TextButton(onClick = vm::openLoyalty, modifier = Modifier.fillMaxWidth()) { Text("🌍 +380 · +49 · +44 …") }
                 }
             }
         }
@@ -765,11 +564,19 @@ private fun ReceiptPanel(vm: KasaViewModel, modifier: Modifier) {
     }
     val totals = vm.totals
     val ctx = vm.priceContext
+    var editing by rememberSaveable { mutableStateOf(false) }
 
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
-        Column(Modifier.padding(18.dp)) {
-            Text(S.YourShopping.t(), style = MaterialTheme.typography.headlineSmall)
-            Text(S.ItemsCount.t(vm.count), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("🛒 " + S.ScoItems.t(vm.count), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                OutlinedButton(
+                    onClick = { editing = !editing },
+                    enabled = vm.lines.isNotEmpty() || editing,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.height(46.dp),
+                ) { Text(if (editing) S.ScoEditDone.t() else S.ScoEditBasket.t()) }
+            }
 
             val empty = vm.lines.isEmpty() && vm.vouchers.isEmpty() && vm.coupons.isEmpty() && vm.giftCards.isEmpty() && vm.rewards.isEmpty()
             if (empty) {
@@ -797,6 +604,7 @@ private fun ReceiptPanel(vm: KasaViewModel, modifier: Modifier) {
                             discounts = ctx.discounts(line),
                             total = ctx.total(line),
                             highlighted = line.id == vm.lastLineId,
+                            editing = editing,
                             onPlus = { vm.increase(line) },
                             onRemove = {
                                 if (line.rewardId != null) vm.removeRewardLine(line)
@@ -860,27 +668,27 @@ private fun ReceiptPanel(vm: KasaViewModel, modifier: Modifier) {
 
             HorizontalDivider()
             Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (totals.discount > 0) {
-                    TotalRow(S.SubtotalNoDiscounts.t(), formatPrice(totals.regular))
-                    TotalRow(S.DiscountsAndCoupons.t(), formatPrice(-totals.discount), color = SaleRed)
-                }
-                if (totals.deposits > 0) TotalRow(S.DepositsLine.t(), formatPrice(totals.deposits))
+                ScoTotalRow(S.ScoBeforeDiscounts.t(), formatPrice(totals.regular))
+                ScoTotalRow(S.ScoDiscount.t(), formatPrice(-totals.discount), color = SaleRed)
+                if (totals.deposits > 0) ScoTotalRow(S.DepositsLine.t(), formatPrice(totals.deposits))
                 val paidWith = totals.voucherTotal + totals.giftCardTotal
-                if (paidWith > 0) TotalRow(S.VouchersLine.t(), formatPrice(-paidWith), color = OkGreen)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(S.ToPay.t(), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                    Text(formatPrice(totals.beforeDonation), style = MaterialTheme.typography.headlineLarge)
-                }
+                if (paidWith > 0) ScoTotalRow(S.VouchersLine.t(), formatPrice(-paidWith), color = OkGreen)
+                ScoTotalRow(S.ScoSum.t(), formatPrice(totals.beforeDonation), big = true)
             }
             Button(
                 onClick = vm::proceedToPayment,
                 enabled = vm.lines.isNotEmpty(),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = OkGreen),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                contentPadding = PaddingValues(horizontal = 22.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(68.dp),
-            ) { Text(S.Pay.t(), fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                    .height(74.dp),
+            ) {
+                Text(S.Pay.t(), fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(formatPrice(totals.beforeDonation), fontSize = 28.sp, fontWeight = FontWeight.Black)
+                Text("  ›", fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -891,6 +699,7 @@ private fun ReceiptLine(
     discounts: List<Pair<String, Grosze>>,
     total: Grosze,
     highlighted: Boolean,
+    editing: Boolean,
     onPlus: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -922,12 +731,14 @@ private fun ReceiptLine(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(formatPrice(total), style = MaterialTheme.typography.titleMedium)
-                Row {
-                    if (!line.isWeighed && !line.isSpecial) {
-                        IconButton(onClick = onPlus) { Text("+", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-                    }
-                    IconButton(onClick = onRemove) {
-                        Icon(Icons.Filled.Delete, contentDescription = S.Remove.t(), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (editing) {
+                    Row {
+                        if (!line.isWeighed && !line.isSpecial) {
+                            IconButton(onClick = onPlus) { Text("+", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+                        }
+                        IconButton(onClick = onRemove) {
+                            Icon(Icons.Filled.Delete, contentDescription = S.Remove.t(), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }

@@ -103,7 +103,6 @@ fun WelcomeScreen(vm: KasaViewModel) {
                             .padding(horizontal = 14.dp, vertical = 6.dp),
                     )
                 }
-                LanguageSwitch(vm, onDark = true)
                 Text(clock, color = Color.White, style = MaterialTheme.typography.headlineSmall)
             }
 
@@ -114,44 +113,76 @@ fun WelcomeScreen(vm: KasaViewModel) {
                     .padding(horizontal = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                // Lewa strona: start
+                // Lewa strona jak na kasie w sklepie: duże pole „Rozpocznij skanowanie…”, pasek wyszukiwania, skróty
                 Column(
                     Modifier
                         .weight(1.15f)
                         .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = vm::start),
+                        .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
                 ) {
-                    if (vm.settings.kidsMode) {
-                        KidsWelcome(vm)
-                    } else {
-                        StoreLogo(vm, 96.dp)
-                        Text(S.Welcome.t(), style = MaterialTheme.typography.displayMedium, color = Color.White)
-                        Text(S.TouchToStart.t(), style = MaterialTheme.typography.headlineSmall, color = Color.White.copy(alpha = 0.9f),
-                            textAlign = TextAlign.Center)
-                    }
-                    Button(
-                        onClick = vm::start,
-                        shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = if (vm.settings.kidsMode) Color.Transparent else Color.White,
+                        shadowElevation = if (vm.settings.kidsMode) 0.dp else 6.dp,
                         modifier = Modifier
-                            .width(360.dp)
-                            .height(80.dp),
-                    ) { Text(S.Start.t(), fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            .fillMaxWidth()
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = vm::start),
+                    ) {
+                        Column(
+                            Modifier.padding(horizontal = 28.dp, vertical = 26.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            if (vm.settings.kidsMode) {
+                                KidsWelcome(vm)
+                            } else {
+                                StoreLogo(vm, 84.dp)
+                                Text(S.ScoWelcomeTitle.t(), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center,
+                                    color = MaterialTheme.colorScheme.onSurface)
+                                Text(S.TouchToStart.t(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Button(
+                                onClick = vm::start,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .width(340.dp)
+                                    .height(70.dp),
+                            ) { Text(S.Start.t(), fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                    // Pasek „Wyszukaj po nazwie lub wprowadź kod” — od razu do wyszukiwarki
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White.copy(alpha = 0.95f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(64.dp)
+                            .clickable {
+                                vm.start()
+                                vm.selectTab(ShopTab.Search)
+                            },
+                    ) {
+                        Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Text("🔍", fontSize = 26.sp)
+                            Text(S.ScoSearchBar.t(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (!vm.settings.kidsMode) WelcomeOutlined(S.HaveCard.t(), vm::openLoyalty)
                         WelcomeOutlined(S.ReturnBottles.t()) {
                             vm.start()
                             vm.selectTab(ShopTab.Deposit)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         WelcomeOutlined(S.HowItWorks.t(), vm::openTutorial)
                         if (vm.settings.queueEnabled) WelcomeOutlined(S.TakeTicket.t(), vm::takeTicket)
                     }
-                    Text(S.WelcomeHint.t(), color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
                 }
 
                 // Prawa strona: promocje, „Skanuj i kupuj” i numerki
@@ -164,21 +195,31 @@ fun WelcomeScreen(vm: KasaViewModel) {
                 }
             }
 
-            // Dół: adres panelu dla obsługi
-            Text(
-                when {
-                    vm.panelError != null -> "⚠️ " + vm.panelError
-                    vm.panelAddress != null -> "💻 Panel sklepu na laptopie: " + vm.panelAddress +
-                        if (vm.panelsConnected > 0) "  ·  połączono (${vm.panelsConnected})" else ""
-                    else -> "💻 Panel sklepu: połącz tablet z Wi-Fi"
-                },
-                color = Color.White.copy(alpha = 0.85f),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
+            // Dół jak na kasie w sklepie: Pomoc, Język, adres panelu dla obsługi i waga
+            Row(
+                Modifier
                     .fillMaxWidth()
-                    .padding(12.dp),
-            )
+                    .background(Color.Black.copy(alpha = 0.12f))
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                BottomAction("🙋", S.ScoHelp.t(), onDark = true) { vm.requestStaff(pl.mostudio.kasa.ui.StaffAction.Help) }
+                LanguageButton(vm, onDark = true)
+                Text(
+                    when {
+                        vm.panelError != null -> "⚠️ " + vm.panelError
+                        vm.panelAddress != null -> "💻 Panel sklepu na laptopie: " + vm.panelAddress +
+                            if (vm.panelsConnected > 0) "  ·  połączono (${vm.panelsConnected})" else ""
+                        else -> "💻 Panel sklepu: połącz tablet z Wi-Fi"
+                    },
+                    color = Color.White.copy(alpha = 0.85f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                ScaleDisplay(onDark = true)
+            }
         }
     }
 }

@@ -2,6 +2,10 @@ package pl.mostudio.kasa.data
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -19,6 +23,7 @@ import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.Collections
+import java.util.concurrent.Executors
 import java.util.Calendar
 import kotlin.concurrent.thread
 import kotlin.random.Random
@@ -211,7 +216,7 @@ class ExtrasTest {
     private data class Hit(val path: String, val body: String)
 
     /** Malutki serwer HTTP udający Telegrama, ntfy i Google Apps Script (z przekierowaniem jak prawdziwy). */
-    private fun fakeInternet(): Pair<String, MutableList<Hit>> {
+    private fun fakeInternet(custom: ((path: String, target: String) -> Pair<Int, String>?)? = null): Pair<String, MutableList<Hit>> {
         val hits = Collections.synchronizedList(mutableListOf<Hit>())
         val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
         thread(isDaemon = true) {
@@ -229,7 +234,7 @@ class ExtrasTest {
                     val path = target.substringBefore("?")
                     hits += Hit("$method $path", body)
                     var extra = ""
-                    val (code, reply) = when {
+                    val (code, reply) = custom?.invoke(path, target) ?: when {
                         // Google Apps Script odpowiada przekierowaniem, a wynik jest pod nowym adresem
                         path == "/macros/exec" -> { extra = "Location: /echo\r\n"; 302 to "" }
                         path == "/echo" -> 200 to "{\"ok\":true}"
@@ -338,6 +343,64 @@ class ExtrasTest {
         out.sendReport(day, toSheets = true, toPhone = false) { ok, text -> outcome = ok to text }
         assertFalse(outcome!!.first)
         assertTrue(outcome!!.second, outcome!!.second.contains("/exec"))
+    }
+
+    /** Telegram: przycisk „Zamów towar” pod wiadomością o brakach tworzy i wysyła zamówienia do dostawców. */
+    @Test
+    fun telegramOrderButton() {
+        val chat = "987654321"
+        val updates = ArrayDeque(listOf(
+            """{"ok":true,"result":[{"update_id":101,"callback_query":{"id":"cb1","data":"order","message":{"chat":{"id":$chat}}}}]}""",
+            // Ktoś obcy pisze do bota — kasa go nie słucha
+            """{"ok":true,"result":[{"update_id":102,"message":{"chat":{"id":555},"text":"/zamow"}}]}""",
+            """{"ok":true,"result":[{"update_id":103,"message":{"chat":{"id":$chat},"text":"/braki"}}]}""",
+        ))
+        val (base, hits) = fakeInternet { path, target ->
+            when {
+                // Stara wiadomość sprzed włączenia kasy: pomijana (pobierana tylko jako punkt startu)
+                path.endsWith("/getUpdates") && target.contains("offset=-1") ->
+                    200 to """{"ok":true,"result":[{"update_id":100,"message":{"chat":{"id":$chat},"text":"/zamow"}}]}"""
+                path.endsWith("/getUpdates") -> 200 to (synchronized(updates) { updates.removeFirstOrNull() } ?: """{"ok":true,"result":[]}""")
+                else -> null
+            }
+        }
+        shop.settings.update { it.copy(notifyService = "telegram", telegramToken = "123:ABC", telegramChatId = chat) }
+        val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        val scope = CoroutineScope(SupervisorJob() + main)
+        try {
+            val out = Outbox(shop, scope, Telegram(base), Ntfy(base), Dispatchers.IO)
+            val actions = TelegramShopActions(shop) { "dziś" }
+            runBlocking(main) { out.ensureBot(actions) }
+            fun sent() = synchronized(hits) { hits.filter { it.path.endsWith("/sendMessage") }.map { JSONObject(it.body) } }
+            val deadline = System.currentTimeMillis() + 15_000
+            while (sent().size < 2 && System.currentTimeMillis() < deadline) Thread.sleep(100)
+            Thread.sleep(300)
+            val messages = sent()
+            assertEquals("odpowiedź na przycisk i na /braki, nic dla obcego ani dla starej wiadomości", 2, messages.size)
+            assertTrue(messages[0].getString("text"), messages[0].getString("text").startsWith("✅ Zamówiono towar"))
+            assertTrue(messages[0].getString("text").contains("Kawa"))
+            assertTrue(messages.all { it.getString("chat_id") == chat })
+            val orders = runBlocking(main) { shop.orders.all.toList() }
+            assertEquals(2, orders.size)
+            assertTrue("zamówienia od razu wysłane do dostawców", orders.all { it.status == OrderStatus.Ordered })
+            assertTrue(synchronized(hits) { hits.any { it.path.endsWith("/answerCallbackQuery") && it.body.contains("cb1") } })
+            val braki = messages[1]
+            assertTrue(braki.getString("text").contains("już zamówione"))
+            assertFalse("wszystko zamówione — bez przycisku", braki.has("reply_markup"))
+        } finally {
+            scope.cancel()
+            main.close()
+        }
+    }
+
+    @Test
+    fun lowStockMessageHasOrderButton() {
+        val (base, hits) = fakeInternet()
+        shop.settings.update { it.copy(notifyService = "telegram", telegramToken = "123:ABC", telegramChatId = "987654321") }
+        outbox(base).checkLowStock(listOf("2000000000107"))
+        val msg = JSONObject(hits.single { it.path.endsWith("/sendMessage") }.body)
+        val buttons = msg.getJSONObject("reply_markup").getJSONArray("inline_keyboard").getJSONArray(0)
+        assertEquals("order", buttons.getJSONObject(0).getString("callback_data"))
     }
 
     @Test

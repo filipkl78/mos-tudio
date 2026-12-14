@@ -5,6 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -12,6 +15,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 data class HttpResult(val code: Int, val body: String) {
     val ok: Boolean get() = code in 200..299
@@ -43,9 +47,28 @@ object Http {
 
 /** Wiadomości przez bota Telegrama. Token daje @BotFather, numer czatu — [findChat] po napisaniu do bota. */
 class Telegram(private val apiBase: String = "https://api.telegram.org") {
-    fun send(token: String, chatId: String, text: String): HttpResult =
+    /** Wiadomość; [buttons] to przyciski pod nią: (napis, polecenie). */
+    fun send(token: String, chatId: String, text: String, buttons: List<Pair<String, String>> = emptyList()): HttpResult =
         Http.request("POST", "$apiBase/bot$token/sendMessage",
-            JSONObject().put("chat_id", chatId).put("text", text).put("disable_web_page_preview", true).toString())
+            JSONObject().put("chat_id", chatId).put("text", text).put("disable_web_page_preview", true).apply {
+                if (buttons.isNotEmpty()) {
+                    put("reply_markup", JSONObject().put("inline_keyboard", JSONArray().put(JSONArray().apply {
+                        buttons.forEach { (label, data) -> put(JSONObject().put("text", label).put("callback_data", data)) }
+                    })))
+                }
+            }.toString())
+
+    /** Nowe wiadomości i kliknięcia przycisków (długie oczekiwanie do [timeoutSec] sekund). */
+    fun getUpdates(token: String, offset: Long, timeoutSec: Int): HttpResult {
+        val allowed = URLEncoder.encode("[\"message\",\"callback_query\"]", "UTF-8")
+        return Http.request("GET", "$apiBase/bot$token/getUpdates?offset=$offset&timeout=$timeoutSec&allowed_updates=$allowed",
+            timeoutMs = (timeoutSec + 10) * 1000)
+    }
+
+    /** Potwierdzenie kliknięcia przycisku (Telegram przestaje kręcić kółkiem). */
+    fun answerCallback(token: String, callbackId: String, text: String): HttpResult =
+        Http.request("POST", "$apiBase/bot$token/answerCallbackQuery",
+            JSONObject().put("callback_query_id", callbackId).put("text", text).toString())
 
     /** Czat, który ostatnio napisał do bota: (numer czatu, nazwa). */
     fun findChat(token: String): Result<Pair<String, String>> = runCatching {
@@ -64,6 +87,18 @@ class Telegram(private val apiBase: String = "https://api.telegram.org") {
             }
             .firstOrNull() ?: error("Bot nie dostał jeszcze żadnej wiadomości — napisz do niego coś na Telegramie i spróbuj ponownie")
     }
+}
+
+/** Co kierownik może zrobić z Telegrama (wykonywane na danych kasy, w głównym wątku). */
+interface ShopActions {
+    /** Tworzy i wysyła zamówienia do dostawców z braków. Zwraca opis dla kierownika. */
+    fun orderLowStock(): String
+
+    /** Lista braków i informacja, czy jest co zamówić. */
+    fun lowStock(): Pair<String, Boolean>
+
+    /** Podsumowanie dzisiejszej sprzedaży. */
+    fun today(): String
 }
 
 /** Powiadomienia przez ntfy (darmowa aplikacja ntfy na telefon, bez zakładania konta). */
@@ -149,21 +184,24 @@ class Outbox(
             else -> false
         }
 
-    private fun sendToPhone(s: Settings, title: String, text: String, tags: List<String>): HttpResult = when (s.notifyService) {
-        "telegram" -> telegram.send(s.telegramToken, s.telegramChatId, "$title\n$text")
+    private fun sendToPhone(s: Settings, title: String, text: String, tags: List<String>, buttons: List<Pair<String, String>> = emptyList()): HttpResult = when (s.notifyService) {
+        "telegram" -> telegram.send(s.telegramToken, s.telegramChatId, "$title\n$text", buttons)
         "ntfy" -> ntfy.send(s.ntfyTopic, title, text, tags)
         else -> HttpResult(0, "Powiadomienia są wyłączone")
     }
 
     /** Powiadomienie w tle. Ta sama sprawa ([key]) nie częściej niż co [minGapMs]. */
-    fun notify(key: String, text: String, tags: List<String> = listOf("shopping_cart"), minGapMs: Long = 60_000, now: Long = System.currentTimeMillis()) {
+    fun notify(
+        key: String, text: String, tags: List<String> = listOf("shopping_cart"), minGapMs: Long = 60_000,
+        now: Long = System.currentTimeMillis(), buttons: List<Pair<String, String>> = emptyList(),
+    ) {
         if (!phoneReady) return
         val prev = lastSent[key]
         if (prev != null && now - prev < minGapMs) return
         lastSent[key] = now
         val s = settings
         val title = "${s.storeName} · ${s.kioskName}"
-        scope.launch(io) { runCatching { sendToPhone(s, title, text, tags) } }
+        scope.launch(io) { runCatching { sendToPhone(s, title, text, tags, buttons) } }
     }
 
     fun staffCall(what: String) {
@@ -181,7 +219,7 @@ class Outbox(
         val text = "⚠️ Kończy się towar:\n" + low.joinToString("\n") {
             "• ${it.emoji} ${it.name}: zostało ${formatAmount(it.stock, it.unit == SaleUnit.Kilogram)}"
         }
-        notify("lowstock:" + low.joinToString(",") { it.code }, text, listOf("warning"), minGapMs = 0, now = now)
+        notify("lowstock:" + low.joinToString(",") { it.code }, text, listOf("warning"), minGapMs = 0, now = now, buttons = ORDER_BUTTON)
     }
 
     /** Test z panelu: wysyła wiadomość od razu i zwraca wynik. */
@@ -198,7 +236,80 @@ class Outbox(
     }
 
     fun findTelegramChat(token: String, onDone: (Result<Pair<String, String>>) -> Unit) {
+        // Bot i szukanie czatu nie mogą naraz pobierać wiadomości (Telegram odpowiada wtedy błędem 409).
+        stopBot()
         scope.launch { onDone(withContext(io) { telegram.findChat(token.trim()) }) }
+    }
+
+    // ------------------------------------------------------------ Bot: przyciski i polecenia z Telegrama
+
+    private var botJob: Job? = null
+    private var botKey = ""
+
+    /** Włącza odbieranie poleceń, gdy Telegram jest ustawiony (i wyłącza, gdy nie jest). Wołane co minutę i po zmianie ustawień. */
+    fun ensureBot(actions: ShopActions) {
+        val s = settings
+        val key = if (s.notifyService == "telegram" && s.telegramToken.isNotBlank() && s.telegramChatId.isNotBlank()) {
+            s.telegramToken + "|" + s.telegramChatId
+        } else ""
+        if (key == botKey && (key.isEmpty() || botJob?.isActive == true)) return
+        botJob?.cancel()
+        botKey = key
+        if (key.isEmpty()) return
+        botJob = scope.launch { pollTelegram(s.telegramToken, s.telegramChatId, actions) }
+    }
+
+    fun stopBot() {
+        botJob?.cancel()
+        botJob = null
+        botKey = ""
+    }
+
+    private suspend fun pollTelegram(token: String, chatId: String, actions: ShopActions) {
+        // Stare wiadomości (sprzed włączenia kasy) pomijamy — zaczynamy od najnowszej.
+        var offset = withContext(io) {
+            runCatching { telegram.getUpdates(token, -1, 0) }.getOrNull()?.takeIf { it.ok }?.let { r ->
+                JSONObject(r.body).optJSONArray("result")?.let { a -> if (a.length() > 0) a.getJSONObject(a.length() - 1).optLong("update_id") + 1 else 0L }
+            } ?: 0L
+        }
+        while (kotlin.coroutines.coroutineContext.isActive) {
+            val started = System.currentTimeMillis()
+            val res = withContext(io) { runCatching { telegram.getUpdates(token, offset, 25) }.getOrNull() }
+            if (res == null || !res.ok) {
+                // 409: ktoś inny pobiera wiadomości (np. „Połącz” w panelu); 401: zły token; brak internetu
+                delay(if (res?.code == 409) 5_000 else 20_000)
+                continue
+            }
+            val updates = runCatching { JSONObject(res.body).optJSONArray("result") }.getOrNull() ?: JSONArray()
+            for (i in 0 until updates.length()) {
+                val u = updates.getJSONObject(i)
+                offset = maxOf(offset, u.optLong("update_id") + 1)
+                handleUpdate(u, token, chatId, actions)
+            }
+            if (updates.length() == 0 && System.currentTimeMillis() - started < 1000) delay(1000)
+        }
+    }
+
+    private suspend fun handleUpdate(u: JSONObject, token: String, chatId: String, actions: ShopActions) {
+        val callback = u.optJSONObject("callback_query")
+        val message = u.optJSONObject("message")
+        val chat = (callback?.optJSONObject("message") ?: message)?.optJSONObject("chat")?.opt("id")?.toString() ?: return
+        // Polecenia przyjmujemy tylko z czatu właściciela sklepu
+        if (chat != chatId) return
+        val command = (callback?.optString("data") ?: message?.optString("text").orEmpty())
+            .trim().lowercase().substringBefore('@').substringBefore(' ')
+        var buttons = emptyList<Pair<String, String>>()
+        val reply: String? = when (command) {
+            "order", "/zamow", "/zamów", "/zamowienie" -> actions.orderLowStock()
+            "low", "/braki" -> actions.lowStock().let { (text, canOrder) -> if (canOrder) buttons = ORDER_BUTTON.take(1); text }
+            "/raport", "/dzis", "/dziś" -> actions.today()
+            "/start", "/pomoc", "/help" -> BOT_HELP
+            else -> if (message != null) BOT_HELP else null
+        }
+        withContext(io) {
+            if (callback != null) runCatching { telegram.answerCallback(token, callback.optString("id"), if (reply != null) "✓" else "") }
+            if (reply != null) runCatching { telegram.send(token, chatId, reply, buttons) }
+        }
     }
 
     fun report(day: String): DailyReport {
@@ -267,6 +378,11 @@ class Outbox(
     /** Nasz skrypt Apps Script odpowiada {"ok":true}. */
     private fun sheetsAccepted(body: String): Boolean =
         runCatching { JSONObject(body.trim()).optBoolean("ok") }.getOrDefault(false)
+
+    companion object {
+        val ORDER_BUTTON = listOf("🧾 Zamów towar" to "order", "📦 Pokaż braki" to "low")
+        const val BOT_HELP = "Polecenia kasy:\n/zamow — zamów towar, którego brakuje\n/braki — co się kończy\n/raport — sprzedaż dzisiaj"
+    }
 
     private fun hadSales(day: String): Boolean {
         val from = Dates.parseDay(day) ?: return false

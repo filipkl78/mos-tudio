@@ -296,6 +296,8 @@ data class Settings(
     val randomCheckEvery: Int = 10,
     val charityEnabled: Boolean = true,
     val charityName: String = "Schronisko dla zwierząt",
+    /** Okienko z zachętą do wsparcia celu na początku zakupów. */
+    val charityPopup: Boolean = true,
     val pointsPerZloty: Int = 1,
     val kioskName: String = "Kasa 1",
     // ---- Własny sklep: nazwa, adres na paragonie, logo i kolor
@@ -306,6 +308,8 @@ data class Settings(
     // ---- Płatności i tryby kasy
     /** Gotówka na niby (banknoty i monety na ekranie). */
     val cashEnabled: Boolean = true,
+    /** "self" — kasa samoobsługowa, "cashier" — kasa pracownika (z kasjerem). */
+    val kioskMode: String = "self",
     /** Kasa ekspresowa: najwyżej tyle produktów (0 = zwykła kasa). */
     val expressLimit: Int = 0,
     /** Numerki do kolejki na ekranie powitalnym. */
@@ -339,8 +343,10 @@ fun Settings.toJson(): org.json.JSONObject = org.json.JSONObject().apply {
     put("lockAfterUnknown", lockAfterUnknown); put("inactivitySeconds", inactivitySeconds)
     put("randomCheckEvery", randomCheckEvery); put("charityEnabled", charityEnabled)
     put("charityName", charityName); put("pointsPerZloty", pointsPerZloty); put("kioskName", kioskName)
+    put("charityPopup", charityPopup)
     put("storeName", storeName); put("storeAddress", storeAddress); put("storeLogo", storeLogo); put("storeColor", storeColor)
     put("cashEnabled", cashEnabled); put("expressLimit", expressLimit); put("queueEnabled", queueEnabled)
+    put("kioskMode", kioskMode)
     put("queuePrefix", queuePrefix); put("kidsMode", kidsMode); put("produceCamera", produceCamera)
     put("mobileEnabled", mobileEnabled); put("notifyService", notifyService); put("telegramToken", telegramToken)
     put("telegramChatId", telegramChatId); put("ntfyTopic", ntfyTopic); put("notifyHelp", notifyHelp)
@@ -361,6 +367,7 @@ fun settingsFromJson(o: org.json.JSONObject): Settings {
         randomCheckEvery = o.optInt("randomCheckEvery", d.randomCheckEvery),
         charityEnabled = o.optBoolean("charityEnabled", d.charityEnabled),
         charityName = o.optString("charityName", d.charityName),
+        charityPopup = o.optBoolean("charityPopup", d.charityPopup),
         pointsPerZloty = o.optInt("pointsPerZloty", d.pointsPerZloty),
         kioskName = o.optString("kioskName", d.kioskName),
         storeName = o.optString("storeName", d.storeName).ifBlank { d.storeName },
@@ -368,6 +375,7 @@ fun settingsFromJson(o: org.json.JSONObject): Settings {
         storeLogo = o.optString("storeLogo", d.storeLogo).ifBlank { d.storeLogo },
         storeColor = o.optString("storeColor", d.storeColor),
         cashEnabled = o.optBoolean("cashEnabled", d.cashEnabled),
+        kioskMode = o.optString("kioskMode", d.kioskMode).takeIf { it == "self" || it == "cashier" } ?: d.kioskMode,
         expressLimit = o.optInt("expressLimit", d.expressLimit),
         queueEnabled = o.optBoolean("queueEnabled", d.queueEnabled),
         queuePrefix = o.optString("queuePrefix", d.queuePrefix).ifBlank { d.queuePrefix },

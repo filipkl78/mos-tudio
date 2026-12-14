@@ -22,7 +22,9 @@ import pl.mostudio.kasa.data.Denomination
 import pl.mostudio.kasa.data.KidsProgress
 import pl.mostudio.kasa.data.KidsTask
 import pl.mostudio.kasa.data.MobileBasket
+import pl.mostudio.kasa.data.CashierMath
 import pl.mostudio.kasa.data.Outbox
+import pl.mostudio.kasa.data.TelegramShopActions
 import pl.mostudio.kasa.data.ProduceTracker
 import pl.mostudio.kasa.data.QueueTicket
 import pl.mostudio.kasa.data.cashTotal
@@ -62,6 +64,7 @@ import pl.mostudio.kasa.server.PeerDiscovery
 import pl.mostudio.kasa.ui.i18n.Lang
 import pl.mostudio.kasa.ui.i18n.S
 import java.io.File
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 enum class Screen { Welcome, Shopping, Payment, Finished, Inventory, Teach }
@@ -69,6 +72,9 @@ enum class Screen { Welcome, Shopping, Payment, Finished, Inventory, Teach }
 enum class ShopTab(val label: S) {
     Scan(S.TabScan), NoCode(S.TabNoCode), Search(S.TabSearch), MyCard(S.TabMyCard), Deposit(S.TabDeposit),
 }
+
+/** Okienka kasy pracownika. */
+enum class CashierDialog { Search, Return, Cashback, Report, EReceipt }
 
 enum class PaymentState { ChooseMethod, WaitingForCard, EnterBlik, InsertCash, CashChange, Processing, Approved, Declined }
 
@@ -97,6 +103,9 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Powiadomienia na telefon kierownika i raport dnia do Arkuszy Google. */
     val outbox = Outbox(shop, viewModelScope)
+
+    /** Polecenia z Telegrama: „Zamów towar”, braki, sprzedaż dzisiaj. */
+    private val telegramActions = TelegramShopActions(shop) { outbox.report(Dates.dayKey(System.currentTimeMillis())).message() }
 
     /** Zmienia się, gdy w panelu wgrano albo usunięto logo sklepu. */
     var logoVersion by mutableIntStateOf(if (shop.logoFile.exists()) 1 else 0)
@@ -133,6 +142,24 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         if (t == ShopTab.Deposit) say(tr(S.SayScanContainer))
     }
 
+    /** Kategoria wybrana w liście artykułów („Owoce i warzywa”, „Pieczywo”…); null = wszystkie. */
+    var pickerCategory by mutableStateOf<String?>(null)
+        private set
+
+    fun openPicker(category: String?) {
+        pickerCategory = category
+        selectTab(ShopTab.NoCode)
+    }
+
+    /** Zachęta do wsparcia celu charytatywnego na początku zakupów (jak w sklepie). */
+    var showCharityInfo by mutableStateOf(false)
+        private set
+
+    fun closeCharityInfo() {
+        showCharityInfo = false
+        activity()
+    }
+
     // ---------- Dźwięk, mowa i komunikaty ----------
     var scanBeep by mutableIntStateOf(0)
         private set
@@ -142,7 +169,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private fun say(text: String) {
-        if (settings.voiceEnabled) speech = Speech(text, lang)
+        if (settings.voiceEnabled && !cashierMode) speech = Speech(text, lang)
     }
 
     var notice by mutableStateOf<Notice?>(null)
@@ -181,11 +208,12 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         if (minute != minuteTick) {
             minuteTick = minute
             outbox.onMinute(now)
+            outbox.ensureBot(telegramActions)
         }
         val shopping = screen == Screen.Shopping ||
             (screen == Screen.Payment && paymentState in setOf(PaymentState.ChooseMethod, PaymentState.EnterBlik, PaymentState.Declined, PaymentState.InsertCash))
         val waitingForCustomer = shopping && !locked && pendingStaffAction == null && !showStaffPanel &&
-            !settings.outOfOrder && settings.inactivitySeconds > 0
+            !settings.outOfOrder && settings.inactivitySeconds > 0 && !cashierMode
         if (!waitingForCustomer) {
             lastActivity = now
             stillHereSeconds = null
@@ -218,8 +246,9 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     fun openLoyalty() { showLoyaltyDialog = true; activity() }
     fun closeLoyalty() { showLoyaltyDialog = false; activity() }
 
+    /** Numer karty: 9 cyfr (Polska, +48) albo pełny numer z kierunkowym, np. +380501234567. */
     fun activateLoyalty(phone: String) {
-        if (phone.length != 9) return
+        if (!phone.matches(Regex("\\d{9}")) && !phone.matches(Regex("\\+\\d{8,15}"))) return
         loyaltyPhone = phone
         loyaltyActive = true
         showLoyaltyDialog = false
@@ -286,6 +315,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         activity()
         val task = if (settings.kidsMode) ensureKidsTask() else null
         say(tr(S.SayWelcome) + (task?.let { " " + tr(S.SayKidsTask, it.describe(lang)) } ?: ""))
+        showCharityInfo = settings.charityEnabled && settings.charityPopup && !settings.kidsMode
     }
 
     // ---------- Tryb dla dzieci ----------
@@ -494,7 +524,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     private val inputBlocked: Boolean
         get() = screen != Screen.Shopping || locked || settings.outOfOrder || weighingProduct != null ||
             pendingStaffAction != null || showStaffPanel || showBagsDialog || showLoyaltyDialog ||
-            issuedVoucher != null || showNipDialog || stillHereSeconds != null
+            issuedVoucher != null || showNipDialog || stillHereSeconds != null || showCharityInfo
 
     /** Kod z kamery. Ten sam kod ignorujemy przez chwilę, żeby nie nabić go podwójnie. */
     fun onCameraCode(code: String) {
@@ -516,6 +546,10 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     /** Kod z czytnika kodów (pistoletu) podłączonego przez USB albo Bluetooth. */
     fun onHardwareScan(code: String) {
         activity()
+        if (cashierMode) {
+            if (cashier != null && screen == Screen.Shopping) cashierCode(code)
+            return
+        }
         when (screen) {
             Screen.Welcome -> if (!settings.outOfOrder && !locked) {
                 start()
@@ -690,7 +724,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     /** True, gdy dodanie [adding] sztuk przekroczy limit kasy ekspresowej (i pokazuje komunikat). */
     private fun expressBlocked(product: Product, adding: Int): Boolean {
         val limit = settings.expressLimit
-        if (limit <= 0 || product.isBag || expressCount + adding <= limit) return false
+        if (limit <= 0 || cashierMode || product.isBag || expressCount + adding <= limit) return false
         error(tr(S.ExpressFull, limit))
         say(tr(S.SayExpressFull))
         return true
@@ -700,8 +734,27 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     fun selectProduct(product: Product) {
         activity()
         if (locked) return
+        val qty = cashierQty
+        if (qty != null) {
+            cashierQty = null
+            if (product.isWeighed) {
+                addWeighed(product, (qty * 1000).roundToInt())
+            } else if (qty != Math.floor(qty)) {
+                error("${product.name} sprzedajemy na sztuki — wpisz całą liczbę")
+            } else {
+                addPiece(product, qty.toInt())
+            }
+            return
+        }
         if (expressBlocked(product, 1)) return
         if (product.isWeighed) weighingProduct = product else addPiece(product)
+    }
+
+    private fun addWeighed(product: Product, grams: Int) {
+        if (grams <= 0) return
+        val line = Line(nextLineId++, product, grams = grams)
+        lines.add(line)
+        onAdded(line, product)
     }
 
     private fun addPiece(product: Product, quantity: Int = 1) {
@@ -1087,9 +1140,16 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     fun kidsAddMoney(amount: Grosze, who: Employee, source: String) = kidsSetWallet(shop.kids.wallet + amount, who, source)
 
     fun updateSettings(who: Employee, change: String, transform: (Settings) -> Settings) {
+        val modeBefore = settings.kioskMode
         shop.settings.update(transform)
+        if (settings.kioskMode != modeBefore) {
+            // Zmiana trybu z panelu: kasjer musi zalogować się od nowa, trwające zakupy są anulowane
+            cashier = null
+            resetAll()
+        }
         shop.audit.add(who.name, change, "panel")
         if (settings.kidsMode) ensureKidsTask()
+        outbox.ensureBot(telegramActions)
     }
 
     // ---------- Torby, NIP, darowizna i przejście do płatności ----------
@@ -1411,13 +1471,16 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         var kidsDone = false
         var kidsTaskText = ""
         var sticker: String? = null
-        if (settings.kidsMode) {
+        if (settings.kidsMode && !cashierMode) {
             kidsDone = kidsProgress?.done == true
             kidsTaskText = shop.kids.task?.describe(Lang.PL).orEmpty()
             if (!demo && method == PaymentMethod.Wallet) shop.kids.pay(t.toPay)
             sticker = shop.kids.finishShopping(kidsDone, shop.products.all, promoCodes(), now)
         }
         if (!demo && method == PaymentMethod.Cash) shop.cash.settle(cashInserted, cashChange)
+        // Cashback: kasjer wypłaca gotówkę z kasety przy płatności kartą
+        val cashbackPaid = if (method == PaymentMethod.Card && cashierMode) cashback else 0
+        if (!demo && cashbackPaid > 0) shop.cash.changeFor(cashbackPaid, emptyMap())?.let { shop.cash.settle(emptyMap(), it) }
         mobileBaskets.forEach { shop.mobileBaskets.markUsed(it, number) }
         var newVoucher: Voucher? = null
         var pointsEarned = 0
@@ -1451,6 +1514,8 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
             kids = settings.kidsMode, kidsTask = kidsTaskText, kidsTaskDone = kidsDone, sticker = sticker.orEmpty(),
             mobileBasket = mobileBaskets.joinToString(",").ifBlank { null },
             store = settings.storeName, storeAddress = settings.storeAddress,
+            cashier = if (cashierMode) cashier?.let { CashierMath.shortName(it.name) }.orEmpty() else "",
+            cashback = cashbackPaid,
         )
         shop.sales.add(record)
         if (!demo) {
@@ -1463,13 +1528,14 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { ReceiptPdf.write(ReceiptContent.forSale(record), file, barcode = "P$number") }
         }
         completed = record
+        lastSale = record
         completedVoucher = newVoucher
         rating = null
         screen = Screen.Finished
         say(if (sticker != null) tr(S.SayKidsDone) + " " + tr(S.SayThanks) else tr(S.SayThanks))
         resetJob?.cancel()
         resetJob = viewModelScope.launch {
-            secondsToReset = 45
+            secondsToReset = if (cashierMode) 20 else 45
             while (secondsToReset > 0) {
                 delay(1000)
                 secondsToReset--
@@ -1537,6 +1603,14 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         teachTracker.reset()
         showAlbum = false
         tutorialStep = null
+        showCharityInfo = false
+        pickerCategory = null
+        cashierInput = ""
+        cashierQty = null
+        selectedLineId = null
+        cashback = 0
+        cashierDialog = null
+        cardInProgress = false
         completed = null
         completedVoucher = null
         rating = null
@@ -1556,6 +1630,212 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         tab = ShopTab.Scan
         lang = Lang.PL
         screen = Screen.Welcome
+        if (cashierMode && cashier != null) beginCashierTransaction()
+    }
+
+    // ---------- Kasa pracownika (z kasjerem) ----------
+    val cashierMode: Boolean get() = settings.kioskMode == "cashier"
+
+    /** Zalogowany kasjer (null = kasa zamknięta). */
+    var cashier by mutableStateOf<Employee?>(null)
+        private set
+
+    /** Cyfry wpisane na klawiaturze kasjera. */
+    var cashierInput by mutableStateOf("")
+        private set
+
+    /** Ilość ustawiona klawiszem „ILOŚĆ ×” dla następnego produktu. */
+    var cashierQty by mutableStateOf<Double?>(null)
+        private set
+    var selectedLineId by mutableStateOf<Long?>(null)
+        private set
+    var lastCode by mutableStateOf("")
+        private set
+
+    /** Wypłata gotówki przy płatności kartą (cashback). */
+    var cashback by mutableIntStateOf(0)
+        private set
+    var cashierDialog by mutableStateOf<CashierDialog?>(null)
+        private set
+    var cardInProgress by mutableStateOf(false)
+        private set
+
+    /** Ostatni paragon (e-paragon dla klienta, który poprosi po zakupach). */
+    var lastSale by mutableStateOf<SaleRecord?>(null)
+        private set
+
+    fun cashierNumber(e: Employee): String = CashierMath.cashierNumber(shop.employees.all, e)
+
+    private fun beginCashierTransaction() {
+        screen = Screen.Shopping
+        tab = ShopTab.Scan
+        startedAt = System.currentTimeMillis()
+        randomCheckDone = true
+        lang = Lang.PL
+    }
+
+    fun cashierLogin(pin: String): Boolean {
+        val e = shop.employees.byPin(pin) ?: return false
+        cashier = e
+        shop.audit.add(e.name, "Otwarcie kasy pracownika", "kasa")
+        resetAll()
+        return true
+    }
+
+    /** „Przerwa / zamknij kasę”. */
+    fun cashierLogout() {
+        if (lines.isNotEmpty()) return error("Najpierw zakończ albo anuluj paragon")
+        cashier?.let { shop.audit.add(it.name, "Przerwa / zamknięcie kasy pracownika", "kasa") }
+        cashier = null
+        resetAll()
+    }
+
+    fun setKioskMode(cashierDesk: Boolean, who: Employee, source: String) {
+        shop.settings.update { it.copy(kioskMode = if (cashierDesk) "cashier" else "self") }
+        shop.audit.add(who.name, if (cashierDesk) "Kasa przełączona na kasę pracownika" else "Kasa przełączona na samoobsługową", source)
+        cashier = null
+        resetAll()
+    }
+
+    fun cashierType(ch: Char) {
+        activity()
+        if (ch == ',' && (cashierInput.contains(',') || cashierInput.isEmpty())) return
+        if (cashierInput.length < 14) cashierInput += ch
+    }
+
+    fun cashierBackspace() { cashierInput = cashierInput.dropLast(1) }
+
+    fun cashierClear() {
+        cashierInput = ""
+        cashierQty = null
+    }
+
+    /** „ILOŚĆ ×”: wpisana liczba to ilość następnego produktu (sztuki albo kilogramy). */
+    fun cashierQuantity() {
+        val q = CashierMath.parseQuantity(cashierInput) ?: return error("Wpisz ilość, naciśnij ILOŚĆ ×, potem zeskanuj albo wpisz kod")
+        cashierQty = q
+        cashierInput = ""
+    }
+
+    /** „KOD PLU”: wpisany kod (PLU albo EAN, także kupon, bon, karta podarunkowa). */
+    fun cashierPlu() {
+        val code = cashierInput.trim()
+        if (code.isEmpty()) return error("Wpisz kod PLU albo EAN, potem KOD PLU")
+        cashierInput = ""
+        cashierCode(code)
+    }
+
+    fun cashierCode(code: String) {
+        lastCode = code
+        unknownStreak = 0
+        enterCode(code)
+    }
+
+    /** „WAŻENIE”: produkt na wagę po kodzie PLU (waga na niby albo ilość z „ILOŚĆ ×”). */
+    fun cashierWeigh() {
+        val code = cashierInput.trim()
+        if (code.isEmpty()) return error("Wpisz kod PLU produktu na wagę (np. 4011 — banany), potem WAŻENIE")
+        cashierInput = ""
+        val p = shop.products.find(code) ?: return error("Nie ma produktu o kodzie $code")
+        if (!p.isWeighed) return error("${p.name} nie jest na wagę — użyj KOD PLU")
+        lastCode = p.code
+        selectProduct(p)
+    }
+
+    fun cashierSelect(lineId: Long) {
+        selectedLineId = if (selectedLineId == lineId) null else lineId
+    }
+
+    /** „STORNO”: usuwa zaznaczoną pozycję (albo ostatnią). */
+    fun cashierStorno() {
+        val line = lines.firstOrNull { it.id == selectedLineId } ?: lines.lastOrNull() ?: return
+        lines.remove(line)
+        selectedLineId = null
+        shop.audit.add(cashier?.name ?: "Kasjer", "Storno: ${line.product.name} (${formatAmount(line.amount, line.isWeighed)})", "kasa")
+        info("Storno: ${line.product.name}")
+    }
+
+    /** Pełnoletność potwierdza kasjer (albo usuwa produkty 18+). */
+    fun cashierAge(adult: Boolean) {
+        if (adult) {
+            ageVerified = true
+            approvals += "Wiek klienta potwierdził: ${cashier?.name ?: "kasjer"}"
+        } else {
+            lines.removeAll { it.product.ageRestricted }
+            info("Usunięto produkty 18+")
+        }
+    }
+
+    fun cashierOpen(d: CashierDialog) {
+        activity()
+        cashierDialog = d
+    }
+
+    fun cashierCloseDialog() { cashierDialog = null }
+
+    fun cashierSetCashback(amount: Grosze) {
+        if (!CashierMath.validCashback(amount)) return
+        if (amount > 0 && shop.cash.changeFor(amount, emptyMap()) == null) {
+            return error("W kasecie nie ma tyle gotówki na wypłatę ${formatPrice(amount)}")
+        }
+        cashback = amount
+        cashierDialog = null
+    }
+
+    fun cashierPayCard() {
+        if (lines.isEmpty() || cardInProgress) return
+        if (needsAgeCheck) return error("Najpierw potwierdź wiek klienta")
+        if (cashback > 0 && shop.cash.changeFor(cashback, emptyMap()) == null) {
+            return error("W kasecie nie ma gotówki na wypłatę ${formatPrice(cashback)}")
+        }
+        paymentMethod = PaymentMethod.Card
+        cardInProgress = true
+        paymentJob?.cancel()
+        paymentJob = viewModelScope.launch {
+            delay(2500)
+            cardInProgress = false
+            paymentState = PaymentState.Approved
+            finishTransaction()
+        }
+    }
+
+    fun cashierPayCash() {
+        if (lines.isEmpty() || cardInProgress) return
+        if (needsAgeCheck) return error("Najpierw potwierdź wiek klienta")
+        if (cashback > 0) return error("Wypłata gotówki (cashback) jest tylko przy płatności kartą")
+        val toPay = totals.toPay
+        val given = if (cashierInput.isBlank()) toPay else CashierMath.parseCash(cashierInput)
+            ?: return error("Wpisz kwotę od klienta, np. 100 albo 50,50, potem GOTÓWKA")
+        if (given < toPay) return error("Za mało: do zapłaty ${formatPrice(toPay)}, klient daje ${formatPrice(given)}")
+        val pieces = CashierMath.pieces(given)
+        val change = shop.cash.changeFor(given - toPay, pieces)
+            ?: return error("W kasecie brak drobnych na ${formatPrice(given - toPay)} reszty — uzupełnij drobne w panelu albo poproś o odliczoną kwotę")
+        cashierInput = ""
+        cashInserted = pieces
+        cashChange = change
+        paymentMethod = PaymentMethod.Cash
+        paymentState = PaymentState.Approved
+        finishTransaction()
+    }
+
+    /** „Zwrot towaru” przyjęty przez kasjera. */
+    fun cashierReturn(saleNumber: Int, items: Map<Int, Double>, method: String, reason: String): Result<pl.mostudio.kasa.data.ReturnRecord> {
+        val who = cashier ?: return Result.failure(IllegalStateException("Kasa zamknięta"))
+        return shop.registerReturn(saleNumber, items, reason, method, who).onSuccess { record ->
+            val sale = shop.sales.find(saleNumber)
+            if (method == "Gotówka") shop.cash.changeFor(record.total, emptyMap())?.let { shop.cash.settle(emptyMap(), it) }
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { ReceiptPdf.write(ReceiptContent.forReturn(record, sale), shop.returnFile(record.id)) }
+            }
+        }
+    }
+
+    fun reportFile(day: String): File = File(shop.receiptFile(0).parentFile, "raport-$day.pdf")
+
+    /** Raport dobowy (niefiskalny) z dzisiejszej sprzedaży. */
+    fun cashierReport(): List<pl.mostudio.kasa.data.ReceiptRow> {
+        val now = System.currentTimeMillis()
+        return CashierMath.dailyReport(Dates.dayKey(now), settings, shop.sales.allSales, shop.sales.allReturns, shop.cash.total, now)
     }
 
     // ---------- Inwentaryzacja (tryb obsługi) ----------
@@ -1656,6 +1936,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         if (settings.kidsMode) ensureKidsTask()
+        outbox.ensureBot(telegramActions)
         bridge.start { panelError = it }
         peerDiscovery.start(settings.kioskName)
         // Adres IP może się zmienić (inne Wi-Fi) — odświeżamy co kilka sekund.
@@ -1676,6 +1957,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        outbox.stopBot()
         peerDiscovery.stop()
         bridge.stop()
         super.onCleared()

@@ -15,7 +15,22 @@ Kasa samoobsługowa „do zabawy”, która wygląda i działa jak prawdziwa (w�
 Działa w poziomie, ekran nie gaśnie, paski systemowe są ukryte. Paragony, faktury i karty podarunkowe są
 wyraźnie oznaczone jako dokumenty demonstracyjne, a płatności są symulowane.
 
-## Na tablecie (klient)
+## Wygląd jak w sklepie
+
+Układ ekranów wzoruje się na kasach samoobsługowych w sklepach (własna nazwa, logo i kolor z panelu — bez cudzych logotypów):
+- **ekran startowy**: duże pole „Rozpocznij skanowanie lub wybierz artykuł z listy”, pasek „Wyszukaj po nazwie lub wprowadź kod”, gazetka z promocjami, na dole „Pomoc”, „Język” i waga `0,000 kg`;
+- **zakupy**: u góry logo i czas, na środku kamera z poleceniem „Proszę zeskanować kolejny artykuł” i ostatnio dodanym produktem, skróty „Owoce i warzywa”, „Pieczywo”, „Wszystkie artykuły” (zakładki kategorii i kafelki ze zdjęciami), zielony pasek wyszukiwania i „Powrót”, na dole Pomoc / Język / Karta klienta / Butelki / Anuluj i waga; po prawej „Artykuły: N”, „Edytuj koszyk”, lista, „Wartość przed rabatami”, „Rabat”, „Suma” i duży przycisk „Zapłać … ›”;
+- **karta klienta**: „Zeskanuj kartę lub wybierz prefix z listy i wpisz numer telefonu” (+48, +380, +49, +44, +420, +421, +370);
+- **zachęta do zbiórki** na początku zakupów (wyłączana w panelu).
+
+## Kasa pracownika (z kasjerem)
+
+Drugi tryb tej samej aplikacji: Ustawienia → Funkcje kasy → „Tryb kasy” w panelu albo przełącznik w panelu obsługi na tablecie. Kasjer otwiera kasę swoim PIN-em.
+- Tabela pozycji (#, Towar, Ilość, Cena, Wartość, VAT), rabaty pod pozycjami, podsumowanie stawek VAT, „Pozycji · Karta lojalnościowa”, duże „DO ZAPŁATY”.
+- Klawiatura: cyfry, przecinek, **ILOŚĆ ×** (np. `6` ILOŚĆ × i kod = 6 sztuk, `1,236` ILOŚĆ × WAŻENIE = 1,236 kg), **KOD PLU** (PLU albo EAN, też kupony, bony, karty podarunkowe i koszyki z telefonu), **WAŻENIE**, **STORNO** (zaznaczona albo ostatnia pozycja), **WEZWIJ KIEROWNIKA**, **KARTA**, **GOTÓWKA** (wpisz kwotę od klienta — kasa liczy resztę i sprawdza, czy ma drobne w kasecie). Działa też czytnik kodów na USB/Bluetooth.
+- Klawisze funkcyjne: karta lojalnościowa / aplikacja, wyszukaj towar, **zwrot towaru** (po numerze paragonu, gotówką albo na kartę), faktura (NIP), e-paragon (kod QR ostatniego paragonu), **wypłata gotówki (cashback)** przy płatności kartą, przerwa / zamknij kasę, **raport dobowy** (niefiskalny, PDF).
+- 18+: kasjer potwierdza wiek sam. Na paragonie jest „Kasjer: Imię N.”.
+
 
 - **Języki:** polski, angielski, ukraiński (flagi na ekranie startowym i w nagłówku). Napisy i komunikaty głosowe zmieniają język; paragon zostaje po polsku.
 - **Ekran startowy z gazetką:** przewijane promocje dnia i ceny z kartą, zegar, nazwa kasy.
@@ -69,6 +84,8 @@ W **Ustawieniach** są też: wygląd sklepu, funkcje kasy (gotówka, tryb dla dz
 
 Kasa wysyła powiadomienia o wezwaniu obsługi, wstrzymaniu kasy, kończącym się towarze (raz dziennie na produkt) i podsumowaniu dnia. Token bota zostaje na tablecie; panel pokazuje tylko jego początek i koniec.
 
+Na Telegramie pod wiadomością „Kończy się towar” są przyciski **„🧾 Zamów towar”** i „📦 Pokaż braki”. „Zamów towar” tworzy zamówienia z braków pogrupowane według dostawców i od razu oznacza je jako wysłane (w panelu: Zamówienia → „Przyjmij”, gdy dostawa przyjdzie). Do bota można też pisać: `/zamow`, `/braki`, `/raport`. Kasa słucha tylko czatu właściciela (tego połączonego w panelu) i pomija wiadomości wysłane, gdy była wyłączona.
+
 ### Raport dnia do Arkuszy Google
 
 W arkuszu wybierz **Rozszerzenia → Apps Script** i wklej skrypt z panelu (przycisk „Kopiuj skrypt”). Potem **Wdróż → Aplikacja internetowa** z ustawieniami „Wykonaj jako: ja” i „Dostęp: każdy”. Adres `https://script.google.com/…/exec` wklej w panelu.
@@ -104,7 +121,8 @@ Dane testowe `kasa/src/test/resources/produce_scores.json` to tylko wyniki tego 
 - `./gradlew :kasa:testDebugUnitTest --tests 'pl.mostudio.kasa.data.*'` — bez emulatora i bez Robolectric (zwykły JUnit):
   - `PricingTest`: ceny, promocje, zestawy, kupony, nagrody, bony, karty podarunkowe, zaokrąglenie, VAT i NIP;
   - `BackOfficeTest`: zamówienia z braków, inwentaryzacja, karty podarunkowe, etykiety „krótka data”, punkty, walidacja promocji, kopia zapasowa i uzupełnianie kategorii w produktach z poprzedniej wersji;
-  - `ExtrasTest`: reszta z kasety (także gdy brakuje monet), odbiór utargu, zadania i portfel trybu dla dzieci, album naklejek, numerki, koszyk z telefonu, ustawienia ze starszych wersji, powiadomienia Telegram/ntfy i raport do arkusza (przez udawany serwer, z przekierowaniem jak w Google Apps Script);
+  - `ExtrasTest` (także Telegram: przycisk „Zamów towar”, polecenia, obcy czat i stare wiadomości): reszta z kasety (także gdy brakuje monet), odbiór utargu, zadania i portfel trybu dla dzieci, album naklejek, numerki, koszyk z telefonu, ustawienia ze starszych wersji, powiadomienia Telegram/ntfy i raport do arkusza (przez udawany serwer, z przekierowaniem jak w Google Apps Script);
+  - `CashierTest`: kasa pracownika — ilość i kwota z klawiatury, banknoty do kasety i reszta, cashback, numer i nazwisko kasjera, raport dobowy, zapis kasjera i cashbacku na paragonie, tryb kasy w ustawieniach;
   - `ProduceTest`: rozpoznawanie owoców na prawdziwych wynikach modelu (wycinki zdjęć z Open Images: banany 7/8, cytryny 8/8, jabłka 5/8, ogórki 5/8, chleb 7/8; gdy kasa nie jest pewna, nic nie podpowiada), nauka nowych produktów i wygładzanie podpowiedzi.
 - `./gradlew :kasa:testDebugUnitTest --tests 'pl.mostudio.kasa.server.*'` — odczyt kodu kreskowego ze „zdjęcia” z telefonu (rozmyte, nierówno oświetlone, obrócone).
 - `./gradlew :kasa:testDebugUnitTest` — dodatkowo logika kasy w Robolectric (kaucja i bony, blokada, 18+, tryb demo, awaria, zwroty).

@@ -155,7 +155,7 @@ fun FinishedScreen(vm: KasaViewModel) {
     }
 }
 
-private fun shareReceipt(context: Context, sale: SaleRecord, file: File) {
+fun shareReceipt(context: Context, sale: SaleRecord, file: File) {
     runCatching {
         if (!file.exists()) ReceiptPdf.write(ReceiptContent.forSale(sale), file, barcode = "P${sale.number}")
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
@@ -165,6 +165,19 @@ private fun shareReceipt(context: Context, sale: SaleRecord, file: File) {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(intent, "E-paragon"))
+    }
+}
+
+/** Udostępnienie dowolnego PDF z katalogu paragonów (np. raport dobowy). */
+fun sharePdf(context: Context, file: File, title: String) {
+    runCatching {
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, title))
     }
 }
 

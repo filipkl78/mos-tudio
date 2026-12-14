@@ -1,5 +1,7 @@
 package pl.mostudio.kasa.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,6 +86,7 @@ fun KasaDialogs(vm: KasaViewModel) {
     if (!blocked) {
         vm.weighingProduct?.let { WeighDialog(it, vm.loyaltyActive, vm::confirmWeight, vm::cancelWeighing) }
         if (vm.showLoyaltyDialog) LoyaltyDialog(onConfirm = vm::activateLoyalty, onDismiss = vm::closeLoyalty)
+        if (vm.showCharityInfo && vm.screen == pl.mostudio.kasa.ui.Screen.Shopping) CharityInfoDialog(vm.settings.charityName, vm::closeCharityInfo)
         if (vm.showBagsDialog) BagsDialog(vm)
         vm.issuedVoucher?.let { IssuedVoucherDialog(it, vm::useIssuedVoucherNow, vm::keepIssuedVoucher) }
         if (vm.showNipDialog) NipDialog(onSave = vm::setNip, onDismiss = vm::closeNip)
@@ -152,25 +155,80 @@ private fun WeighDialog(product: Product, loyalty: Boolean, onConfirm: (Int) -> 
     }
 }
 
+/** Numery kierunkowe na liście jak na kasie w sklepie (Polska pierwsza). */
+private val PHONE_PREFIXES = listOf(
+    "🇵🇱" to "+48", "🇺🇦" to "+380", "🇩🇪" to "+49", "🇬🇧" to "+44", "🇨🇿" to "+420", "🇸🇰" to "+421", "🇱🇹" to "+370",
+)
+
+/** Karta klienta: „Zeskanuj kartę lub wybierz prefix z listy i wpisz numer telefonu”. */
 @Composable
 private fun LoyaltyDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    var prefix by remember { mutableStateOf("+48") }
     var phone by remember { mutableStateOf("") }
-    KioskDialog(onDismiss, width = 440) {
-        Text(S.TitleMyCard.t(), style = MaterialTheme.typography.headlineSmall)
-        Text(S.LoyaltyDialogBody.t(), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        CodeDisplay(phone.chunked(3).joinToString(" "), placeholder = S.PhonePlaceholder.t())
-        NumericKeypad(
-            onDigit = { if (phone.length < 9) phone += it },
-            onBackspace = { phone = phone.dropLast(1) },
-            onClear = { phone = "" },
-            keyHeight = 56.dp,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.height(58.dp).weight(1f)) { Text(S.Cancel.t()) }
-            Button(onClick = { onConfirm(phone) }, enabled = phone.length == 9, modifier = Modifier.height(58.dp).weight(1f)) {
-                Text(S.Confirm.t())
+    val poland = prefix == "+48"
+    val maxDigits = if (poland) 9 else 12
+    val valid = if (poland) phone.length == 9 else phone.length in 6..12
+    KioskDialog(onDismiss, width = 660) {
+        Text(S.LoyaltyPrefixTitle.t(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                Modifier
+                    .width(160.dp)
+                    .height(320.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                PHONE_PREFIXES.forEach { (flag, p) ->
+                    val selected = p == prefix
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                prefix = p
+                                if (p == "+48" && phone.length > 9) phone = phone.take(9)
+                            },
+                    ) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(flag, fontSize = 24.sp)
+                            Text(p, style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CodeDisplay(
+                    if (phone.isEmpty()) "" else "$prefix ${phone.chunked(3).joinToString(" ")}",
+                    placeholder = if (poland) S.PhonePlaceholder.t() else S.PhoneAny.t(),
+                    fontSize = 26,
+                )
+                NumericKeypad(
+                    onDigit = { if (phone.length < maxDigits) phone += it },
+                    onBackspace = { phone = phone.dropLast(1) },
+                    onClear = { phone = "" },
+                    keyHeight = 52.dp,
+                )
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.height(58.dp).weight(1f)) { Text("‹ " + S.ScoBack.t()) }
+            Button(onClick = { onConfirm(if (poland) phone else prefix + phone) }, enabled = valid, modifier = Modifier.height(58.dp).weight(1f)) {
+                Text("OK", fontSize = 22.sp)
+            }
+        }
+    }
+}
+
+/** Zachęta na początku zakupów: można wesprzeć cel charytatywny (zaokrąglenie przy płatności). */
+@Composable
+private fun CharityInfoDialog(name: String, onOk: () -> Unit) {
+    KioskDialog(onOk, width = 520) {
+        Text("❤️", fontSize = 56.sp)
+        Text(S.CharityInfo.t(name), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Button(onClick = onOk, modifier = Modifier.fillMaxWidth().height(60.dp)) { Text("OK", fontSize = 22.sp) }
     }
 }
 
@@ -268,6 +326,10 @@ private fun StaffPanel(vm: KasaViewModel) {
         SettingSwitch("🧪 Tryb demonstracyjny", "Zakupy bez płatności, nie liczą się do utargu", s.demoMode) { vm.setDemoMode(it, who, "kasa") }
         SettingSwitch("🔊 Komunikaty głosowe", "Kasa mówi, co robić na kolejnych etapach", s.voiceEnabled) { vm.setVoice(it, who, "kasa") }
         SettingSwitch("🧸 Tryb dla dzieci", "Zadania zakupowe, portfel z kieszonkowym i naklejki", s.kidsMode) { vm.setKidsMode(it, who, "kasa") }
+        SettingSwitch("🧑‍💼 Kasa pracownika", "Kasjer obsługuje klienta: tabela pozycji, klawiatura, karta i gotówka", s.kioskMode == "cashier") {
+            vm.closeStaffPanel()
+            vm.setKioskMode(it, who, "kasa")
+        }
         if (s.kidsMode) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("👛 Portfel: ${formatPrice(vm.shop.kids.wallet)}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
