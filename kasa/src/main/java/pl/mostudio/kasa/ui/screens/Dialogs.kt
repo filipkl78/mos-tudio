@@ -41,10 +41,15 @@ import kotlinx.coroutines.delay
 import pl.mostudio.kasa.data.DefaultCatalog
 import pl.mostudio.kasa.data.Product
 import pl.mostudio.kasa.data.Voucher
+import pl.mostudio.kasa.data.formatNip
 import pl.mostudio.kasa.data.formatPrice
 import pl.mostudio.kasa.data.formatWeight
+import pl.mostudio.kasa.data.isValidNip
 import pl.mostudio.kasa.ui.KasaViewModel
+import pl.mostudio.kasa.ui.Screen
 import pl.mostudio.kasa.ui.StaffAction
+import pl.mostudio.kasa.ui.i18n.S
+import pl.mostudio.kasa.ui.i18n.t
 import pl.mostudio.kasa.ui.theme.OkGreen
 import pl.mostudio.kasa.ui.theme.SaleRed
 import kotlin.math.roundToInt
@@ -52,11 +57,14 @@ import kotlin.random.Random
 
 @Composable
 private fun KioskDialog(onDismiss: () -> Unit, width: Int = 560, content: @Composable () -> Unit) {
+    val onActivity = LocalUserActivity.current
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.width(width.dp),
+            modifier = Modifier
+                .width(width.dp)
+                .trackActivity(onActivity),
         ) {
             Column(
                 Modifier
@@ -77,8 +85,20 @@ fun KasaDialogs(vm: KasaViewModel) {
         vm.weighingProduct?.let { WeighDialog(it, vm.loyaltyActive, vm::confirmWeight, vm::cancelWeighing) }
         if (vm.showLoyaltyDialog) LoyaltyDialog(onConfirm = vm::activateLoyalty, onDismiss = vm::closeLoyalty)
         if (vm.showBagsDialog) BagsDialog(vm)
-        vm.issuedVoucher?.let { IssuedVoucherDialog(it, vm::useIssuedVoucherNow, vm::keepIssuedVoucher, canUseNow = vm.lines.isNotEmpty()) }
+        vm.issuedVoucher?.let { IssuedVoucherDialog(it, vm::useIssuedVoucherNow, vm::keepIssuedVoucher) }
+        if (vm.showNipDialog) NipDialog(onSave = vm::setNip, onDismiss = vm::closeNip)
         if (vm.showStaffPanel) StaffPanel(vm)
+        vm.stillHereSeconds?.let { StillHereDialog(it, vm::activity) }
+        vm.inventoryWeighing?.let { p ->
+            AmountDialog(
+                title = "${p.emoji} ${p.name}",
+                subtitle = "Ile kilogramów? Wpisz w gramach (np. 1250 = 1,250 kg).",
+                weighed = true,
+                initial = vm.inventoryCounts[p.code],
+                onConfirm = vm::confirmInventoryWeight,
+                onDismiss = vm::cancelInventoryWeight,
+            )
+        }
     }
     vm.pendingStaffAction?.let { StaffPinDialog(it, vm.shop.employees.usesDefaultPin, vm::submitStaffPin, vm::cancelStaff) }
 }
@@ -105,28 +125,28 @@ private fun WeighDialog(product: Product, loyalty: Boolean, onConfirm: (Int) -> 
     val price = (pricePerKg * grams / 1000.0).roundToInt()
 
     KioskDialog(onDismiss) {
-        Text("${product.emoji} ${product.name}", style = MaterialTheme.typography.headlineSmall)
-        Text("Połóż produkt na wadze", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ProductVisual(product, size = 72.dp, emojiSize = 48.sp)
+        Text(product.name, style = MaterialTheme.typography.headlineSmall)
+        Text(S.PutOnScale.t(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(formatWeight(grams), fontFamily = FontFamily.Monospace, fontSize = 48.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (stable) "${formatPrice(pricePerKg)}/kg  →  ${formatPrice(price)}" else "Ważenie…",
+                    if (stable) "${formatPrice(pricePerKg)}/kg  →  ${formatPrice(price)}" else S.Weighing.t(),
                     style = MaterialTheme.typography.titleLarge,
                 )
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilledTonalButton(onClick = { grams = (grams - 50).coerceAtLeast(0) }, enabled = stable) { Text("−50 g") }
-            FilledTonalButton(onClick = { weighRound++ }) { Text("Zważ ponownie") }
+            FilledTonalButton(onClick = { weighRound++ }) { Text(S.WeighAgain.t()) }
             FilledTonalButton(onClick = { grams += 50 }, enabled = stable) { Text("+50 g") }
         }
-        Text("Tablet nie ma wagi, więc odczyt jest symulowany.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(S.ScaleSimulated.t(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.height(58.dp).weight(1f)) { Text("Anuluj") }
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.height(58.dp).weight(1f)) { Text(S.Cancel.t()) }
             Button(onClick = { onConfirm(grams) }, enabled = stable && grams > 0, modifier = Modifier.height(58.dp).weight(1f)) {
-                Text("Dodaj")
+                Text(S.Add.t())
             }
         }
     }
@@ -136,9 +156,9 @@ private fun WeighDialog(product: Product, loyalty: Boolean, onConfirm: (Int) -> 
 private fun LoyaltyDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var phone by remember { mutableStateOf("") }
     KioskDialog(onDismiss, width = 440) {
-        Text("💚 Karta stałego klienta", style = MaterialTheme.typography.headlineSmall)
-        Text("Wpisz numer telefonu powiązany z kartą", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        CodeDisplay(phone.chunked(3).joinToString(" "), placeholder = "numer telefonu")
+        Text(S.TitleMyCard.t(), style = MaterialTheme.typography.headlineSmall)
+        Text(S.LoyaltyDialogBody.t(), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        CodeDisplay(phone.chunked(3).joinToString(" "), placeholder = S.PhonePlaceholder.t())
         NumericKeypad(
             onDigit = { if (phone.length < 9) phone += it },
             onBackspace = { phone = phone.dropLast(1) },
@@ -146,10 +166,45 @@ private fun LoyaltyDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
             keyHeight = 56.dp,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.height(58.dp).weight(1f)) { Text("Anuluj") }
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.height(58.dp).weight(1f)) { Text(S.Cancel.t()) }
             Button(onClick = { onConfirm(phone) }, enabled = phone.length == 9, modifier = Modifier.height(58.dp).weight(1f)) {
-                Text("Zatwierdź")
+                Text(S.Confirm.t())
             }
+        }
+    }
+}
+
+@Composable
+private fun NipDialog(onSave: (String) -> Boolean, onDismiss: () -> Unit) {
+    var nip by remember { mutableStateOf("") }
+    KioskDialog(onDismiss, width = 440) {
+        Text(S.NipTitle.t(), style = MaterialTheme.typography.headlineSmall)
+        Text(S.NipBody.t(), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        CodeDisplay(if (nip.isEmpty()) "" else formatNip(nip).takeIf { nip.length == 10 } ?: nip, placeholder = S.NipPlaceholder.t())
+        if (nip.length == 10 && !isValidNip(nip)) Text(S.NoticeNipInvalid.t(), color = SaleRed)
+        NumericKeypad(
+            onDigit = { if (nip.length < 10) nip += it },
+            onBackspace = { nip = nip.dropLast(1) },
+            onClear = { nip = "" },
+            keyHeight = 56.dp,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.height(58.dp).weight(1f)) { Text(S.Cancel.t()) }
+            Button(onClick = { onSave(nip) }, enabled = nip.length == 10 && isValidNip(nip), modifier = Modifier.height(58.dp).weight(1f)) {
+                Text(S.Save.t())
+            }
+        }
+    }
+}
+
+@Composable
+private fun StillHereDialog(secondsLeft: Int, onContinue: () -> Unit) {
+    KioskDialog(onContinue, width = 520) {
+        Text("⏳", fontSize = 64.sp)
+        Text(S.StillHereTitle.t(), style = MaterialTheme.typography.headlineMedium)
+        Text(S.StillHereBody.t(secondsLeft), style = MaterialTheme.typography.titleLarge, color = SaleRed)
+        Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().height(70.dp)) {
+            Text(S.StillHereYes.t(), fontSize = 22.sp)
         }
     }
 }
@@ -159,18 +214,18 @@ private fun StaffPinDialog(action: StaffAction, showDefaultPin: Boolean, onSubmi
     var pin by remember(action) { mutableStateOf("") }
     var error by remember(action) { mutableStateOf(false) }
     val (title, subtitle) = when (action) {
-        is StaffAction.RemoveLine -> "Usunięcie produktu" to "Usunąć produkt może tylko obsługa."
-        StaffAction.VerifyAge -> "Weryfikacja wieku" to "Obsługa potwierdzi, że masz ukończone 18 lat."
-        StaffAction.CancelTransaction -> "Anulowanie zakupów" to "Anulować zakupy może tylko obsługa."
-        StaffAction.Help -> "Wezwano obsługę" to "Pracownik zaraz podejdzie."
-        StaffAction.Unlock -> "Odblokowanie kasy" to "Transakcję odblokuje pracownik."
-        StaffAction.EndOutOfOrder -> "Kasa nieczynna" to "Pracownik może z powrotem uruchomić kasę."
+        is StaffAction.RemoveLine -> S.StaffRemoveTitle to S.StaffRemoveBody
+        StaffAction.VerifyAge -> S.StaffAgeTitle to S.StaffAgeBody
+        StaffAction.CancelTransaction -> S.StaffCancelTitle to S.StaffCancelBody
+        StaffAction.Help -> S.StaffHelpTitle to S.StaffHelpBody
+        StaffAction.Unlock -> S.StaffUnlockTitle to S.StaffUnlockBody
+        StaffAction.EndOutOfOrder -> S.StaffOutTitle to S.StaffOutBody
     }
     KioskDialog(onDismiss, width = 440) {
-        Text("🙋 $title", style = MaterialTheme.typography.headlineSmall)
-        Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        CodeDisplay("●".repeat(pin.length), placeholder = "PIN pracownika")
-        if (error) Text("Nieprawidłowy PIN", color = SaleRed)
+        Text("🙋 ${title.t()}", style = MaterialTheme.typography.headlineSmall)
+        Text(subtitle.t(), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        CodeDisplay("●".repeat(pin.length), placeholder = S.PinPlaceholder.t())
+        if (error) Text(S.PinWrong.t(), color = SaleRed)
         NumericKeypad(
             onDigit = {
                 if (pin.length < 4) {
@@ -187,24 +242,24 @@ private fun StaffPinDialog(action: StaffAction, showDefaultPin: Boolean, onSubmi
             keyHeight = 56.dp,
         )
         Text(
-            "Obsługa może też zatwierdzić w panelu na laptopie." +
+            S.PinHintPanel.t() +
                 if (showDefaultPin) "\nDomyślny PIN kierownika: ${DefaultCatalog.DEFAULT_PIN} (zmień go w panelu → Pracownicy)" else "",
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = onDismiss) { Text("Zamknij") }
+        TextButton(onClick = onDismiss) { Text(S.Close.t()) }
     }
 }
 
-/** Panel obsługi na kasie — po wpisaniu PIN-u przy „Wezwij obsługę”. */
+/** Panel obsługi na kasie — po wpisaniu PIN-u przy „Wezwij obsługę” (dla pracownika, po polsku). */
 @Composable
 private fun StaffPanel(vm: KasaViewModel) {
     val who = vm.staffEmployee ?: return
     val s = vm.settings
-    KioskDialog(vm::closeStaffPanel, width = 500) {
+    KioskDialog(vm::closeStaffPanel, width = 520) {
         Text("🔧 Panel obsługi", style = MaterialTheme.typography.headlineSmall)
-        Text("Zalogowano: ${who.name} (${who.role.label})", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Zalogowano: ${who.name} (${who.role.label}) · ${s.kioskName}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (vm.needsAgeCheck) {
             Button(onClick = vm::staffVerifyAge, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 Text("🔞 Potwierdź wiek klienta")
@@ -213,6 +268,11 @@ private fun StaffPanel(vm: KasaViewModel) {
         SettingSwitch("🧪 Tryb demonstracyjny", "Zakupy bez płatności, nie liczą się do utargu", s.demoMode) { vm.setDemoMode(it, who, "kasa") }
         SettingSwitch("🔊 Komunikaty głosowe", "Kasa mówi, co robić na kolejnych etapach", s.voiceEnabled) { vm.setVoice(it, who, "kasa") }
         HorizontalDivider()
+        OutlinedButton(
+            onClick = vm::startInventory,
+            enabled = vm.lines.isEmpty() && vm.screen != Screen.Payment,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+        ) { Text("📋 Inwentaryzacja (liczenie towaru)") }
         OutlinedButton(
             onClick = { vm.setOutOfOrder(true, who, "kasa") },
             modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -250,53 +310,89 @@ private fun SettingSwitch(title: String, subtitle: String, checked: Boolean, onC
 private fun BagsDialog(vm: KasaViewModel) {
     val bags = vm.shop.products.all.filter { it.isBag }
     KioskDialog(vm::dismissBags, width = 620) {
-        Text("Potrzebujesz torby?", style = MaterialTheme.typography.headlineMedium)
+        Text(S.BagsTitle.t(), style = MaterialTheme.typography.headlineMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             bags.forEach { bag ->
-                val count = vm.lines.firstOrNull { it.product.code == bag.code }?.quantity ?: 0
+                val count = vm.lines.firstOrNull { it.product.code == bag.code && !it.isSpecial }?.quantity ?: 0
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.weight(1f),
                 ) {
                     Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(bag.emoji, fontSize = 48.sp)
+                        ProductVisual(bag, size = 64.dp, emojiSize = 48.sp)
                         Text(bag.name, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                         Text(formatPrice(bag.price), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         Button(onClick = { vm.addBag(bag) }, modifier = Modifier.padding(top = 8.dp)) {
-                            Text(if (count == 0) "Dodaj" else "Dodaj (masz: $count)")
+                            Text(if (count == 0) S.Add.t() else S.AddBagHave.t(count))
                         }
                     }
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = vm::closeBagsAndPay, modifier = Modifier.height(60.dp).weight(1f)) { Text("Nie, dziękuję") }
-            Button(onClick = vm::closeBagsAndPay, modifier = Modifier.height(60.dp).weight(1f)) { Text("Przejdź do płatności") }
+            OutlinedButton(onClick = vm::closeBagsAndPay, modifier = Modifier.height(60.dp).weight(1f)) { Text(S.NoThanks.t()) }
+            Button(onClick = vm::closeBagsAndPay, modifier = Modifier.height(60.dp).weight(1f)) { Text(S.GoToPayment.t()) }
         }
     }
 }
 
 /** Bon kaucyjny z kodem kreskowym — klient robi zdjęcie i skanuje je przy kolejnych zakupach. */
 @Composable
-private fun IssuedVoucherDialog(voucher: Voucher, onUseNow: () -> Unit, onKeep: () -> Unit, canUseNow: Boolean) {
+private fun IssuedVoucherDialog(voucher: Voucher, onUseNow: () -> Unit, onKeep: () -> Unit) {
     KioskDialog(onKeep, width = 600) {
-        Text("🎫 Bon kaucyjny nr ${voucher.number}", style = MaterialTheme.typography.headlineSmall)
-        Text("Oddane opakowania: ${voucher.containers}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(S.VoucherTitle.t(voucher.number), style = MaterialTheme.typography.headlineSmall)
+        Text(S.VoucherContainers.t(voucher.containers), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(formatPrice(voucher.amount), fontSize = 44.sp, fontWeight = FontWeight.Bold, color = OkGreen)
         BarcodeImage(voucher.code, Modifier.fillMaxWidth().height(130.dp))
         Text(voucher.code, fontFamily = FontFamily.Monospace, fontSize = 20.sp)
-        Text(
-            "📸 Zrób zdjęcie bonu telefonem. Przy następnych zakupach pokaż je kamerze kasy (albo wpisz numer w zakładce „Skanuj”).",
-            textAlign = TextAlign.Center,
-        )
+        Text(S.VoucherPhotoHint.t(), textAlign = TextAlign.Center)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onKeep, modifier = Modifier.height(60.dp).weight(1f)) { Text("Zachowaj na później") }
+            OutlinedButton(onClick = onKeep, modifier = Modifier.height(60.dp).weight(1f)) { Text(S.VoucherKeep.t()) }
             Button(
                 onClick = onUseNow,
                 colors = ButtonDefaults.buttonColors(containerColor = OkGreen),
                 modifier = Modifier.height(60.dp).weight(1f),
-            ) { Text(if (canUseNow) "Odlicz od tych zakupów" else "Użyj w tych zakupach") }
+            ) { Text(S.VoucherUseNow.t()) }
+        }
+    }
+}
+
+/** Wpisanie ilości (sztuki albo kilogramy w gramach) — inwentaryzacja. */
+@Composable
+fun AmountDialog(
+    title: String,
+    subtitle: String,
+    weighed: Boolean,
+    initial: Double?,
+    onConfirm: (Double) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var typed by remember(title) { mutableStateOf("") }
+    val value: Double? = typed.toLongOrNull()?.let { if (weighed) it / 1000.0 else it.toDouble() }
+    KioskDialog(onDismiss, width = 440) {
+        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (initial != null) Text("Teraz policzone: " + if (weighed) formatWeight((initial * 1000).roundToInt()) else "${initial.roundToInt()} szt.")
+        CodeDisplay(
+            when {
+                typed.isEmpty() -> ""
+                weighed -> formatWeight(typed.toIntOrNull() ?: 0)
+                else -> "$typed szt."
+            },
+            placeholder = if (weighed) "gramy" else "sztuki",
+        )
+        NumericKeypad(
+            onDigit = { if (typed.length < 7) typed += it },
+            onBackspace = { typed = typed.dropLast(1) },
+            onClear = { typed = "" },
+            keyHeight = 54.dp,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.height(56.dp).weight(1f)) { Text("Anuluj") }
+            Button(onClick = { value?.let(onConfirm) }, enabled = value != null, modifier = Modifier.height(56.dp).weight(1f)) {
+                Text("Zapisz")
+            }
         }
     }
 }

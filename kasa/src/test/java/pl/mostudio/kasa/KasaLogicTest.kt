@@ -33,6 +33,8 @@ class KasaLogicTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
         vm = KasaViewModel(app)
+        // Bez losowej kontroli i pytania „Czy nadal tu jesteś?” — testy mają być powtarzalne.
+        vm.shop.settings.update { it.copy(randomCheckEvery = 0, inactivitySeconds = 0) }
         pump()
     }
 
@@ -165,7 +167,7 @@ class KasaLogicTest {
         assertTrue(vm.completed!!.demo)
         assertEquals(24.0, vm.shop.products.find("2000000000015")!!.stock, 0.0001)
         val now = System.currentTimeMillis()
-        val s = vm.shop.sales.summary(0, now + 1000, vm.shop.vouchers.all)
+        val s = vm.shop.sales.summary(0, now + 1000, vm.shop.vouchers.all, vm.shop.ratings.all)
         assertEquals(0, s.count)
         assertEquals(1, s.demoCount)
     }

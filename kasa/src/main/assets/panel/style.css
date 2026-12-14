@@ -141,10 +141,61 @@ tr.demo td { color: var(--muted); }
 .toast.ok { background: var(--green); }
 .toast.err { background: var(--red); }
 
+
+/* ---------- Dodatki: zdjęcia, wykresy, druk ---------- */
+:root { --chart: #00897b; --grid: #e7e7e7; }
+.thumb { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; vertical-align: middle; margin-right: 6px; background: var(--bg); }
+.emoji-thumb { display: inline-block; width: 34px; text-align: center; font-size: 22px; vertical-align: middle; margin-right: 6px; }
+.sub { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+a.btn, label.btn { display: inline-block; text-decoration: none; font-weight: 600; border-radius: 10px; padding: 9px 15px; background: var(--teal-light); color: var(--teal-dark); }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .peak { fill: var(--ink); font-size: 12px; font-weight: 700; }
+.chart .hit { fill: transparent; cursor: default; outline: none; }
+.chart .bar, .chart text, .chart line { pointer-events: none; }
+.chart .hit:hover + .bar, .chart .hit:focus + .bar { opacity: .75; }
+.tooltip { position: fixed; z-index: 70; pointer-events: none; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; box-shadow: 0 6px 20px rgba(0,0,0,.15); font-size: 13px; }
+.tooltip b { display: block; font-size: 16px; }
+.rating-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.rating-row .face { width: 34px; font-size: 20px; text-align: center; }
+.rating-row .bar { height: 16px; background: var(--chart); border-radius: 0 4px 4px 0; min-width: 0; }
+.rating-row .n { font-variant-numeric: tabular-nums; font-weight: 700; }
+.order-card .head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.order-card .head h3 { margin: 0; flex: 1; }
+.order-card input.qty { width: 90px; text-align: right; }
+details > summary { cursor: pointer; font-weight: 600; }
+.pick-list { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.pick-list label { display: flex !important; align-items: center; gap: 8px; font-weight: 400 !important; margin: 4px 0 !important; }
+.pick-list input { width: 18px !important; height: 18px; margin: 0 !important; display: inline !important; }
+.preview-img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; background: var(--bg); display: block; }
+#printArea { display: none; }
+
+/* Etykiety cenowe, krótka data, karty podarunkowe (druk) */
+.labels-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.shelf { border: 1.5px solid #222; border-radius: 6px; padding: 8px 10px; break-inside: avoid; font-family: Arial, sans-serif; color: #111; }
+.shelf .nm { font-weight: 700; font-size: 13px; min-height: 32px; }
+.shelf .pr { font-size: 34px; font-weight: 900; line-height: 1.1; }
+.shelf .pr span { font-size: 16px; }
+.shelf .un { font-size: 11px; color: #444; }
+.shelf .card { font-size: 13px; font-weight: 700; color: #00695c; padding: 0; box-shadow: none; background: none; border-radius: 0; }
+.shelf .promo { display: inline-block; background: #d32f2f; color: #fff; font-weight: 700; font-size: 12px; padding: 1px 6px; border-radius: 4px; margin-top: 2px; }
+.shelf svg { width: 100%; height: 34px; display: block; margin-top: 4px; }
+.shelf .cd { font-size: 10px; color: #444; font-family: monospace; }
+.sticker { border: 2px solid #f9a825; background: #fff59d; border-radius: 10px; padding: 8px 10px; break-inside: avoid; font-family: Arial, sans-serif; color: #111; text-align: center; }
+.sticker .big { font-size: 20px; font-weight: 900; color: #c62828; }
+.sticker .old { text-decoration: line-through; color: #555; }
+.sticker .new { font-size: 26px; font-weight: 900; }
+.sticker svg { width: 100%; height: 40px; display: block; background: #fff; }
+.giftcard { width: 340px; border-radius: 16px; padding: 18px 20px; color: #fff; background: linear-gradient(135deg, #00796b, #004d40); font-family: Arial, sans-serif; break-inside: avoid; margin: 0 auto 12px; }
+.giftcard .t { font-size: 13px; letter-spacing: .1em; opacity: .9; }
+.giftcard .a { font-size: 38px; font-weight: 900; margin: 6px 0; }
+.giftcard .bc { background: #fff; border-radius: 8px; padding: 6px; }
+.giftcard .bc svg { width: 100%; height: 50px; display: block; }
+.giftcard .c { font-family: monospace; font-size: 12px; margin-top: 6px; }
+.giftcard .n { font-size: 10px; opacity: .85; margin-top: 6px; }
+
 @media print {
-  header, nav.tabs, #offline, .toolbar, .no-print, #toasts { display: none !important; }
-  main { padding: 0; }
-  .view:not(#view-products) { display: none !important; }
-  #productsTable { display: none; }
-  .codes { grid-template-columns: repeat(3, 1fr); }
+  body > *:not(#printArea) { display: none !important; }
+  #printArea { display: block !important; }
+  #printArea .codes { grid-template-columns: repeat(3, 1fr); }
 }

@@ -1,26 +1,57 @@
 package pl.mostudio.kasa.data
 
+import org.json.JSONObject
 import java.io.File
+import java.util.Base64
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** Wszystkie dane sklepu zapisane na tablecie. Używane tylko z głównego wątku. */
-class ShopData(dir: File) {
+class ShopData(private val dir: File) {
     val products = ProductStore(File(dir, "products.json"))
     val vouchers = VoucherStore(File(dir, "vouchers.json"))
     val employees = EmployeeStore(File(dir, "employees.json"))
     val settings = SettingsStore(File(dir, "settings.json"))
     val audit = AuditLog(File(dir, "audit.jsonl"))
     val sales = SalesStore(dir)
+    val promotions = PromotionStore(File(dir, "promotions.json"))
+    val customers = CustomerStore(File(dir, "customers.json"))
+    val giftCards = GiftCardStore(File(dir, "giftcards.json"))
+    val labels = LabelStore(File(dir, "labels.json"))
+    val orders = OrderStore(File(dir, "orders.json"))
+    val inventories = InventoryStore(File(dir, "inventories.json"))
+    val invoices = InvoiceStore(File(dir, "invoices.json"))
+    val ratings = RatingStore(File(dir, "ratings.json"))
 
     private val receiptsDir = File(dir, "receipts").apply { mkdirs() }
+    private val imagesDir = File(dir, "images").apply { mkdirs() }
+
     fun receiptFile(number: Int) = File(receiptsDir, "paragon-$number.pdf")
     fun returnFile(id: Int) = File(receiptsDir, "zwrot-$id.pdf")
+    fun invoiceFile(id: Int) = File(receiptsDir, "faktura-$id.pdf")
+    fun imageFile(code: String) = File(imagesDir, code.filter { it.isLetterOrDigit() } + ".jpg")
 
-    /** Usuwa historię sprzedaży, zwrotów, bonów i zapisane PDF-y (np. po testach). */
-    fun clearHistory() {
-        sales.clear()
-        vouchers.clear()
-        receiptsDir.listFiles()?.forEach { it.delete() }
+    // ------------------------------------------------------------ Produkty
+
+    fun setImage(code: String, jpeg: ByteArray?, who: Employee): String? {
+        val p = products.find(code) ?: return "Nie ma produktu o kodzie $code"
+        val f = imageFile(p.code)
+        if (jpeg == null) {
+            f.delete()
+            products.setImageVersion(p.code, 0)
+            audit.add(who.name, "Usunięto zdjęcie: ${p.name}", "panel")
+        } else {
+            f.writeBytes(jpeg)
+            products.setImageVersion(p.code, System.currentTimeMillis())
+            audit.add(who.name, "Dodano zdjęcie: ${p.name}", "panel")
+        }
+        return null
+    }
+
+    fun renameImage(oldCode: String, newCode: String) {
+        val f = imageFile(oldCode)
+        if (oldCode != newCode && f.exists()) f.renameTo(imageFile(newCode))
     }
 
     fun receiveDelivery(code: String, amount: Double, note: String, who: Employee): String? {
@@ -31,6 +62,8 @@ class ShopData(dir: File) {
             (if (note.isNotBlank()) " ($note)" else ""), "panel")
         return null
     }
+
+    // ------------------------------------------------------------ Zwroty i faktury
 
     /**
      * Zwrot towaru do paragonu. [items]: indeks pozycji -> zwracana ilość.
@@ -59,5 +92,170 @@ class ShopData(dir: File) {
         if (!sale.demo) products.adjustStocks(returnItems.groupBy { it.code }.mapValues { (_, l) -> l.sumOf { it.amount } })
         audit.add(who.name, "Zwrot nr ${record.id} do paragonu nr $saleNumber: ${formatPrice(record.total)} (${record.reason})", "panel")
         return Result.success(record)
+    }
+
+    fun createInvoice(saleNumber: Int, nip: String, company: String, address: String, who: Employee): Result<InvoiceRecord> {
+        val sale = sales.find(saleNumber) ?: return Result.failure(IllegalArgumentException("Nie ma paragonu nr $saleNumber"))
+        invoices.forSale(saleNumber)?.let { return Result.failure(IllegalArgumentException("Do tego paragonu jest już faktura ${it.number}")) }
+        if (sale.demo) return Result.failure(IllegalArgumentException("Do zakupów w trybie demo nie wystawia się faktur"))
+        if (!isValidNip(nip)) return Result.failure(IllegalArgumentException("Nieprawidłowy NIP (sprawdź cyfry)"))
+        if (company.isBlank()) return Result.failure(IllegalArgumentException("Podaj nazwę firmy"))
+        val record = invoices.add(saleNumber, nip.filter { it.isDigit() }, company.trim(), address.trim(), who.name)
+        audit.add(who.name, "Wystawiono fakturę ${record.number} do paragonu nr $saleNumber (NIP ${formatNip(nip)})", "panel")
+        return Result.success(record)
+    }
+
+    // ------------------------------------------------------------ Promocje i lojalność
+
+    fun createGiftCard(amount: Grosze, who: Employee): Result<GiftCard> {
+        if (amount !in 100..100_000) return Result.failure(IllegalArgumentException("Kwota karty od 1 do 1000 zł"))
+        val card = giftCards.create(amount, who.name)
+        audit.add(who.name, "Wydano kartę podarunkową nr ${card.number} na ${formatPrice(amount)}", "panel")
+        return Result.success(card)
+    }
+
+    fun createShortDateLabels(code: String, percent: Int, count: Int, who: Employee): Result<List<ShortDateLabel>> {
+        val p = products.find(code) ?: return Result.failure(IllegalArgumentException("Nie ma produktu o kodzie $code"))
+        if (p.isWeighed) return Result.failure(IllegalArgumentException("Etykiety krótkiej daty są dla produktów na sztuki"))
+        if (percent !in 5..90) return Result.failure(IllegalArgumentException("Rabat od 5 do 90%"))
+        if (count !in 1..50) return Result.failure(IllegalArgumentException("Od 1 do 50 etykiet naraz"))
+        val labels = labels.create(p.code, percent, count)
+        audit.add(who.name, "Krótka data: ${p.name} −$percent% × $count etykiet", "panel")
+        return Result.success(labels)
+    }
+
+    // ------------------------------------------------------------ Zamówienia do dostawców
+
+    private fun suggestedQuantity(p: Product): Double {
+        val target = maxOf(p.minStock * 3, p.minStock + 1)
+        val q = (target - p.stock).coerceAtLeast(1.0)
+        return if (p.isWeighed) round3(q) else ceil(q)
+    }
+
+    /** Tworzy szkice zamówień z produktów, których brakuje (po jednym na dostawcę). */
+    fun createOrdersFromLowStock(who: Employee): List<PurchaseOrder> {
+        val onOpenOrders = orders.all.filter { it.status != OrderStatus.Received }.flatMap { o -> o.lines.map { it.code } }.toSet()
+        val missing = products.all.filter { it.isLowStock && it.code !in onOpenOrders }
+        val now = System.currentTimeMillis()
+        val created = missing.groupBy { it.supplier.ifBlank { "Bez dostawcy" } }.toSortedMap().map { (supplier, ps) ->
+            val order = PurchaseOrder(orders.nextId, supplier, now, who.name, OrderStatus.Draft,
+                ps.sortedBy { it.name }.map { OrderLine(it.code, it.name, suggestedQuantity(it), it.isWeighed) })
+            orders.put(order)
+            order
+        }
+        if (created.isNotEmpty()) audit.add(who.name, "Utworzono zamówienia z braków: ${created.size}", "panel")
+        return created
+    }
+
+    fun updateOrder(id: Int, lines: List<OrderLine>, note: String, who: Employee): String? {
+        val o = orders.find(id) ?: return "Nie ma zamówienia nr $id"
+        if (o.status == OrderStatus.Received) return "Przyjętego zamówienia nie można zmieniać"
+        val clean = lines.filter { it.quantity > 0 }
+        if (clean.isEmpty()) return "Zamówienie musi mieć co najmniej jedną pozycję"
+        orders.put(o.copy(lines = clean, note = note.trim()))
+        audit.add(who.name, "Zmieniono zamówienie nr $id (${o.supplier})", "panel")
+        return null
+    }
+
+    fun markOrdered(id: Int, who: Employee): String? {
+        val o = orders.find(id) ?: return "Nie ma zamówienia nr $id"
+        if (o.status != OrderStatus.Draft) return "To zamówienie zostało już wysłane"
+        orders.put(o.copy(status = OrderStatus.Ordered, orderedAt = System.currentTimeMillis()))
+        audit.add(who.name, "Wysłano zamówienie nr $id do: ${o.supplier}", "panel")
+        return null
+    }
+
+    fun receiveOrder(id: Int, who: Employee): String? {
+        val o = orders.find(id) ?: return "Nie ma zamówienia nr $id"
+        if (o.status == OrderStatus.Received) return "To zamówienie zostało już przyjęte"
+        products.adjustStocks(o.lines.groupBy { it.code }.mapValues { (_, l) -> l.sumOf { it.quantity } })
+        orders.put(o.copy(status = OrderStatus.Received, receivedAt = System.currentTimeMillis()))
+        audit.add(who.name, "Przyjęto dostawę z zamówienia nr $id (${o.supplier}): ${o.lines.size} pozycji", "panel")
+        return null
+    }
+
+    fun deleteOrder(id: Int, who: Employee): String? {
+        val o = orders.find(id) ?: return "Nie ma zamówienia nr $id"
+        if (o.status == OrderStatus.Received) return "Przyjętego zamówienia nie można usunąć"
+        orders.delete(id)
+        audit.add(who.name, "Usunięto zamówienie nr $id (${o.supplier})", "panel")
+        return null
+    }
+
+    // ------------------------------------------------------------ Inwentaryzacja
+
+    fun applyInventory(counts: Map<String, Double>, who: Employee): InventoryRecord? {
+        if (counts.isEmpty()) return null
+        val lines = counts.mapNotNull { (code, counted) ->
+            products.find(code)?.let { InventoryLine(it.code, it.name, it.stock, round3(counted), it.isWeighed) }
+        }.sortedBy { it.name }
+        products.setStocks(lines.associate { it.code to it.counted })
+        val record = inventories.add(who.name, lines)
+        val diffs = lines.count { abs(it.counted - it.before) > 1e-9 }
+        audit.add(who.name, "Inwentaryzacja nr ${record.id}: ${lines.size} produktów, różnice: $diffs", "kasa")
+        return record
+    }
+
+    // ------------------------------------------------------------ Historia i kopia zapasowa
+
+    /** Usuwa historię sprzedaży, zwrotów, bonów, faktur, ocen i zapisane PDF-y (np. po testach). */
+    fun clearHistory() {
+        sales.clear()
+        vouchers.clear()
+        invoices.clear()
+        ratings.clear()
+        receiptsDir.listFiles()?.forEach { it.delete() }
+    }
+
+    private val dataFiles = listOf(
+        "products.json", "vouchers.json", "vouchers.next", "employees.json", "settings.json", "audit.jsonl",
+        "sales.jsonl", "returns.jsonl", "promotions.json", "customers.json", "giftcards.json", "labels.json",
+        "labels.next", "orders.json", "inventories.json", "invoices.json", "ratings.json",
+    )
+
+    /** Cała pamięć kasy w jednym pliku JSON (ze zdjęciami produktów). */
+    fun backupJson(): String {
+        val files = JSONObject()
+        dataFiles.forEach { name ->
+            val f = File(dir, name)
+            if (f.exists()) files.put(name, f.readText())
+        }
+        val images = JSONObject()
+        imagesDir.listFiles()?.forEach { images.put(it.name, Base64.getEncoder().encodeToString(it.readBytes())) }
+        return JSONObject()
+            .put("app", BACKUP_APP)
+            .put("version", 1)
+            .put("createdAt", System.currentTimeMillis())
+            .put("files", files)
+            .put("images", images)
+            .toString()
+    }
+
+    /** Przywraca kopię zapasową. Zwraca błąd albo null. */
+    fun restore(json: String): String? {
+        val o = runCatching { JSONObject(json) }.getOrNull() ?: return "To nie jest plik kopii zapasowej"
+        if (o.optString("app") != BACKUP_APP) return "To nie jest kopia zapasowa tej kasy"
+        val files = o.optJSONObject("files") ?: return "Kopia zapasowa jest pusta"
+        dataFiles.forEach { File(dir, it).delete() }
+        files.keys().asSequence().filter { it in dataFiles }.forEach { name -> File(dir, name).writeText(files.getString(name)) }
+        imagesDir.listFiles()?.forEach { it.delete() }
+        o.optJSONObject("images")?.let { imgs ->
+            imgs.keys().asSequence().filter { it.matches(Regex("[A-Za-z0-9]+\\.jpg")) }.forEach { name ->
+                runCatching { File(imagesDir, name).writeBytes(Base64.getDecoder().decode(imgs.getString(name))) }
+            }
+        }
+        receiptsDir.listFiles()?.forEach { it.delete() }
+        reloadAll()
+        return null
+    }
+
+    fun reloadAll() {
+        products.load(); vouchers.load(); employees.load(); settings.load(); audit.load(); sales.load()
+        promotions.load(); customers.load(); giftCards.load(); labels.load(); orders.load()
+        inventories.load(); invoices.load(); ratings.load()
+    }
+
+    companion object {
+        const val BACKUP_APP = "kasa-samoobslugowa"
     }
 }

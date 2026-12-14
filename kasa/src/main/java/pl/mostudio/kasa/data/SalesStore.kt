@@ -22,7 +22,7 @@ data class SaleItem(
     /** Wartość bez rabatów. */
     val regular: Grosze,
     val discounts: List<Amount>,
-    /** Zapłacono za pozycję (po rabatach i proporcjonalnym udziale kuponów). */
+    /** Zapłacono za pozycję (po rabatach i proporcjonalnym udziale rabatów na koszyk). */
     val paid: Grosze,
     /** Kaucja za opakowania tej pozycji. */
     val deposit: Grosze,
@@ -50,8 +50,20 @@ data class SaleRecord(
     val receiptKey: String,
     val newVoucherCode: String? = null,
     val newVoucherAmount: Grosze = 0,
+    val bundles: List<Amount> = emptyList(),
+    val rewards: List<Amount> = emptyList(),
+    val giftCards: List<Amount> = emptyList(),
+    val donation: Grosze = 0,
+    val charity: String = "",
+    val buyerNip: String? = null,
+    /** Numer telefonu klienta z kartą (do punktów). */
+    val customer: String? = null,
+    val pointsEarned: Int = 0,
+    val pointsUsed: Int = 0,
+    val pointsBalance: Int? = null,
+    val kiosk: String = "",
 ) {
-    val discount: Grosze get() = lineDiscount + coupons.sumOf { it.value }
+    val discount: Grosze get() = lineDiscount + coupons.sumOf { it.value } + bundles.sumOf { it.value } + rewards.sumOf { it.value }
     val productsTotal: Grosze get() = regular - discount
 }
 
@@ -87,6 +99,7 @@ data class Summary(
     val discounts: Grosze,
     val deposits: Grosze,
     val vouchersUsed: Grosze,
+    val giftCardsUsed: Grosze,
     val returnsTotal: Grosze,
     val returnsCount: Int,
     val avgDurationMs: Long,
@@ -97,6 +110,18 @@ data class Summary(
     val vouchersIssued: Int,
     val vouchersIssuedValue: Grosze,
     val containers: Int,
+    val donations: Grosze,
+    val donationsCount: Int,
+    /** Liczba transakcji i utarg w każdej godzinie doby (0–23). */
+    val hourCounts: List<Int>,
+    val hourRevenue: List<Grosze>,
+    val ratingCount: Int,
+    val ratingAvg: Double,
+    /** Ile ocen 1, 2, 3, 4, 5 gwiazdek. */
+    val ratingDist: List<Int>,
+    val pointsEarned: Int,
+    val pointsUsed: Int,
+    val loyaltyCount: Int,
 ) {
     val net: Grosze get() = revenue - returnsTotal
     val avg: Grosze get() = if (count == 0) 0 else revenue / count
@@ -105,12 +130,14 @@ data class Summary(
 object Dates {
     private val day = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
     private val dateTime = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT)
+    private val date = SimpleDateFormat("dd.MM.yyyy", Locale.ROOT)
     private val time = SimpleDateFormat("HH:mm:ss", Locale.ROOT)
 
-    fun dayKey(t: Long): String = day.format(Date(t))
-    fun dateTime(t: Long): String = dateTime.format(Date(t))
-    fun time(t: Long): String = time.format(Date(t))
-    fun parseDay(s: String): Long? = runCatching { day.parse(s)?.time }.getOrNull()
+    fun dayKey(t: Long): String = synchronized(day) { day.format(Date(t)) }
+    fun dateTime(t: Long): String = synchronized(dateTime) { dateTime.format(Date(t)) }
+    fun date(t: Long): String = synchronized(date) { date.format(Date(t)) }
+    fun time(t: Long): String = synchronized(time) { time.format(Date(t)) }
+    fun parseDay(s: String): Long? = runCatching { synchronized(day) { day.parse(s)?.time } }.getOrNull()
 
     fun startOfDay(t: Long): Long = Calendar.getInstance().apply {
         timeInMillis = t
@@ -118,6 +145,8 @@ object Dates {
     }.timeInMillis
 
     fun addDays(t: Long, days: Int): Long = Calendar.getInstance().apply { timeInMillis = t; add(Calendar.DAY_OF_MONTH, days) }.timeInMillis
+
+    fun hour(t: Long): Int = Calendar.getInstance().apply { timeInMillis = t }.get(Calendar.HOUR_OF_DAY)
 }
 
 /** Historia sprzedaży i zwrotów — dopisywana do plików na tablecie. */
@@ -137,8 +166,15 @@ class SalesStore(dir: File) {
 
     init {
         migrateLegacy()
+        load()
+    }
+
+    fun load() {
+        sales.clear()
+        returns.clear()
         readLines(salesFile).forEach { runCatching { sales += saleFromJson(it) } }
         readLines(returnsFile).forEach { runCatching { returns += returnFromJson(it) } }
+        version++
     }
 
     val nextNumber: Int get() = (sales.maxOfOrNull { it.number } ?: 0) + 1
@@ -171,11 +207,19 @@ class SalesStore(dir: File) {
         version++
     }
 
-    fun summary(from: Long, to: Long, vouchers: List<Voucher>): Summary {
+    fun summary(from: Long, to: Long, vouchers: List<Voucher>, ratings: List<Rating>): Summary {
         val inRange = sales.filter { it.timestamp in from until to }
         val real = inRange.filter { !it.demo }
         val rets = returns.filter { it.timestamp in from until to }
         val issued = vouchers.filter { it.createdAt in from until to && it.containers > 0 }
+        val rated = ratings.filter { it.time in from until to }
+        val hourCounts = IntArray(24)
+        val hourRevenue = IntArray(24)
+        real.forEach { s ->
+            val h = Dates.hour(s.timestamp)
+            hourCounts[h]++
+            hourRevenue[h] += s.toPay
+        }
         return Summary(
             count = real.size,
             demoCount = inRange.size - real.size,
@@ -183,6 +227,7 @@ class SalesStore(dir: File) {
             discounts = real.sumOf { it.discount },
             deposits = real.sumOf { it.deposits },
             vouchersUsed = real.sumOf { s -> s.vouchers.sumOf { it.value } },
+            giftCardsUsed = real.sumOf { s -> s.giftCards.sumOf { it.value } },
             returnsTotal = rets.sumOf { it.total },
             returnsCount = rets.size,
             avgDurationMs = if (real.isEmpty()) 0 else real.sumOf { it.durationMs } / real.size,
@@ -201,6 +246,16 @@ class SalesStore(dir: File) {
             vouchersIssued = issued.size,
             vouchersIssuedValue = issued.sumOf { it.amount },
             containers = issued.sumOf { it.containers },
+            donations = real.sumOf { it.donation },
+            donationsCount = real.count { it.donation > 0 },
+            hourCounts = hourCounts.toList(),
+            hourRevenue = hourRevenue.toList(),
+            ratingCount = rated.size,
+            ratingAvg = if (rated.isEmpty()) 0.0 else rated.sumOf { it.stars }.toDouble() / rated.size,
+            ratingDist = (1..5).map { s -> rated.count { it.stars == s } },
+            pointsEarned = real.sumOf { it.pointsEarned },
+            pointsUsed = real.sumOf { it.pointsUsed },
+            loyaltyCount = real.count { it.loyalty },
         )
     }
 
@@ -210,7 +265,7 @@ class SalesStore(dir: File) {
         runCatching { if (f.exists()) f.readLines().filter { it.isNotBlank() }.map { JSONObject(it) } else emptyList() }
             .getOrDefault(emptyList())
 
-    /** Poprzednia wersja aplikacji trzymała sprzedaż w sales.json — przenosimy ją. */
+    /** Pierwsza wersja aplikacji trzymała sprzedaż w sales.json — przenosimy ją. */
     private fun migrateLegacy() {
         if (!legacyFile.exists() || salesFile.exists()) return
         runCatching {
@@ -251,6 +306,11 @@ class SalesStore(dir: File) {
             put("receiptKey", s.receiptKey)
             put("newVoucherCode", s.newVoucherCode ?: JSONObject.NULL)
             put("newVoucherAmount", s.newVoucherAmount)
+            put("bundles", amountsToJson(s.bundles)); put("rewards", amountsToJson(s.rewards))
+            put("giftCards", amountsToJson(s.giftCards)); put("donation", s.donation); put("charity", s.charity)
+            put("buyerNip", s.buyerNip ?: JSONObject.NULL); put("customer", s.customer ?: JSONObject.NULL)
+            put("pointsEarned", s.pointsEarned); put("pointsUsed", s.pointsUsed)
+            put("pointsBalance", s.pointsBalance ?: JSONObject.NULL); put("kiosk", s.kiosk)
         }
 
         fun saleFromJson(o: JSONObject): SaleRecord {
@@ -271,7 +331,7 @@ class SalesStore(dir: File) {
                 number = o.getInt("number"),
                 timestamp = o.getLong("timestamp"),
                 durationMs = o.optLong("durationMs"),
-                approvals = o.optJSONArray("approvals")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+                approvals = o.optJSONArray("approvals")?.strings() ?: emptyList(),
                 items = items,
                 regular = if (o.has("regular")) o.getInt("regular") else toPay + lineDiscount,
                 lineDiscount = lineDiscount,
@@ -286,8 +346,19 @@ class SalesStore(dir: File) {
                     VatRow(Vat.valueOf(it.getString("vat")), it.getInt("gross"), it.getInt("tax"))
                 } ?: emptyList(),
                 receiptKey = o.optString("receiptKey").ifBlank { "x" + o.getInt("number") },
-                newVoucherCode = if (o.isNull("newVoucherCode")) null else o.getString("newVoucherCode"),
+                newVoucherCode = o.stringOrNull("newVoucherCode"),
                 newVoucherAmount = o.optInt("newVoucherAmount"),
+                bundles = amountsFromJson(o.optJSONArray("bundles")),
+                rewards = amountsFromJson(o.optJSONArray("rewards")),
+                giftCards = amountsFromJson(o.optJSONArray("giftCards")),
+                donation = o.optInt("donation"),
+                charity = o.optString("charity"),
+                buyerNip = o.stringOrNull("buyerNip"),
+                customer = o.stringOrNull("customer"),
+                pointsEarned = o.optInt("pointsEarned"),
+                pointsUsed = o.optInt("pointsUsed"),
+                pointsBalance = o.intOrNull("pointsBalance"),
+                kiosk = o.optString("kiosk"),
             )
         }
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -61,15 +62,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import pl.mostudio.kasa.data.Coupon
+import pl.mostudio.kasa.data.CustomerStore
 import pl.mostudio.kasa.data.DefaultCatalog
 import pl.mostudio.kasa.data.Grosze
 import pl.mostudio.kasa.data.Line
+import pl.mostudio.kasa.data.PriceContext
 import pl.mostudio.kasa.data.Product
+import pl.mostudio.kasa.data.Reward
+import pl.mostudio.kasa.data.bundleLabel
 import pl.mostudio.kasa.data.formatClock
 import pl.mostudio.kasa.data.formatPrice
 import pl.mostudio.kasa.ui.KasaViewModel
 import pl.mostudio.kasa.ui.ShopTab
 import pl.mostudio.kasa.ui.StaffAction
+import pl.mostudio.kasa.ui.i18n.Lang
+import pl.mostudio.kasa.ui.i18n.LocalLang
+import pl.mostudio.kasa.ui.i18n.S
+import pl.mostudio.kasa.ui.i18n.t
 import pl.mostudio.kasa.ui.theme.Amber
 import pl.mostudio.kasa.ui.theme.OkGreen
 import pl.mostudio.kasa.ui.theme.SaleRed
@@ -97,7 +106,7 @@ fun ShoppingScreen(vm: KasaViewModel) {
             ) {
                 when (vm.tab) {
                     ShopTab.Scan -> ScanPanel(vm)
-                    ShopTab.NoCode -> ProductGrid(vm.shop.products.all.filter { !it.hasBarcode }, onPick = vm::selectProduct)
+                    ShopTab.NoCode -> ProductGrid(vm.shop.products.all.filter { !it.hasBarcode }, vm.priceContext, onPick = vm::selectProduct)
                     ShopTab.Search -> SearchPanel(vm.shop.products.all, onPick = vm::selectProduct)
                     ShopTab.MyCard -> MyCardPanel(vm)
                     ShopTab.Deposit -> DepositPanel(vm)
@@ -105,7 +114,7 @@ fun ShoppingScreen(vm: KasaViewModel) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { vm.requestStaff(StaffAction.Help) }, modifier = Modifier.height(48.dp)) {
-                    Text("🙋  Wezwij obsługę")
+                    Text(S.CallStaff.t())
                 }
                 Box(Modifier.weight(1f))
                 TextButton(
@@ -113,7 +122,7 @@ fun ShoppingScreen(vm: KasaViewModel) {
                         if (vm.lines.isEmpty() && vm.containers.isEmpty()) vm.resetAll()
                         else vm.requestStaff(StaffAction.CancelTransaction)
                     },
-                ) { Text("Anuluj zakupy", color = SaleRed) }
+                ) { Text(S.CancelShopping.t(), color = SaleRed) }
             }
         }
 
@@ -133,24 +142,50 @@ private fun Header(vm: KasaViewModel) {
         Column(Modifier.weight(1f)) {
             Text(
                 when (vm.tab) {
-                    ShopTab.Deposit -> "Zwrot opakowań"
-                    ShopTab.MyCard -> "Moja karta"
-                    ShopTab.NoCode -> "Produkty bez kodu"
-                    ShopTab.Search -> "Wyszukaj produkt"
-                    ShopTab.Scan -> "Zeskanuj produkty"
+                    ShopTab.Deposit -> S.TitleDeposit.t()
+                    ShopTab.MyCard -> S.TitleMyCard.t()
+                    ShopTab.NoCode -> S.TitleNoCode.t()
+                    ShopTab.Search -> S.TitleSearch.t()
+                    ShopTab.Scan -> S.TitleScan.t()
                 },
                 style = MaterialTheme.typography.headlineMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(DefaultCatalog.STORE_NAME + " · kasa samoobsługowa", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(S.KioskSubtitle.t(DefaultCatalog.STORE_NAME + " · " + vm.settings.kioskName),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        LanguageSwitch(vm)
         if (vm.settings.demoMode) Chip("🧪 DEMO", color = Amber.copy(alpha = 0.35f))
         Chip("⏱ ${formatClock(elapsed)}")
         if (vm.loyaltyActive) {
-            Chip("💚 •••${vm.loyaltyPhone.takeLast(3)}", color = MaterialTheme.colorScheme.primaryContainer)
+            Chip("💚 " + S.PointsShort.t(vm.availablePoints), color = MaterialTheme.colorScheme.primaryContainer)
         } else {
-            OutlinedButton(onClick = { vm.selectTab(ShopTab.MyCard) }, modifier = Modifier.height(44.dp)) { Text("💚 Mam kartę") }
+            OutlinedButton(onClick = { vm.selectTab(ShopTab.MyCard) }, modifier = Modifier.height(44.dp)) { Text(S.HaveCardShort.t()) }
+        }
+    }
+}
+
+/** Trzy flagi: polski, angielski, ukraiński. */
+@Composable
+fun LanguageSwitch(vm: KasaViewModel, onDark: Boolean = false) {
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Lang.entries.forEach { l ->
+            val selected = vm.lang == l
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = when {
+                    selected && onDark -> Color.White.copy(alpha = 0.3f)
+                    selected -> MaterialTheme.colorScheme.primaryContainer
+                    else -> Color.Transparent
+                },
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { vm.selectLanguage(l) },
+            ) {
+                Box(contentAlignment = Alignment.Center) { Text(l.flag, fontSize = 24.sp) }
+            }
         }
     }
 }
@@ -183,13 +218,13 @@ private fun AgeBanner(onCall: () -> Unit) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("🔞", fontSize = 26.sp)
             Text(
-                "Zakup alkoholu — obsługa musi potwierdzić Twój wiek",
+                S.AgeBanner.t(),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 12.dp),
             )
-            Button(onClick = onCall) { Text("Wezwij obsługę") }
+            Button(onClick = onCall) { Text(S.CallStaffShort.t()) }
         }
     }
 }
@@ -213,7 +248,7 @@ private fun TabBar(vm: KasaViewModel) {
                     .weight(1f)
                     .height(52.dp),
             ) {
-                Text(t.label, fontSize = 15.sp, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 17.sp)
+                Text(t.label.t(), fontSize = 15.sp, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 17.sp)
             }
         }
     }
@@ -221,14 +256,14 @@ private fun TabBar(vm: KasaViewModel) {
 
 // ------------------------------------------------------------------ Skanuj / wpisz kod
 
-/** Kamera włączona od razu + klawiatura do ręcznego wpisania kodu (produkt, kupon lub bon). */
+/** Kamera włączona od razu + klawiatura do ręcznego wpisania kodu (produkt, kupon, bon, karta podarunkowa). */
 @Composable
 private fun ScanPanel(vm: KasaViewModel) {
     var typed by rememberSaveable { mutableStateOf("") }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         CameraBox(
             onCode = vm::onCameraCode,
-            hint = "Pokaż kod kreskowy kamerze",
+            hint = S.CameraHint.t(),
             useFrontCamera = vm.useFrontCamera,
             onToggleCamera = { vm.useFrontCamera = !vm.useFrontCamera },
             modifier = Modifier
@@ -247,8 +282,8 @@ private fun ScanPanel(vm: KasaViewModel) {
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Albo wpisz kod", style = MaterialTheme.typography.titleLarge)
-                CodeDisplay(typed, placeholder = "produkt, kupon lub bon", fontSize = 21, height = 58.dp)
+                Text(S.OrTypeCode.t(), style = MaterialTheme.typography.titleLarge)
+                CodeDisplay(typed, placeholder = S.CodePlaceholder.t(), fontSize = 21, height = 58.dp)
                 NumericKeypad(
                     onDigit = { if (typed.length < 14) typed += it },
                     onBackspace = { typed = typed.dropLast(1) },
@@ -262,7 +297,7 @@ private fun ScanPanel(vm: KasaViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(58.dp),
-                ) { Text("Dodaj", fontSize = 20.sp) }
+                ) { Text(S.Add.t(), fontSize = 20.sp) }
             }
         }
     }
@@ -271,7 +306,8 @@ private fun ScanPanel(vm: KasaViewModel) {
 // ------------------------------------------------------------------ Bez kodu / Szukaj
 
 @Composable
-private fun ProductGrid(products: List<Product>, onPick: (Product) -> Unit) {
+private fun ProductGrid(products: List<Product>, ctx: PriceContext, onPick: (Product) -> Unit) {
+    val lang = LocalLang.current
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 140.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -279,6 +315,7 @@ private fun ProductGrid(products: List<Product>, onPick: (Product) -> Unit) {
         modifier = Modifier.fillMaxSize(),
     ) {
         items(products, key = { it.code }) { p ->
+            val promo = ctx.discounts(Line(0, p, 1, grams = 1000)).lastOrNull()
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -288,16 +325,20 @@ private fun ProductGrid(products: List<Product>, onPick: (Product) -> Unit) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 14.dp, horizontal = 8.dp),
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(p.emoji, fontSize = 44.sp)
+                    ProductVisual(p, size = 64.dp, emojiSize = 44.sp)
                     Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        formatPrice(p.price) + unitLabel(p.isWeighed),
+                        formatPrice(p.price) + unitLabel(p.isWeighed, lang),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
                     )
+                    if (promo != null) {
+                        Text("🔥 " + promo.first, color = SaleRed, style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -306,19 +347,20 @@ private fun ProductGrid(products: List<Product>, onPick: (Product) -> Unit) {
 
 @Composable
 private fun SearchPanel(all: List<Product>, onPick: (Product) -> Unit) {
+    val lang = LocalLang.current
     var query by rememberSaveable { mutableStateOf("") }
     val results = remember(query, all) {
         val q = query.trim()
         val list = all.filter { !it.isBag }
         if (q.isEmpty()) list.sortedBy { it.name }
-        else list.filter { it.name.contains(q, ignoreCase = true) || it.code.startsWith(q) }
+        else list.filter { it.name.contains(q, ignoreCase = true) || it.code.startsWith(q) || it.category.contains(q, ignoreCase = true) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
-            placeholder = { Text("Nazwa produktu, np. mleko") },
+            placeholder = { Text(S.SearchPlaceholder.t()) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -332,18 +374,19 @@ private fun SearchPanel(all: List<Product>, onPick: (Product) -> Unit) {
                         .fillMaxWidth()
                         .clickable { onPick(p) },
                 ) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(p.emoji, fontSize = 28.sp)
+                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ProductVisual(p, size = 44.dp, emojiSize = 28.sp)
                         Column(
                             Modifier
                                 .weight(1f)
                                 .padding(horizontal = 12.dp)
                         ) {
                             Text(p.name, style = MaterialTheme.typography.titleMedium)
-                            Text("Kod: ${p.code}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(S.CodeLabel.t(p.code) + if (p.category.isNotBlank()) " · ${p.category}" else "",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(
-                            formatPrice(p.price) + unitLabel(p.isWeighed),
+                            formatPrice(p.price) + unitLabel(p.isWeighed, lang),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -368,11 +411,12 @@ private fun MyCardPanel(vm: KasaViewModel) {
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                LoyaltyCard(phone = null)
-                Text("Dodaj kartę stałego klienta", style = MaterialTheme.typography.titleLarge)
-                Benefit("💰", "Niższe ceny z kartą, np. kawa, jaja, mleko, jabłka")
-                Benefit("🎟️", "Kupony rabatowe — aktywujesz je jednym dotknięciem")
-                Benefit("📱", "Wystarczy numer telefonu")
+                LoyaltyCard(phone = null, points = null)
+                Text(S.CardAdd.t(), style = MaterialTheme.typography.titleLarge)
+                Benefit("💰", S.Benefit1.t())
+                Benefit("⭐", S.Benefit2.t(vm.settings.pointsPerZloty))
+                Benefit("🎟️", S.Benefit3.t())
+                Benefit("📱", S.Benefit4.t(CustomerStore.WELCOME_BONUS))
             }
             BoxWithConstraints(
                 Modifier
@@ -386,8 +430,8 @@ private fun MyCardPanel(vm: KasaViewModel) {
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("Numer telefonu", style = MaterialTheme.typography.titleLarge)
-                    CodeDisplay(phone.chunked(3).joinToString(" "), placeholder = "9 cyfr", height = 58.dp)
+                    Text(S.PhoneNumber.t(), style = MaterialTheme.typography.titleLarge)
+                    CodeDisplay(phone.chunked(3).joinToString(" "), placeholder = S.PhonePlaceholder.t(), height = 58.dp)
                     NumericKeypad(
                         onDigit = { if (phone.length < 9) phone += it },
                         onBackspace = { phone = phone.dropLast(1) },
@@ -404,11 +448,12 @@ private fun MyCardPanel(vm: KasaViewModel) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(58.dp),
-                    ) { Text("Dodaj kartę", fontSize = 20.sp) }
+                    ) { Text(S.AddCard.t(), fontSize = 20.sp) }
                 }
             }
         }
     } else {
+        val lang = LocalLang.current
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             Column(
                 Modifier
@@ -417,36 +462,45 @@ private fun MyCardPanel(vm: KasaViewModel) {
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                LoyaltyCard(phone = vm.loyaltyPhone)
+                LoyaltyCard(phone = vm.loyaltyPhone, points = vm.availablePoints)
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("W tych zakupach oszczędzasz", style = MaterialTheme.typography.titleMedium)
+                        Text(S.Savings.t(), style = MaterialTheme.typography.titleMedium)
                         Text(formatPrice(vm.totals.discount), style = MaterialTheme.typography.headlineMedium, color = OkGreen)
+                        if (vm.pointsToEarn > 0) Text("⭐ " + S.PointsWillEarn.t(vm.pointsToEarn), style = MaterialTheme.typography.titleMedium)
+                        if (vm.reservedPoints > 0) Text(S.PointsReserved.t(vm.reservedPoints), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Text(
-                    "Kupony możesz też zeskanować kamerą albo wpisać ich kod w zakładce „Skanuj”.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(S.CouponScanHint.t(), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Column(
+            LazyColumn(
                 Modifier
                     .weight(1.15f)
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Twoje kupony", style = MaterialTheme.typography.titleLarge)
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(DefaultCatalog.coupons, key = { it.code }) { c ->
-                        val index = vm.coupons.indexOfFirst { it.code == c.code }
-                        CouponRow(
-                            coupon = c,
-                            active = index >= 0,
-                            value = if (index >= 0) vm.totals.coupons.getOrNull(index)?.value else null,
-                            onActivate = { vm.applyCoupon(c) },
-                            onRemove = { vm.removeCoupon(c) },
-                        )
-                    }
+                item { Text(S.RewardsTitle.t(), style = MaterialTheme.typography.titleLarge) }
+                items(DefaultCatalog.rewards, key = { "r" + it.id }) { r ->
+                    val taken = vm.rewards.any { it.id == r.id }
+                    RewardRow(
+                        reward = r,
+                        taken = taken,
+                        affordable = vm.availablePoints >= r.points,
+                        onRedeem = { vm.redeemReward(r) },
+                        onRemove = { vm.removeReward(r) },
+                    )
+                }
+                item { Text(S.CouponsTitle.t(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp)) }
+                items(DefaultCatalog.coupons, key = { "c" + it.code }) { c ->
+                    val index = vm.coupons.indexOfFirst { it.code == c.code }
+                    CouponRow(
+                        coupon = c,
+                        conditions = couponConditions(c, lang),
+                        active = index >= 0,
+                        value = if (index >= 0) vm.totals.coupons.getOrNull(index)?.value else null,
+                        onActivate = { vm.applyCoupon(c) },
+                        onRemove = { vm.removeCoupon(c) },
+                    )
                 }
             }
         }
@@ -454,7 +508,7 @@ private fun MyCardPanel(vm: KasaViewModel) {
 }
 
 @Composable
-private fun LoyaltyCard(phone: String?) {
+private fun LoyaltyCard(phone: String?, points: Int?) {
     Box(
         Modifier
             .widthIn(max = 400.dp)
@@ -464,16 +518,18 @@ private fun LoyaltyCard(phone: String?) {
             .background(Brush.linearGradient(listOf(Teal, TealDark)))
             .padding(20.dp)
     ) {
-        Text("💚 KARTA STAŁEGO KLIENTA", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart))
+        Text(S.CardTitle.t(), color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart))
+        Column(Modifier.align(Alignment.CenterStart)) {
+            Text(
+                if (phone == null) "•••  •••  •••" else "•••  •••  ${phone.takeLast(3)}",
+                color = Color.White,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 26.sp,
+            )
+            if (points != null) Text("⭐ " + S.PointsShort.t(points), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
         Text(
-            if (phone == null) "•••  •••  •••" else "•••  •••  ${phone.takeLast(3)}",
-            color = Color.White,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 26.sp,
-            modifier = Modifier.align(Alignment.CenterStart),
-        )
-        Text(
-            if (phone == null) "Nieaktywna" else "✓ Aktywna",
+            if (phone == null) S.CardInactive.t() else S.CardActive.t(),
             color = Color.White.copy(alpha = 0.9f),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.align(Alignment.BottomStart),
@@ -491,14 +547,40 @@ private fun Benefit(icon: String, text: String) {
 }
 
 @Composable
-private fun CouponRow(coupon: Coupon, active: Boolean, value: Grosze?, onActivate: () -> Unit, onRemove: () -> Unit) {
+private fun RewardRow(reward: Reward, taken: Boolean, affordable: Boolean, onRedeem: () -> Unit, onRemove: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (taken) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, if (taken) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(reward.emoji, fontSize = 30.sp)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp)
+            ) {
+                Text(reward.name, style = MaterialTheme.typography.titleMedium)
+                Text("⭐ " + S.PointsShort.t(reward.points), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            when {
+                taken -> TextButton(onClick = onRemove) { Text(S.Remove.t()) }
+                else -> Button(onClick = onRedeem, enabled = affordable) { Text(S.Redeem.t()) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CouponRow(coupon: Coupon, conditions: String, active: Boolean, value: Grosze?, onActivate: () -> Unit, onRemove: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(coupon.emoji, fontSize = 30.sp)
             Column(
                 Modifier
@@ -506,14 +588,14 @@ private fun CouponRow(coupon: Coupon, active: Boolean, value: Grosze?, onActivat
                     .padding(horizontal = 12.dp)
             ) {
                 Text(coupon.name, style = MaterialTheme.typography.titleMedium)
-                Text(coupon.conditions, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (active && value == 0) Text("Warunek kuponu jeszcze niespełniony", color = SaleRed)
-                if (active && value != null && value > 0) Text("Naliczono ${formatPrice(-value)}", color = OkGreen, fontWeight = FontWeight.Bold)
+                Text(conditions, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (active && value == 0) Text(S.CouponConditionNotMet.t(), color = SaleRed)
+                if (active && value != null && value > 0) Text(S.CouponApplied.t(formatPrice(-value)), color = OkGreen, fontWeight = FontWeight.Bold)
             }
             if (active) {
-                TextButton(onClick = onRemove) { Text("Usuń") }
+                TextButton(onClick = onRemove) { Text(S.Remove.t()) }
             } else {
-                Button(onClick = onActivate) { Text("Aktywuj") }
+                Button(onClick = onActivate) { Text(S.Activate.t()) }
             }
         }
     }
@@ -528,7 +610,7 @@ private fun DepositPanel(vm: KasaViewModel) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         CameraBox(
             onCode = vm::onCameraCode,
-            hint = "Pokaż kod butelki lub puszki",
+            hint = S.CameraHintDeposit.t(),
             useFrontCamera = vm.useFrontCamera,
             onToggleCamera = { vm.useFrontCamera = !vm.useFrontCamera },
             modifier = Modifier
@@ -549,10 +631,10 @@ private fun DepositPanel(vm: KasaViewModel) {
             ) {
                 Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("♻️ Oddane opakowania", style = MaterialTheme.typography.titleMedium)
+                        Text(S.DepositReturned.t(), style = MaterialTheme.typography.titleMedium)
                         Text("${vm.containers.size}", fontSize = 46.sp, fontWeight = FontWeight.Bold)
                         Text("× ${formatPrice(vm.settings.depositRate)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Do zwrotu: ${formatPrice(vm.containersValue)}", style = MaterialTheme.typography.titleLarge)
+                        Text(S.DepositToReturn.t(formatPrice(vm.containersValue)), style = MaterialTheme.typography.titleLarge)
                     }
                 }
                 Button(
@@ -563,9 +645,9 @@ private fun DepositPanel(vm: KasaViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(60.dp),
-                ) { Text("🎫 Wydaj bon", fontSize = 20.sp) }
+                ) { Text(S.IssueVoucher.t(), fontSize = 20.sp) }
                 if (typing) {
-                    CodeDisplay(typed, placeholder = "kod z opakowania", fontSize = 21, height = 56.dp)
+                    CodeDisplay(typed, placeholder = S.ContainerCodePlaceholder.t(), fontSize = 21, height = 56.dp)
                     NumericKeypad(
                         onDigit = { if (typed.length < 14) typed += it },
                         onBackspace = { typed = typed.dropLast(1) },
@@ -581,17 +663,17 @@ private fun DepositPanel(vm: KasaViewModel) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
-                    ) { Text("Dodaj opakowanie") }
+                    ) { Text(S.AddContainer.t()) }
                 } else {
-                    TextButton(onClick = { typing = true }, modifier = Modifier.fillMaxWidth()) { Text("⌨️  Wpisz kod ręcznie") }
+                    TextButton(onClick = { typing = true }, modifier = Modifier.fillMaxWidth()) { Text(S.TypeManually.t()) }
                 }
                 if (vm.containers.isNotEmpty()) {
                     TextButton(onClick = vm::clearContainers, modifier = Modifier.fillMaxWidth()) {
-                        Text("Wyczyść licznik", color = SaleRed)
+                        Text(S.ClearCounter.t(), color = SaleRed)
                     }
                 }
                 Text(
-                    "Każdy zeskanowany kod to jedno opakowanie. Bon odliczysz od zakupów albo zachowasz na później.",
+                    S.DepositHint.t(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -610,13 +692,15 @@ private fun ReceiptPanel(vm: KasaViewModel, modifier: Modifier) {
         if (index >= 0) listState.animateScrollToItem(index)
     }
     val totals = vm.totals
+    val ctx = vm.priceContext
 
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
         Column(Modifier.padding(18.dp)) {
-            Text("Twoje zakupy", style = MaterialTheme.typography.headlineSmall)
-            Text("Produktów: ${vm.count}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(S.YourShopping.t(), style = MaterialTheme.typography.headlineSmall)
+            Text(S.ItemsCount.t(vm.count), color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            if (vm.lines.isEmpty() && vm.vouchers.isEmpty() && vm.coupons.isEmpty()) {
+            val empty = vm.lines.isEmpty() && vm.vouchers.isEmpty() && vm.coupons.isEmpty() && vm.giftCards.isEmpty() && vm.rewards.isEmpty()
+            if (empty) {
                 Box(
                     Modifier
                         .weight(1f)
@@ -625,7 +709,7 @@ private fun ReceiptPanel(vm: KasaViewModel, modifier: Modifier) {
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("🧺", fontSize = 60.sp)
-                        Text("Zeskanuj pierwszy produkt", style = MaterialTheme.typography.titleMedium)
+                        Text(S.ScanFirst.t(), style = MaterialTheme.typography.titleMedium)
                     }
                 }
             } else {
@@ -638,30 +722,56 @@ private fun ReceiptPanel(vm: KasaViewModel, modifier: Modifier) {
                     items(vm.lines, key = { it.id }) { line ->
                         ReceiptLine(
                             line = line,
-                            loyalty = vm.loyaltyActive,
+                            discounts = ctx.discounts(line),
+                            total = ctx.total(line),
                             highlighted = line.id == vm.lastLineId,
                             onPlus = { vm.increase(line) },
-                            onRemove = { vm.requestStaff(StaffAction.RemoveLine(line.id)) },
+                            onRemove = {
+                                if (line.rewardId != null) vm.removeRewardLine(line)
+                                else vm.requestStaff(StaffAction.RemoveLine(line.id))
+                            },
                         )
+                    }
+                    items(totals.bundles, key = { "b" + it.label }) { b ->
+                        val title = if (LocalLang.current == Lang.PL) bundleLabel(b.label) else S.BundleRow.t(b.label)
+                        AdjustmentRow(icon = "🧺", title = title, subtitle = null, amount = -b.value, onRemove = null)
                     }
                     itemsIndexed(vm.coupons, key = { _, c -> "c" + c.code }) { i, c ->
                         val value = totals.coupons.getOrNull(i)?.value ?: 0
                         AdjustmentRow(
                             icon = "🎟️",
-                            title = "Kupon: ${c.name}",
-                            subtitle = if (value == 0) "Warunek: ${c.conditions}" else null,
+                            title = S.CouponRow.t(c.name),
+                            subtitle = if (value == 0) S.ConditionPrefix.t(couponConditions(c, LocalLang.current)) else null,
                             amount = -value,
                             onRemove = { vm.removeCoupon(c) },
+                        )
+                    }
+                    itemsIndexed(vm.rewards, key = { _, r -> "r" + r.id }) { i, r ->
+                        AdjustmentRow(
+                            icon = r.emoji,
+                            title = S.RewardRow.t(r.name),
+                            subtitle = "⭐ " + S.PointsShort.t(r.points),
+                            amount = -(totals.rewards.getOrNull(i)?.value ?: 0),
+                            onRemove = { vm.removeReward(r) },
                         )
                     }
                     itemsIndexed(vm.vouchers, key = { _, v -> "v" + v.code }) { i, v ->
                         val used = totals.vouchers.getOrNull(i)?.value ?: 0
                         AdjustmentRow(
                             icon = "🎫",
-                            title = "Bon kaucyjny nr ${v.number}",
-                            subtitle = if (used < v.amount) "Wartość ${formatPrice(v.amount)} — resztę dostaniesz na nowym bonie" else null,
+                            title = S.VoucherRow.t(v.number),
+                            subtitle = if (used < v.amount) S.VoucherRemainderNote.t(formatPrice(v.amount)) else null,
                             amount = -used,
                             onRemove = { vm.removeVoucher(v) },
+                        )
+                    }
+                    itemsIndexed(vm.giftCards, key = { _, g -> "g" + g.code }) { i, g ->
+                        AdjustmentRow(
+                            icon = "🎁",
+                            title = S.GiftCardRow.t(g.number),
+                            subtitle = S.GiftBalanceNote.t(formatPrice(g.balance)),
+                            amount = -(totals.giftCards.getOrNull(i)?.value ?: 0),
+                            onRemove = { vm.removeGiftCard(g) },
                         )
                     }
                 }
@@ -669,7 +779,7 @@ private fun ReceiptPanel(vm: KasaViewModel, modifier: Modifier) {
 
             if (vm.containers.isNotEmpty()) {
                 Text(
-                    "♻️ Zeskanowane opakowania: ${vm.containers.size} (${formatPrice(vm.containersValue)}) — odliczymy przy płatności",
+                    S.PendingContainers.t(vm.containers.size, formatPrice(vm.containersValue)),
                     color = OkGreen,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(vertical = 4.dp),
@@ -679,14 +789,15 @@ private fun ReceiptPanel(vm: KasaViewModel, modifier: Modifier) {
             HorizontalDivider()
             Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (totals.discount > 0) {
-                    TotalRow("Suma bez rabatów", formatPrice(totals.regular))
-                    TotalRow("Rabaty i kupony", formatPrice(-totals.discount), color = SaleRed)
+                    TotalRow(S.SubtotalNoDiscounts.t(), formatPrice(totals.regular))
+                    TotalRow(S.DiscountsAndCoupons.t(), formatPrice(-totals.discount), color = SaleRed)
                 }
-                if (totals.deposits > 0) TotalRow("Kaucja za opakowania", formatPrice(totals.deposits))
-                if (totals.voucherTotal > 0) TotalRow("Bony kaucyjne", formatPrice(-totals.voucherTotal), color = OkGreen)
+                if (totals.deposits > 0) TotalRow(S.DepositsLine.t(), formatPrice(totals.deposits))
+                val paidWith = totals.voucherTotal + totals.giftCardTotal
+                if (paidWith > 0) TotalRow(S.VouchersLine.t(), formatPrice(-paidWith), color = OkGreen)
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("Do zapłaty", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                    Text(formatPrice(totals.toPay), style = MaterialTheme.typography.headlineLarge)
+                    Text(S.ToPay.t(), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                    Text(formatPrice(totals.beforeDonation), style = MaterialTheme.typography.headlineLarge)
                 }
             }
             Button(
@@ -697,19 +808,26 @@ private fun ReceiptPanel(vm: KasaViewModel, modifier: Modifier) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(68.dp),
-            ) { Text("Zapłać", fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+            ) { Text(S.Pay.t(), fontSize = 26.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
 
 @Composable
-private fun ReceiptLine(line: Line, loyalty: Boolean, highlighted: Boolean, onPlus: () -> Unit, onRemove: () -> Unit) {
+private fun ReceiptLine(
+    line: Line,
+    discounts: List<Pair<String, Grosze>>,
+    total: Grosze,
+    highlighted: Boolean,
+    onPlus: () -> Unit,
+    onRemove: () -> Unit,
+) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = if (highlighted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
     ) {
         Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(line.product.emoji, fontSize = 26.sp)
+            ProductVisual(line.product, size = 40.dp, emojiSize = 26.sp)
             Column(
                 Modifier
                     .weight(1f)
@@ -717,23 +835,27 @@ private fun ReceiptLine(line: Line, loyalty: Boolean, highlighted: Boolean, onPl
             ) {
                 Text(line.product.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(line.detail(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                line.discounts(loyalty).forEach { (label, amount) ->
-                    Text("$label  ${formatPrice(-amount)}", color = SaleRed, style = MaterialTheme.typography.bodyMedium)
+                if (line.rewardId != null) {
+                    Text("⭐ " + S.Free.t(), color = OkGreen, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    discounts.forEach { (label, amount) ->
+                        Text("$label  ${formatPrice(-amount)}", color = SaleRed, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
                 if (line.depositTotal > 0) {
-                    Text("+ kaucja ${formatPrice(line.depositTotal)}", style = MaterialTheme.typography.bodyMedium,
+                    Text(S.DepositPlus.t(formatPrice(line.depositTotal)), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (line.product.ageRestricted) Text("🔞 18+", style = MaterialTheme.typography.bodyMedium)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(formatPrice(line.total(loyalty)), style = MaterialTheme.typography.titleMedium)
+                Text(formatPrice(total), style = MaterialTheme.typography.titleMedium)
                 Row {
-                    if (!line.isWeighed) {
+                    if (!line.isWeighed && !line.isSpecial) {
                         IconButton(onClick = onPlus) { Text("+", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
                     }
                     IconButton(onClick = onRemove) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Usuń", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Filled.Delete, contentDescription = S.Remove.t(), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -742,21 +864,24 @@ private fun ReceiptLine(line: Line, loyalty: Boolean, highlighted: Boolean, onPl
 }
 
 @Composable
-private fun AdjustmentRow(icon: String, title: String, subtitle: String?, amount: Grosze, onRemove: () -> Unit) {
+private fun AdjustmentRow(icon: String, title: String, subtitle: String?, amount: Grosze, onRemove: (() -> Unit)?) {
     Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFE8F5E9)) {
         Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(icon, fontSize = 24.sp)
+            Text(icon, fontSize = 24.sp, modifier = Modifier.padding(start = 6.dp))
             Column(
                 Modifier
                     .weight(1f)
-                    .padding(horizontal = 10.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(formatPrice(amount), style = MaterialTheme.typography.titleMedium, color = OkGreen)
-            IconButton(onClick = onRemove) {
-                Icon(Icons.Filled.Delete, contentDescription = "Usuń", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(formatPrice(amount), style = MaterialTheme.typography.titleMedium, color = OkGreen,
+                modifier = Modifier.padding(end = if (onRemove == null) 10.dp else 0.dp))
+            if (onRemove != null) {
+                IconButton(onClick = onRemove) {
+                    Icon(Icons.Filled.Delete, contentDescription = S.Remove.t(), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }

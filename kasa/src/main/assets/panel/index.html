@@ -24,7 +24,7 @@
 <!-- ============ Panel ============ -->
 <div id="app" hidden>
   <header>
-    <h1>🛒 <span class="storeName">Panel sklepu</span> · kasa samoobsługowa</h1>
+    <h1>🛒 <span class="storeName">Panel sklepu</span></h1>
     <span class="pill"><span id="dot" class="dot"></span><span id="conn">Łączenie…</span></span>
     <span class="pill" title="Czas w obie strony: laptop → tablet → laptop">⚡ <b id="lat">–</b></span>
     <span class="pill" id="clock"></span>
@@ -34,10 +34,14 @@
   </header>
   <nav class="tabs" id="tabs">
     <button data-view="live" class="active">Na żywo<span class="badge" id="reqBadge" hidden>!</span></button>
-    <button data-view="sales">Sprzedaż i zwroty</button>
-    <button data-view="products">Produkty i magazyn<span class="badge" id="lowBadge" hidden></span></button>
+    <button data-view="sales">Sprzedaż</button>
+    <button data-view="products">Produkty<span class="badge" id="lowBadge" hidden></span></button>
+    <button data-view="orders">Zamówienia</button>
+    <button data-view="promos">Promocje</button>
+    <button data-view="customers">Klienci</button>
     <button data-view="reports">Raporty</button>
     <button data-view="staff">Pracownicy</button>
+    <button data-view="settings">Ustawienia</button>
     <button data-view="log">Dziennik</button>
   </nav>
   <div id="offline">Brak połączenia z kasą — sprawdź, czy tablet jest włączony, kasa otwarta, a laptop w tej samej sieci Wi-Fi. Ponawiam…</div>
@@ -69,16 +73,11 @@
           </section>
 
           <section class="card">
-            <h3>Ustawienia kasy</h3>
+            <h3>Szybkie przełączniki</h3>
             <label class="switch-row"><span><b>🧪 Tryb demonstracyjny</b><small>Klient może zakończyć zakupy bez płatności; nie liczy się to do utargu ani stanów.</small></span><input type="checkbox" id="setDemo"></label>
-            <label class="switch-row"><span><b>🔊 Komunikaty głosowe</b><small>Kasa mówi, co robić na kolejnych etapach.</small></span><input type="checkbox" id="setVoice"></label>
+            <label class="switch-row"><span><b>🔊 Komunikaty głosowe</b><small>Kasa mówi, co robić (po polsku, angielsku lub ukraińsku — zależnie od wybranego języka).</small></span><input type="checkbox" id="setVoice"></label>
             <label class="switch-row"><span><b>🚧 Tryb awarii</b><small>Kasa pokazuje „chwilowo nieczynna”.</small></span><input type="checkbox" id="setOut"></label>
             <input id="outMsg" placeholder="Komunikat dla klientów przy awarii (opcjonalnie)" style="width:100%;margin-top:6px">
-            <div class="toolbar mgr" style="margin:12px 0 0">
-              <span class="grow">♻️ Kaucja za jedno opakowanie</span>
-              <input id="depositRate" size="7" inputmode="decimal">
-              <button class="small" id="saveDeposit">Zapisz</button>
-            </div>
           </section>
         </div>
 
@@ -87,19 +86,23 @@
             <div class="kpi main"><div class="k">Utarg dziś</div><div class="v" id="kRevenue">–</div><small id="kNet"></small></div>
             <div class="kpi"><div class="k">Transakcje dziś</div><div class="v" id="kCount">–</div><small id="kDemo"></small></div>
             <div class="kpi"><div class="k">Średni koszyk</div><div class="v" id="kAvg">–</div><small id="kDuration"></small></div>
-            <div class="kpi"><div class="k">Rabaty dla klientów</div><div class="v" id="kDiscounts">–</div><small id="kDeposit"></small></div>
+            <div class="kpi"><div class="k">Ocena klientów</div><div class="v" id="kRating">–</div><small id="kRatingN"></small></div>
           </div>
+          <section class="card">
+            <h3>Ruch dziś według godzin <span class="muted" style="font-weight:400">(liczba transakcji)</span></h3>
+            <div id="liveHours" class="chart"></div>
+          </section>
           <section class="card alert-card red" id="unknownCard" hidden>
             <h3>❓ Nierozpoznane kody z kasy</h3>
             <p class="muted" style="margin-top:-6px">Klient zeskanował produkt, którego nie ma w systemie. Dodaj go, a następnym razem kasa go rozpozna.</p>
             <table><tbody id="unknownRows"></tbody></table>
           </section>
           <section class="card alert-card" id="lowCard" hidden>
-            <h3>📦 Kończy się towar</h3>
+            <h3>📦 Kończy się towar <button class="small" id="lowOrderBtn" style="float:right">🧾 Zamów braki</button></h3>
             <table><tbody id="lowRows"></tbody></table>
           </section>
           <section class="card">
-            <h3>♻️ Kaucja i bony</h3>
+            <h3>♻️ Kaucja, bony i zbiórka</h3>
             <div id="depositSummary" class="muted"></div>
           </section>
           <section class="card">
@@ -110,12 +113,11 @@
       </div>
     </section>
 
-    <!-- ---------- Sprzedaż i zwroty ---------- -->
+    <!-- ---------- Sprzedaż ---------- -->
     <section class="view" id="view-sales" hidden>
       <div class="stack">
         <section class="card">
-          <div class="toolbar"><h2 class="grow" style="margin:0">Transakcje</h2><span class="muted">Ostatnie 60 · e-paragony PDF · zwroty</span>
-            <button class="small ghost mgr" id="clearSalesBtn">🗑 Wyczyść historię (po testach)</button></div>
+          <div class="toolbar"><h2 class="grow" style="margin:0">Transakcje</h2><span class="muted">Ostatnie 80 · e-paragony PDF · zwroty · faktury</span></div>
           <div class="table-wrap">
             <table><thead><tr><th>Nr</th><th>Data</th><th>Poz.</th><th>Płatność</th><th>Czas</th><th class="r">Kwota</th><th></th></tr></thead>
               <tbody id="salesRows"></tbody></table>
@@ -128,12 +130,18 @@
               <tbody id="returnRows"></tbody></table>
           </section>
           <section class="card">
-            <h2>Bony kaucyjne</h2>
-            <div class="muted" id="voucherInfo" style="margin-bottom:8px"></div>
-            <table><thead><tr><th>Nr</th><th>Wydano</th><th>Opak.</th><th class="r">Kwota</th><th>Status</th></tr></thead>
-              <tbody id="voucherRows"></tbody></table>
+            <h2>Faktury</h2>
+            <p class="muted" style="margin-top:-6px">Dokumenty demonstracyjne (sklep do zabawy) — wyglądają jak faktury, ale nimi nie są.</p>
+            <table><thead><tr><th>Numer</th><th>Paragon</th><th>Nabywca</th><th>Wystawił</th><th></th></tr></thead>
+              <tbody id="invoiceRows"></tbody></table>
           </section>
         </div>
+        <section class="card">
+          <h2>Bony kaucyjne</h2>
+          <div class="muted" id="voucherInfo" style="margin-bottom:8px"></div>
+          <table><thead><tr><th>Nr</th><th>Wydano</th><th>Opak.</th><th class="r">Kwota</th><th>Status</th></tr></thead>
+            <tbody id="voucherRows"></tbody></table>
+        </section>
       </div>
     </section>
 
@@ -141,11 +149,17 @@
     <section class="view" id="view-products" hidden>
       <div class="toolbar">
         <h2 style="margin:0">Produkty i magazyn</h2>
-        <input id="productSearch" class="grow" placeholder="Szukaj po nazwie lub kodzie…">
+        <input id="productSearch" class="grow" placeholder="Szukaj po nazwie, kodzie, kategorii…">
+        <select id="productCategory"><option value="">Wszystkie kategorie</option></select>
+      </div>
+      <div class="toolbar">
         <button class="primary mgr" id="addProductBtn">➕ Dodaj produkt</button>
         <button id="deliveryBtn">🚚 Przyjmij dostawę</button>
-        <button class="ghost" id="codesBtn">🏷️ Kody do testów</button>
-        <a class="no-print" id="stockCsv" href="#">⬇ Magazyn do Excela</a>
+        <button id="shelfBtn">🏷️ Etykiety cenowe</button>
+        <button id="shortDateBtn">⏳ Krótka data</button>
+        <button class="mgr" id="importBtn">⬆ Import z Excela</button>
+        <button class="ghost" id="codesBtn">🧪 Kody do testów</button>
+        <a id="stockCsv" href="#">⬇ Magazyn do Excela</a>
       </div>
       <section class="card" id="productsTable">
         <div class="table-wrap">
@@ -154,11 +168,64 @@
         </div>
       </section>
       <section id="codesSection" hidden>
-        <div class="toolbar no-print" style="margin-top:16px">
-          <span class="grow muted">Pokaż ten ekran kamerze tabletu albo wydrukuj. Kupony skanuje się tak samo jak produkty.</span>
-          <button onclick="window.print()">🖨️ Drukuj</button>
+        <div class="toolbar" style="margin-top:16px">
+          <span class="grow muted">Pokaż ten ekran kamerze tabletu albo wydrukuj. Kupony, bony i karty podarunkowe skanuje się tak samo jak produkty.</span>
+          <button id="printCodesBtn">🖨️ Drukuj</button>
         </div>
         <div class="codes" id="codes"></div>
+      </section>
+    </section>
+
+    <!-- ---------- Zamówienia i inwentaryzacje ---------- -->
+    <section class="view" id="view-orders" hidden>
+      <div class="toolbar">
+        <h2 class="grow" style="margin:0">Zamówienia do dostawców</h2>
+        <button class="primary" id="createOrdersBtn">🧾 Utwórz zamówienia z braków</button>
+      </div>
+      <p class="muted" style="margin-top:-6px">Kasa grupuje produkty poniżej minimum według dostawców i proponuje ilości. Popraw je, oznacz jako wysłane, a gdy towar przyjedzie — „Przyjmij dostawę”, a stany zwiększą się same.</p>
+      <div class="stack" id="orderList"></div>
+      <h2 style="margin-top:28px">Inwentaryzacje</h2>
+      <p class="muted" style="margin-top:-6px">Liczenie towaru robi się na tablecie: „Wezwij obsługę” → PIN → „Inwentaryzacja”. Tutaj widać wyniki i różnice.</p>
+      <div class="stack" id="inventoryList"></div>
+    </section>
+
+    <!-- ---------- Promocje i lojalność ---------- -->
+    <section class="view" id="view-promos" hidden>
+      <section class="card">
+        <div class="toolbar">
+          <h2 class="grow" style="margin:0">Promocje</h2>
+          <button class="primary mgr" id="addPromoBtn">➕ Nowa promocja</button>
+        </div>
+        <p class="muted" style="margin-top:-6px">Rabat procentowy, „kup X, zapłać za Y”, drugi −50%, zestawy taniej. Można ograniczyć do dni (od–do), godzin (happy hours) albo tylko dla karty klienta. Na pozycję działa jedna, najkorzystniejsza promocja.</p>
+        <table><thead><tr><th>Promocja</th><th>Rodzaj</th><th>Dotyczy</th><th>Kiedy</th><th>Status</th><th></th></tr></thead><tbody id="promoRows"></tbody></table>
+      </section>
+      <div class="grid2" style="margin-top:18px">
+        <section class="card">
+          <div class="toolbar"><h2 class="grow" style="margin:0">🎁 Karty podarunkowe</h2><button class="primary" id="giftBtn">Wydaj kartę</button></div>
+          <p class="muted" style="margin-top:-6px">Karta ma saldo — klient skanuje ją przy kasie, aż wyda całą kwotę.</p>
+          <table><thead><tr><th>Nr</th><th>Wydano</th><th class="r">Kwota</th><th class="r">Saldo</th><th></th></tr></thead><tbody id="giftRows"></tbody></table>
+        </section>
+        <section class="card">
+          <h2>⭐ Nagrody za punkty</h2>
+          <p class="muted" style="margin-top:-6px">Klient z kartą dostaje punkty za zakupy (ustawienie w zakładce Ustawienia) i wymienia je na kasie w zakładce „Moja karta”.</p>
+          <table><tbody id="rewardRows"></tbody></table>
+          <h2 style="margin-top:20px">⏳ Etykiety „krótka data”</h2>
+          <table><thead><tr><th>Produkt</th><th>Rabat</th><th>Kod</th><th>Status</th></tr></thead><tbody id="labelRows"></tbody></table>
+        </section>
+      </div>
+    </section>
+
+    <!-- ---------- Klienci ---------- -->
+    <section class="view" id="view-customers" hidden>
+      <div class="toolbar"><h2 class="grow" style="margin:0">Klienci z kartą stałego klienta</h2><a id="customersCsv" href="#">⬇ Do Excela</a></div>
+      <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
+        <div class="kpi main"><div class="k">Członkowie programu</div><div class="v" id="cCount">–</div></div>
+        <div class="kpi"><div class="k">Punkty do wykorzystania</div><div class="v" id="cPoints">–</div></div>
+        <div class="kpi"><div class="k">Wydali razem</div><div class="v" id="cSpent">–</div></div>
+      </div>
+      <section class="card" style="margin-top:18px">
+        <table><thead><tr><th>Karta</th><th class="r">Punkty</th><th class="r">Wizyty</th><th class="r">Wydano</th><th>Dołączył(a)</th><th>Ostatnio</th><th></th></tr></thead>
+          <tbody id="customerRows"></tbody></table>
       </section>
     </section>
 
@@ -168,6 +235,7 @@
         <h2 style="margin:0">Raporty</h2>
         <button data-range="today">Dziś</button>
         <button data-range="yesterday">Wczoraj</button>
+        <button data-range="week">7 dni</button>
         <button data-range="month">Ten miesiąc</button>
         <button data-range="lastMonth">Poprzedni miesiąc</button>
         <span class="muted">od</span><input type="date" id="repFrom">
@@ -189,6 +257,44 @@
       </section>
     </section>
 
+    <!-- ---------- Ustawienia ---------- -->
+    <section class="view" id="view-settings" hidden>
+      <div class="grid2">
+        <section class="card">
+          <h2>Ustawienia kasy</h2>
+          <form class="form" id="settingsForm">
+            <div class="grid2">
+              <label>Nazwa kasy<input name="kioskName" placeholder="np. Kasa 1"></label>
+              <label>Kaucja za opakowanie (zł)<input name="depositRate" inputmode="decimal"></label>
+            </div>
+            <div class="grid2">
+              <label>„Czy nadal tu jesteś?” po (sekundach, 0 = nigdy)<input name="inactivitySeconds" inputmode="numeric"></label>
+              <label>Losowa kontrola: średnio co ile transakcji (0 = wył.)<input name="randomCheckEvery" inputmode="numeric"></label>
+            </div>
+            <div class="grid2">
+              <label>Blokada po tylu nierozpoznanych kodach z rzędu<input name="lockAfterUnknown" inputmode="numeric"></label>
+              <label>Punkty za każdą złotówkę (0 = bez punktów)<input name="pointsPerZloty" inputmode="numeric"></label>
+            </div>
+            <label class="check"><input type="checkbox" name="charityEnabled"> Proponuj zaokrąglenie kwoty na cel charytatywny</label>
+            <label>Na jaki cel<input name="charityName" placeholder="np. Schronisko dla zwierząt"></label>
+            <div class="actions"><button class="primary mgr">Zapisz ustawienia</button></div>
+          </form>
+        </section>
+        <section class="card">
+          <h2>Kopia zapasowa</h2>
+          <p class="muted" style="margin-top:-6px">Wszystkie dane kasy w jednym pliku: produkty i zdjęcia, magazyn, sprzedaż, zwroty, bony, karty podarunkowe, klienci, promocje, zamówienia, pracownicy, ustawienia i dziennik.</p>
+          <div class="toolbar mgr">
+            <a class="btn" id="backupLink" href="#">⬇ Pobierz kopię zapasową</a>
+            <label class="btn" style="cursor:pointer">⬆ Przywróć z pliku<input type="file" id="restoreFile" accept=".json,application/json" hidden></label>
+          </div>
+          <p class="muted mgr">Przywrócenie zastępuje obecne dane danymi z pliku. Trwające zakupy na kasie zostaną anulowane.</p>
+          <h2 style="margin-top:24px">Historia</h2>
+          <p class="muted" style="margin-top:-6px">Po testach możesz wyczyścić sprzedaż, zwroty, bony, faktury i oceny. Produkty, stany, klienci i promocje zostają.</p>
+          <button class="ghost mgr" id="clearSalesBtn">🗑 Wyczyść historię sprzedaży</button>
+        </section>
+      </div>
+    </section>
+
     <!-- ---------- Dziennik ---------- -->
     <section class="view" id="view-log" hidden>
       <div class="toolbar">
@@ -205,7 +311,9 @@
 </div>
 
 <div id="modal" class="modal" hidden><div class="modal-box" id="modalBox"></div></div>
+<div id="tooltip" class="tooltip" hidden></div>
 <div id="toasts"></div>
+<div id="printArea"></div>
 <script src="/app.js"></script>
 </body>
 </html>

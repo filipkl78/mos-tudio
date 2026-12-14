@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import pl.mostudio.kasa.ui.i18n.S
+import pl.mostudio.kasa.ui.i18n.t
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -203,15 +205,14 @@ fun CameraBox(
                         .size(52.dp),
                 ) { Text("🔄", fontSize = 22.sp) }
             }
-            noCamera -> CameraMessage("Nie znaleziono kamery.\nWpisz kod ręcznie obok.")
+            noCamera -> CameraMessage(S.CameraNoCamera.t())
             else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 CameraMessage(
-                    if (permissionDenied) "Brak dostępu do kamery.\nMożesz wpisać kod ręcznie obok."
-                    else "Uruchamianie kamery…"
+                    if (permissionDenied) S.CameraNoPermission.t() else S.CameraStarting.t()
                 )
                 if (permissionDenied) {
                     Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.padding(top = 12.dp)) {
-                        Text("Zezwól na kamerę")
+                        Text(S.CameraAllow.t())
                     }
                 }
             }

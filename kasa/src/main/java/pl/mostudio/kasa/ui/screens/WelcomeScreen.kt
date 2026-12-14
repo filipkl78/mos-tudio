@@ -1,5 +1,11 @@
 package pl.mostudio.kasa.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,111 +14,146 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import pl.mostudio.kasa.data.DefaultCatalog
-import pl.mostudio.kasa.ui.ShopTab
-import pl.mostudio.kasa.ui.theme.Amber
+import pl.mostudio.kasa.data.Product
+import pl.mostudio.kasa.data.PromoKind
+import pl.mostudio.kasa.data.formatPrice
 import pl.mostudio.kasa.ui.KasaViewModel
+import pl.mostudio.kasa.ui.ShopTab
+import pl.mostudio.kasa.ui.i18n.S
+import pl.mostudio.kasa.ui.i18n.t
+import pl.mostudio.kasa.ui.theme.Amber
 import pl.mostudio.kasa.ui.theme.Teal
 import pl.mostudio.kasa.ui.theme.TealDark
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Jedna promocja na ekranie powitalnym. */
+private data class Deal(val product: Product?, val emoji: String, val title: String, val big: String, val oldPrice: String?, val note: String)
 
 @Composable
 fun WelcomeScreen(vm: KasaViewModel) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    val clock = remember(now / 60_000) { SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(now)) }
+
     Box(
         Modifier
             .fillMaxSize()
             .background(Brush.linearGradient(listOf(Teal, TealDark)))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = vm::start,
-            ),
-        contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("🛒", fontSize = 96.sp)
-            Text("Witaj!", style = MaterialTheme.typography.displayMedium, color = Color.White)
-            Text(
-                "Dotknij ekranu, aby rozpocząć zakupy",
-                style = MaterialTheme.typography.headlineSmall,
-                color = Color.White.copy(alpha = 0.9f),
-            )
+        Column(Modifier.fillMaxSize()) {
+            // Pasek górny: sklep, kasa, język, godzina
             Row(
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                modifier = Modifier.padding(top = 24.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Button(
-                    onClick = vm::start,
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = TealDark),
-                    modifier = Modifier
-                        .width(320.dp)
-                        .height(84.dp),
-                ) { Text("Rozpocznij", fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-                OutlinedButton(
-                    onClick = vm::openLoyalty,
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(2.dp, Color.White),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    modifier = Modifier
-                        .width(320.dp)
-                        .height(84.dp),
-                ) { Text("💚 Mam kartę klienta", fontSize = 22.sp) }
+                Text("🛒 " + DefaultCatalog.STORE_NAME, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text(vm.settings.kioskName, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.weight(1f))
+                if (vm.settings.demoMode) {
+                    Text(
+                        S.DemoBadge.t(),
+                        color = Color.Black,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier
+                            .background(Amber, RoundedCornerShape(50))
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
+                LanguageSwitch(vm, onDark = true)
+                Text(clock, color = Color.White, style = MaterialTheme.typography.headlineSmall)
             }
-            OutlinedButton(
-                onClick = {
-                    vm.start()
-                    vm.selectTab(ShopTab.Deposit)
-                },
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(2.dp, Color.White.copy(alpha = 0.7f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                modifier = Modifier
-                    .width(660.dp)
-                    .height(64.dp),
-            ) { Text("♻️ Oddaj butelki i puszki (kaucja)", fontSize = 20.sp) }
-            Text(
-                "Skanuj kamerą albo wpisuj kody · kupony i karta klienta · płatność kartą, BLIK lub telefonem",
-                color = Color.White.copy(alpha = 0.8f),
-                modifier = Modifier.padding(top = 24.dp),
-            )
-        }
-        if (vm.settings.demoMode) {
-            Text(
-                "🧪 TRYB DEMO",
-                color = Color.Black,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(20.dp)
-                    .background(Amber, RoundedCornerShape(50))
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+
+            Row(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                // Lewa strona: start
+                Column(
+                    Modifier
+                        .weight(1.15f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = vm::start),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+                ) {
+                    Text("🛒", fontSize = 80.sp)
+                    Text(S.Welcome.t(), style = MaterialTheme.typography.displayMedium, color = Color.White)
+                    Text(S.TouchToStart.t(), style = MaterialTheme.typography.headlineSmall, color = Color.White.copy(alpha = 0.9f),
+                        textAlign = TextAlign.Center)
+                    Button(
+                        onClick = vm::start,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = TealDark),
+                        modifier = Modifier
+                            .width(360.dp)
+                            .height(80.dp),
+                    ) { Text(S.Start.t(), fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        WelcomeOutlined(S.HaveCard.t(), vm::openLoyalty)
+                        WelcomeOutlined(S.ReturnBottles.t()) {
+                            vm.start()
+                            vm.selectTab(ShopTab.Deposit)
+                        }
+                    }
+                    Text(S.WelcomeHint.t(), color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
+                }
+
+                // Prawa strona: promocje
+                PromoBoard(vm, now, Modifier.weight(1f).fillMaxHeight().padding(vertical = 8.dp))
+            }
+
+            // Dół: adres panelu dla obsługi
             Text(
                 when {
                     vm.panelError != null -> "⚠️ " + vm.panelError
@@ -120,10 +161,107 @@ fun WelcomeScreen(vm: KasaViewModel) {
                         if (vm.panelsConnected > 0) "  ·  połączono (${vm.panelsConnected})" else ""
                     else -> "💻 Panel sklepu: połącz tablet z Wi-Fi"
                 },
-                color = Color.White,
+                color = Color.White.copy(alpha = 0.85f),
                 style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
             )
-            Text(DefaultCatalog.STORE_NAME + " · kasa samoobsługowa", color = Color.White.copy(alpha = 0.7f))
+        }
+    }
+}
+
+@Composable
+private fun WelcomeOutlined(text: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(2.dp, Color.White),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+        modifier = Modifier
+            .width(280.dp)
+            .height(68.dp),
+    ) { Text(text, fontSize = 18.sp, textAlign = TextAlign.Center, maxLines = 2) }
+}
+
+/** Gazetka: aktualne promocje i ceny z kartą, przewijane co kilka sekund. */
+@Composable
+private fun PromoBoard(vm: KasaViewModel, now: Long, modifier: Modifier) {
+    val products = vm.shop.products.all
+    val withCard = S.WithCard.t()
+    val deals = remember(products.toList(), vm.shop.promotions.all.toList(), now / 60_000, withCard) {
+        val list = mutableListOf<Deal>()
+        vm.shop.promotions.all.filter { it.isRunning(now) }.forEach { promo ->
+            val first = promo.productCodes.firstNotNullOfOrNull { code -> products.firstOrNull { it.code == code } }
+                ?: products.firstOrNull { promo.category.isNotBlank() && it.category == promo.category }
+            val note = buildList {
+                if (promo.kind == PromoKind.Bundle) add(promo.productCodes.mapNotNull { c -> products.firstOrNull { it.code == c }?.name }.joinToString(" + "))
+                else if (promo.category.isNotBlank()) add(promo.category)
+                if (promo.whenText.isNotBlank()) add(promo.whenText)
+            }.joinToString(" · ")
+            list += Deal(first, first?.emoji ?: "🏷️", promo.name, promo.describe, null, note)
+        }
+        products.filter { it.loyaltyPrice != null }.forEach { p ->
+            list += Deal(p, p.emoji, p.name, formatPrice(p.loyaltyPrice!!) + if (p.isWeighed) "/kg" else "", formatPrice(p.price), "💚 $withCard")
+        }
+        list
+    }
+    if (deals.isEmpty()) {
+        Box(modifier)
+        return
+    }
+    var index by remember { mutableIntStateOf(0) }
+    LaunchedEffect(deals.size) {
+        while (true) {
+            delay(4000)
+            index = (index + 1) % deals.size
+        }
+    }
+    val current = deals[index % deals.size]
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(S.PromosTitle.t(), color = Color.White, style = MaterialTheme.typography.headlineSmall)
+        AnimatedContent(
+            targetState = current,
+            transitionSpec = { (slideInHorizontally { it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 3 } + fadeOut()) },
+            label = "deal",
+            modifier = Modifier.weight(1f),
+        ) { deal ->
+            Surface(shape = RoundedCornerShape(28.dp), color = Color.White, modifier = Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                ) {
+                    if (deal.product != null) ProductVisual(deal.product, size = 120.dp, emojiSize = 84.sp)
+                    else Text(deal.emoji, fontSize = 84.sp)
+                    Text(deal.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
+                    deal.oldPrice?.let {
+                        Text(it, style = MaterialTheme.typography.titleLarge, color = Color.Gray, textDecoration = TextDecoration.LineThrough)
+                    }
+                    Text(
+                        deal.big,
+                        fontSize = 44.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        modifier = Modifier
+                            .background(Color(0xFFD32F2F), RoundedCornerShape(16.dp))
+                            .padding(horizontal = 18.dp, vertical = 4.dp),
+                    )
+                    if (deal.note.isNotBlank()) Text(deal.note, color = Color.DarkGray, textAlign = TextAlign.Center)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            deals.indices.forEach { i ->
+                Box(
+                    Modifier
+                        .padding(3.dp)
+                        .size(if (i == index % deals.size) 12.dp else 8.dp)
+                        .background(Color.White.copy(alpha = if (i == index % deals.size) 1f else 0.5f), CircleShape)
+                )
+            }
         }
     }
 }

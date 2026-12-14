@@ -8,30 +8,32 @@
   const zl = (g) => (g / 100).toFixed(2).replace('.', ',') + ' zł';
   const zlInput = (g) => (g / 100).toFixed(2).replace('.', ',');
   const parseZl = (s) => {
-    const t = String(s ?? '').trim();
+    const t = String(s ?? '').trim().replace(/zł/i, '');
     if (!t) return null;
     const v = Number(t.replace(/\s/g, '').replace(',', '.'));
     return Number.isFinite(v) ? Math.round(v * 100) : NaN;
   };
   const parseQty = (s) => {
-    const v = Number(String(s ?? '').trim().replace(',', '.'));
+    const v = Number(String(s ?? '').trim().replace(/\s/g, '').replace(',', '.'));
     return Number.isFinite(v) ? v : NaN;
   };
-  const qtyText = (v, kg) => (kg ? v.toFixed(3).replace('.', ',') + ' kg' : String(Math.round(v)) + ' szt.');
   const stockText = (v, kg) => (kg ? v.toFixed(3).replace('.', ',').replace(/,?0+$/, '') + ' kg' : String(Math.round(v)));
   const pad = (n) => String(n).padStart(2, '0');
   const dayStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const timeOf = (t) => new Date(t).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+  const dateOf = (t) => new Date(t).toLocaleDateString('pl-PL');
   const dateTimeOf = (t) => new Date(t).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+  const flags = { PL: '🇵🇱', EN: '🇬🇧', UK: '🇺🇦' };
 
   const S = {
     ws: null, token: sessionStorage.getItem('kasaToken'), me: null, employees: [], store: 'Panel sklepu',
     state: null, stateAt: 0, products: null, sales: null, staff: [], log: [], settings: null, report: null,
-    view: 'live', lastRequestId: null, sound: false, audio: null, showCodes: false,
-    modalWaiting: false,
+    promos: null, customers: null, orders: null,
+    view: 'live', lastRequestId: null, sound: false, audio: null, showCodes: false, modalWaiting: false,
   };
   const isManager = () => S.me && S.me.role === 'Manager';
+  const tokenQ = () => 't=' + encodeURIComponent(S.token || '');
 
   function send(obj) {
     if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(obj));
@@ -43,7 +45,7 @@
     el.className = 'toast ' + (ok === false ? 'err' : ok === true ? 'ok' : '');
     el.textContent = message;
     $('toasts').appendChild(el);
-    setTimeout(() => el.remove(), ok === false ? 5000 : 3000);
+    setTimeout(() => el.remove(), ok === false ? 6000 : 3000);
   }
 
   function beep() {
@@ -59,6 +61,11 @@
         o.start(a.currentTime + t); o.stop(a.currentTime + t + 0.2);
       });
     } catch (e) { /* brak dźwięku */ }
+  }
+
+  function productThumb(p) {
+    if (p && p.imageVersion > 0) return `<img class="thumb" loading="lazy" src="/img/${encodeURIComponent(p.code)}.jpg?v=${p.imageVersion}" alt="" onerror="this.remove()">`;
+    return `<span class="emoji-thumb">${esc(p ? p.emoji : '📦')}</span>`;
   }
 
   // ------------------------------------------------------------------ kody kreskowe EAN (SVG)
@@ -87,16 +94,79 @@
     }
     return null;
   }
-  function barcodeSvg(code) {
+  function barcodeSvg(code, cls = 'barcode') {
     const bits = eanBits(code);
-    if (!bits) return '<div class="muted" style="padding:24px 0">kod bez paska (wpisz ręcznie)</div>';
+    if (!bits) return `<div class="muted" style="padding:10px 0;font-family:monospace">${esc(code)}</div>`;
     const q = 10, h = 60, w = bits.length + 2 * q;
     let rects = '';
     for (let i = 0; i < bits.length;) {
       if (bits[i] === '1') { let j = i; while (bits[j] === '1') j++; rects += `<rect x="${i + q}" y="0" width="${j - i}" height="${h}"/>`; i = j; } else i++;
     }
-    return `<svg class="barcode" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" shape-rendering="crispEdges"><rect width="${w}" height="${h}" fill="#fff"/><g fill="#000">${rects}</g></svg>`;
+    return `<svg class="${cls}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" shape-rendering="crispEdges"><rect width="${w}" height="${h}" fill="#fff"/><g fill="#000">${rects}</g></svg>`;
   }
+
+  // ------------------------------------------------------------------ wykresy (jedna seria, słupki pionowe)
+  function niceMax(v) {
+    if (v <= 4) return 4;
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    const m = v / p;
+    const n = m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10;
+    return n * p;
+  }
+  /** labels[i], values[i] (liczby), tip(i) -> tekst podpowiedzi, fmt(v) -> etykieta osi i szczytu, every -> co ile podpis osi X */
+  function columnChart(el, { labels, values, tip, fmt, every = 1 }) {
+    const W = Math.max(320, Math.round(el.clientWidth || 560)), H = 190, L = 46, R = 8, T = 22, B = 24;
+    const n = values.length;
+    const max = Math.max(...values, 0);
+    const top = niceMax(max);
+    const plotH = H - T - B, band = (W - L - R) / Math.max(n, 1), bw = Math.max(2, Math.min(24, band - 2));
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(el.dataset.label || 'wykres')}">`;
+    [0, 0.5, 1].forEach((f) => {
+      const y = T + plotH - f * plotH;
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="1"/>`;
+      svg += `<text class="tick" x="${L - 6}" y="${y + 4}" text-anchor="end">${esc(fmt(top * f))}</text>`;
+    });
+    const peak = values.indexOf(max);
+    values.forEach((v, i) => {
+      const x = L + i * band + (band - bw) / 2, base = T + plotH;
+      const h = top > 0 ? (v / top) * plotH : 0;
+      svg += `<rect class="hit" x="${L + i * band}" y="${T}" width="${band}" height="${plotH}" tabindex="0" data-tip="${esc(tip(i))}"></rect>`;
+      if (h > 0.5) {
+        const r = Math.min(4, h, bw / 2), y = base - h;
+        svg += `<path class="bar" fill="var(--chart)" d="M${x},${base} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${base} Z"/>`;
+      } else {
+        svg += `<path class="bar" d=""/>`;
+      }
+      if (i % every === 0) svg += `<text class="tick" x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${esc(labels[i])}</text>`;
+    });
+    if (max > 0) {
+      const x = L + peak * band + band / 2, y = T + plotH - (max / top) * plotH - 6;
+      svg += `<text class="peak" x="${x}" y="${Math.max(12, y)}" text-anchor="middle">${esc(fmt(max))}</text>`;
+    }
+    el.innerHTML = svg + '</svg>';
+  }
+  // Podpowiedź do słupków (myszka i klawiatura)
+  const tipEl = $('tooltip');
+  function showTip(target, x, y) {
+    const [value, label] = target.dataset.tip.split('|');
+    tipEl.innerHTML = '';
+    const b = document.createElement('b'); b.textContent = value;
+    const s = document.createElement('span'); s.textContent = label || '';
+    tipEl.append(b, s);
+    tipEl.hidden = false;
+    const w = tipEl.offsetWidth;
+    tipEl.style.left = Math.min(window.innerWidth - w - 8, x + 12) + 'px';
+    tipEl.style.top = (y - 52) + 'px';
+  }
+  document.addEventListener('pointermove', (e) => {
+    const t = e.target.closest && e.target.closest('[data-tip]');
+    if (t) showTip(t, e.clientX, e.clientY); else tipEl.hidden = true;
+  });
+  document.addEventListener('focusin', (e) => {
+    const t = e.target.closest && e.target.closest('[data-tip]');
+    if (t) { const r = t.getBoundingClientRect(); showTip(t, r.left + r.width / 2, r.top + 20); }
+  });
+  document.addEventListener('focusout', () => { tipEl.hidden = true; });
 
   // ------------------------------------------------------------------ połączenie
   function setConn(on) {
@@ -137,8 +207,14 @@
       case 'employees': S.staff = m.items; renderStaff(); break;
       case 'log': S.log = m.items; renderLog(); break;
       case 'settings': S.settings = m; renderSettings(); break;
+      case 'promotions': S.promos = m; renderPromos(); break;
+      case 'customers': S.customers = m; renderCustomers(); break;
+      case 'orders': S.orders = m; renderOrders(); break;
       case 'report': S.report = m; renderReport(); break;
-      case 'sale': openReturnModal(m); break;
+      case 'sale': if (m.purpose === 'invoice') openInvoiceModal(m); else openReturnModal(m); break;
+      case 'labelsCreated': closeModal(); showShortDateLabels(m.labels); break;
+      case 'giftCardCreated': closeModal(); showGiftCard(m); break;
+      case 'invoiceCreated': closeModal(); window.open(`/faktura/${m.id}.pdf?${tokenQ()}`, '_blank'); break;
       case 'result':
         toast(m.message, m.ok);
         if (S.modalWaiting) { S.modalWaiting = false; if (m.ok) closeModal(); }
@@ -160,7 +236,9 @@
     $('loginError').textContent = '';
     $('meName').textContent = `${S.me.name} (${S.me.roleLabel})`;
     document.body.classList.toggle('is-manager', isManager());
-    $('stockCsv').href = `/export/magazyn.csv?t=${encodeURIComponent(S.token)}`;
+    $('stockCsv').href = `/export/magazyn.csv?${tokenQ()}`;
+    $('customersCsv').href = `/export/klienci.csv?${tokenQ()}`;
+    $('backupLink').href = `/backup/kopia.json?${tokenQ()}`;
     renderAll();
   }
   $('loginForm').addEventListener('submit', (e) => {
@@ -170,19 +248,23 @@
   $('logoutBtn').onclick = () => send({ type: 'logout' });
 
   // ------------------------------------------------------------------ zakładki
-  document.querySelectorAll('#tabs button').forEach((b) => {
-    b.onclick = () => showView(b.dataset.view);
-  });
+  document.querySelectorAll('#tabs button').forEach((b) => { b.onclick = () => showView(b.dataset.view); });
   function showView(v) {
     S.view = v;
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
     document.querySelectorAll('.view').forEach((el) => { el.hidden = el.id !== 'view-' + v; });
-    if (v === 'reports' && !S.report) setRange('today');
+    if (v === 'reports') { if (!S.report) setRange('today'); else renderReport(); }
+    if (v === 'live') renderLiveSide();
   }
-
   function renderAll() {
     renderLive(); renderLiveSide(); renderSettings(); renderSales(); renderProducts(); renderStaff(); renderLog();
+    renderPromos(); renderCustomers(); renderOrders();
   }
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { renderLiveSide(); if (S.view === 'reports') renderReport(); }, 200);
+  });
 
   // ------------------------------------------------------------------ NA ŻYWO
   function statusText(s) {
@@ -191,6 +273,7 @@
     switch (s.screen) {
       case 'Welcome': return '⏸ Kasa czeka na klienta';
       case 'Finished': return '✅ Zakończono — paragon na ekranie';
+      case 'Inventory': return `📋 Inwentaryzacja w toku (${s.inventory ? s.inventory.by : ''}, policzono ${s.inventory ? s.inventory.count : 0})`;
       case 'Shopping':
         if (s.tab === 'Deposit') return '♻️ Klient oddaje opakowania';
         if (s.tab === 'MyCard') return '💚 Klient w zakładce Moja karta';
@@ -213,15 +296,16 @@
     if (!s || !S.me) return;
     $('statusText').textContent = statusText(s);
     $('badges').innerHTML = [
+      `<span class="tag" title="Język klienta">${flags[s.lang] || ''} ${esc(s.kiosk)}</span>`,
       s.demo ? '<span class="tag warn">🧪 DEMO</span>' : '',
       s.outOfOrder ? '<span class="tag red">🚧 AWARIA</span>' : '',
       s.locked ? '<span class="tag red">⏸ WSTRZYMANA</span>' : '',
-      s.loyalty ? '<span class="tag green">💚 karta klienta</span>' : '',
+      s.loyalty ? `<span class="tag green">💚 karta · ${s.points ? s.points.available : 0} pkt</span>` : '',
+      s.stillHere != null ? `<span class="tag warn">⏳ klient nieaktywny — anulowanie za ${s.stillHere} s</span>` : '',
       s.voice ? '' : '<span class="tag">🔇 bez głosu</span>',
     ].join(' ');
     $('count').textContent = s.count ? `(${s.count} szt.)` : '';
 
-    // Prośba o obsługę
     const r = s.request;
     $('request').hidden = !r;
     $('reqBadge').hidden = !r;
@@ -230,7 +314,6 @@
       if (r.id !== S.lastRequestId) { beep(); S.lastRequestId = r.id; }
     }
 
-    // Przyciski
     const active = s.screen === 'Shopping' || s.screen === 'Payment';
     $('lockBtn').textContent = s.locked ? '▶ Odblokuj transakcję' : '⏸ Wstrzymaj transakcję';
     $('lockBtn').className = s.locked ? 'ok' : 'warn';
@@ -238,20 +321,27 @@
     $('ageBtn').hidden = !s.needsAgeCheck;
     $('cancelBtn').disabled = !active;
 
-    // Koszyk
     const ul = $('basket');
-    const rows = s.lines.map((l) => `
+    const products = S.products ? S.products.items : [];
+    const rows = s.lines.map((l) => {
+      const p = products.find((x) => x.code === l.code) || { emoji: l.emoji, code: l.code, imageVersion: l.image };
+      return `
       <li class="${l.id === s.lastLineId && l.id !== lastLineSeen ? 'new' : ''}">
-        <span class="emoji">${esc(l.emoji)}</span>
-        <span class="name"><b>${esc(l.name)}${l.age ? ' 🔞' : ''}</b><small>${esc(l.detail)}</small>
+        ${productThumb(p)}
+        <span class="name"><b>${esc(l.name)}${l.age ? ' 🔞' : ''}</b><small>${esc(l.detail)}${l.tag ? ' · ' + esc(l.tag) : ''}</small>
           ${l.discounts.map((d) => `<div class="disc">${esc(d)}</div>`).join('')}
           ${l.deposit ? `<small>${esc(l.deposit)}</small>` : ''}</span>
         <span class="price">${esc(l.total)}</span>
         ${s.screen === 'Shopping' ? `<button class="ghost small" data-remove="${l.id}" title="Usuń z koszyka">🗑</button>` : ''}
-      </li>`);
-    s.coupons.forEach((c) => rows.push(`<li class="adj"><span class="emoji">🎟️</span><span class="name"><b>Kupon: ${esc(c.label)}</b></span><span class="price">${esc(c.value)}</span></li>`));
-    s.vouchers.forEach((v) => rows.push(`<li class="adj"><span class="emoji">🎫</span><span class="name"><b>${esc(v.label)}</b></span><span class="price">${esc(v.value)}</span></li>`));
-    if (s.containers.count > 0) rows.push(`<li class="adj"><span class="emoji">♻️</span><span class="name"><b>Skanowane opakowania: ${s.containers.count}</b><small>jeszcze bez bonu</small></span><span class="price">${esc(s.containers.value)}</span></li>`);
+      </li>`;
+    });
+    const adj = (icon, label, value) => `<li class="adj"><span class="emoji">${icon}</span><span class="name"><b>${esc(label)}</b></span><span class="price">${esc(value)}</span></li>`;
+    s.bundles.forEach((b) => rows.push(adj('🧺', /^zestaw/i.test(b.label) ? b.label : 'Zestaw: ' + b.label, b.value)));
+    s.coupons.forEach((c) => rows.push(adj('🎟️', 'Kupon: ' + c.label, c.value)));
+    s.rewards.forEach((c) => rows.push(adj('⭐', c.label, c.value)));
+    s.vouchers.forEach((v) => rows.push(adj('🎫', v.label, v.value)));
+    s.giftCards.forEach((v) => rows.push(adj('🎁', v.label, v.value)));
+    if (s.containers.count > 0) rows.push(adj('♻️', `Skanowane opakowania: ${s.containers.count} (jeszcze bez bonu)`, s.containers.value));
     ul.innerHTML = rows.length ? rows.join('') : '<li class="empty" style="display:block">Koszyk jest pusty</li>';
     const fresh = ul.querySelector('li.new');
     if (fresh) { fresh.scrollIntoView({ block: 'nearest' }); setTimeout(() => fresh.classList.remove('new'), 1500); }
@@ -259,13 +349,14 @@
 
     const t = s.totals;
     $('totals').innerHTML = [
-      t.discount ? `<div class="row"><span>Suma bez rabatów</span><span>${esc(t.regular)}</span></div><div class="row" style="color:var(--red)"><span>Rabaty i kupony</span><span>${esc(t.discount)}</span></div>` : '',
+      t.discount ? `<div class="row"><span>Suma bez rabatów</span><span>${esc(t.regular)}</span></div><div class="row" style="color:var(--red)"><span>Rabaty, kupony, nagrody</span><span>${esc(t.discount)}</span></div>` : '',
       t.deposits ? `<div class="row"><span>Kaucja</span><span>${esc(t.deposits)}</span></div>` : '',
-      t.vouchers ? `<div class="row" style="color:var(--green)"><span>Bony kaucyjne</span><span>${esc(t.vouchers)}</span></div>` : '',
+      t.vouchers ? `<div class="row" style="color:var(--green)"><span>Bony i karty podarunkowe</span><span>${esc(t.vouchers)}</span></div>` : '',
+      t.donation ? `<div class="row"><span>❤️ Darowizna (zaokrąglenie)</span><span>${esc(t.donation)}</span></div>` : '',
+      s.nip ? `<div class="row"><span>🧾 NIP na paragonie</span><span>${esc(s.nip)}</span></div>` : '',
       `<div class="row pay"><span>Do zapłaty</span><span>${esc(t.toPay)}</span></div>`,
     ].join('');
 
-    // Nierozpoznane kody
     $('unknownCard').hidden = !s.unknown.length;
     $('unknownRows').innerHTML = s.unknown.map((u) => `
       <tr><td><code>${esc(u.code)}</code></td><td class="muted">${timeOf(u.time)}</td>
@@ -281,14 +372,25 @@
       $('kRevenue').textContent = t.revenue;
       $('kNet').textContent = t.returnsCount ? `po zwrotach: ${t.net}` : 'netto po zwrotach';
       $('kCount').textContent = t.count;
-      $('kDemo').textContent = t.demoCount ? `+ ${t.demoCount} w trybie demo` : '';
+      $('kDemo').textContent = t.demoCount ? `+ ${t.demoCount} w trybie demo` : (t.loyaltyCount ? `${t.loyaltyCount} z kartą klienta` : '');
       $('kAvg').textContent = t.avg;
       $('kDuration').textContent = `średni czas: ${t.avgDuration}`;
-      $('kDiscounts').textContent = t.discounts;
-      $('kDeposit').textContent = `kaucja pobrana: ${t.deposits}`;
-      $('depositSummary').innerHTML = `Dziś oddano <b>${t.containers}</b> opakowań · wydano <b>${t.vouchersIssued}</b> bonów na <b>${esc(t.vouchersIssuedValue)}</b> · odliczono z bonów <b>${esc(t.vouchersUsed)}</b>.<br>Niewykorzystane bony: <b>${d.vouchers.openCount}</b> na <b>${esc(d.vouchers.openValue)}</b>.`;
+      $('kRating').textContent = t.ratingCount ? `${t.ratingAvg} / 5` : '–';
+      $('kRatingN').textContent = t.ratingCount ? `${t.ratingCount} ocen` : 'brak ocen';
+      $('depositSummary').innerHTML = `Dziś oddano <b>${t.containers}</b> opakowań · wydano <b>${t.vouchersIssued}</b> bonów na <b>${esc(t.vouchersIssuedValue)}</b> · odliczono z bonów <b>${esc(t.vouchersUsed)}</b>.<br>
+        Niewykorzystane bony: <b>${d.vouchers.openCount}</b> na <b>${esc(d.vouchers.openValue)}</b> · karty podarunkowe użyte dziś: <b>${esc(t.giftCardsUsed)}</b>.<br>
+        ❤️ Zbiórka dziś: <b>${esc(t.donations)}</b> (${t.donationsCount} osób).`;
       $('liveRecent').innerHTML = d.recent.slice(0, 8).map((r) => `<tr class="${r.demo ? 'demo' : ''}"><td>#${r.number}</td><td>${timeOf(r.time)}</td><td>${esc(r.method)}${r.demo ? ' <span class="tag warn">DEMO</span>' : ''}</td><td class="r"><b>${esc(r.total)}</b></td></tr>`).join('')
         || '<tr><td colspan="4" class="empty">Jeszcze nic nie sprzedano</td></tr>';
+      if (S.view === 'live') {
+        const el = $('liveHours');
+        el.dataset.label = 'Liczba transakcji dziś w każdej godzinie';
+        columnChart(el, {
+          labels: t.hourCounts.map((_, h) => String(h)), values: t.hourCounts, every: 3,
+          fmt: (v) => String(Math.round(v)),
+          tip: (h) => `${t.hourCounts[h]} transakcji|godz. ${h}:00–${h}:59 · ${zl(t.hourRevenue[h])}`,
+        });
+      }
     }
     const p = S.products;
     if (p) {
@@ -296,13 +398,12 @@
       $('lowCard').hidden = !low.length;
       $('lowBadge').hidden = !low.length;
       $('lowBadge').textContent = low.length;
-      $('lowRows').innerHTML = low.map((i) => `<tr><td>${esc(i.emoji)} ${esc(i.name)}</td>
+      $('lowRows').innerHTML = low.map((i) => `<tr><td>${productThumb(i)}${esc(i.name)}</td>
         <td class="r" style="color:var(--red)"><b>${stockText(i.stock, i.unit === 'Kilogram')}</b> / min. ${stockText(i.minStock, i.unit === 'Kilogram')}</td>
         <td class="actions-cell"><button class="small" data-delivery="${esc(i.code)}">🚚 Dostawa</button></td></tr>`).join('');
     }
   }
 
-  // Licznik czasu transakcji odświeżany lokalnie
   setInterval(() => {
     const s = S.state;
     $('clock').textContent = new Date().toLocaleTimeString('pl-PL');
@@ -320,12 +421,13 @@
     const reason = prompt('Powód wstrzymania (klient zobaczy go na ekranie):', 'Kontrola zakupów');
     if (reason !== null) send({ type: 'lock', reason });
   };
+  $('lowOrderBtn').onclick = () => { send({ type: 'createOrders' }); showView('orders'); };
   $('basket').addEventListener('click', (e) => {
     const id = e.target.closest('[data-remove]')?.dataset.remove;
     if (id && confirm('Usunąć ten produkt z koszyka klienta?')) send({ type: 'removeLine', lineId: Number(id) });
   });
 
-  // ------------------------------------------------------------------ ustawienia kasy
+  // ------------------------------------------------------------------ ustawienia
   function renderSettings() {
     const st = S.settings;
     if (!st) return;
@@ -333,35 +435,72 @@
     $('setVoice').checked = st.voiceEnabled;
     $('setOut').checked = st.outOfOrder;
     if (document.activeElement !== $('outMsg')) $('outMsg').value = st.outOfOrderMessage;
-    if (document.activeElement !== $('depositRate')) $('depositRate').value = zlInput(st.depositRate);
+    const f = $('settingsForm');
+    if (!f.contains(document.activeElement)) {
+      f.kioskName.value = st.kioskName;
+      f.depositRate.value = zlInput(st.depositRate);
+      f.inactivitySeconds.value = st.inactivitySeconds;
+      f.randomCheckEvery.value = st.randomCheckEvery;
+      f.lockAfterUnknown.value = st.lockAfterUnknown;
+      f.pointsPerZloty.value = st.pointsPerZloty;
+      f.charityEnabled.checked = st.charityEnabled;
+      f.charityName.value = st.charityName;
+    }
   }
   $('setDemo').onchange = (e) => send({ type: 'setSettings', demoMode: e.target.checked });
   $('setVoice').onchange = (e) => send({ type: 'setSettings', voiceEnabled: e.target.checked });
   $('setOut').onchange = (e) => send({ type: 'setSettings', outOfOrder: e.target.checked, outOfOrderMessage: $('outMsg').value.trim() });
-  $('saveDeposit').onclick = () => {
-    const g = parseZl($('depositRate').value);
-    if (!g || g <= 0) { toast('Podaj kwotę, np. 0,50', false); return; }
-    send({ type: 'setSettings', depositRate: g });
+  $('settingsForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const rate = parseZl(f.depositRate.value);
+    const ints = ['inactivitySeconds', 'randomCheckEvery', 'lockAfterUnknown', 'pointsPerZloty'].map((k) => Number(f[k].value));
+    if (!rate || rate <= 0 || ints.some((v) => !Number.isInteger(v) || v < 0)) { toast('Sprawdź liczby w ustawieniach', false); return; }
+    send({
+      type: 'setSettings', kioskName: f.kioskName.value.trim(), depositRate: rate,
+      inactivitySeconds: ints[0], randomCheckEvery: ints[1], lockAfterUnknown: ints[2], pointsPerZloty: ints[3],
+      charityEnabled: f.charityEnabled.checked, charityName: f.charityName.value.trim(),
+    });
+  });
+  $('restoreFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!confirm(`Przywrócić dane z pliku „${file.name}”? Obecne dane kasy zostaną zastąpione.`)) return;
+    try {
+      const res = await fetch(`/restore?${tokenQ()}`, { method: 'POST', body: await file.text() });
+      const r = await res.json();
+      toast(r.message, r.ok);
+    } catch (err) { toast('Nie udało się wysłać pliku', false); }
+  });
+  $('clearSalesBtn').onclick = () => {
+    if (confirm('Usunąć całą historię sprzedaży, zwrotów, bonów, faktur i ocen? Tego nie da się cofnąć.')) send({ type: 'clearSales' });
   };
 
-  // ------------------------------------------------------------------ SPRZEDAŻ I ZWROTY
+  // ------------------------------------------------------------------ SPRZEDAŻ, ZWROTY, FAKTURY
   function renderSales() {
     const d = S.sales;
     if (!d || !S.me) return;
-    const t = encodeURIComponent(S.token || '');
     $('salesRows').innerHTML = d.recent.map((r) => `
       <tr class="${r.demo ? 'demo' : ''}">
         <td>#${r.number}</td><td>${dateTimeOf(r.time)}</td><td>${r.items}</td>
-        <td>${esc(r.method)}${r.loyalty ? ' 💚' : ''}${r.demo ? ' <span class="tag warn">DEMO</span>' : ''}${r.returned ? ' <span class="tag red">zwrot</span>' : ''}</td>
+        <td>${esc(r.method)}${r.loyalty ? ' 💚' : ''}${r.demo ? ' <span class="tag warn">DEMO</span>' : ''}${r.returned ? ' <span class="tag red">zwrot</span>' : ''}${r.nip ? ' <span class="tag">NIP</span>' : ''}${r.donation ? ' ❤️' : ''}</td>
         <td>${esc(r.duration)}</td><td class="r"><b>${esc(r.total)}</b></td>
         <td class="actions-cell"><a href="/paragon/${r.number}-${esc(r.key)}.pdf" target="_blank">🧾 PDF</a>
-          <button class="small ghost" data-return="${r.number}">↩ Zwrot</button></td>
+          <button class="small ghost" data-return="${r.number}">↩ Zwrot</button>
+          ${r.invoice ? `<a href="/faktura/${r.invoice.id}.pdf?${tokenQ()}" target="_blank">📄 ${esc(r.invoice.number)}</a>`
+            : (r.demo ? '' : `<button class="small ghost" data-invoice="${r.number}">📄 Faktura</button>`)}</td>
       </tr>`).join('') || '<tr><td colspan="7" class="empty">Jeszcze nic nie sprzedano</td></tr>';
     $('returnRows').innerHTML = d.returns.map((r) => `
       <tr><td>${r.id}</td><td>${dateTimeOf(r.time)}</td><td>#${r.saleNumber}</td><td>${esc(r.reason)}<br><small class="muted">${esc(r.method)}</small></td>
       <td>${esc(r.employee)}</td><td class="r"><b>${esc(r.total)}</b></td>
-      <td class="actions-cell"><a href="/zwrot/${r.id}.pdf?t=${t}" target="_blank">PDF</a></td></tr>`).join('')
+      <td class="actions-cell"><a href="/zwrot/${r.id}.pdf?${tokenQ()}" target="_blank">PDF</a></td></tr>`).join('')
       || '<tr><td colspan="7" class="empty">Brak zwrotów</td></tr>';
+    $('invoiceRows').innerHTML = d.invoices.map((i) => `
+      <tr><td><b>${esc(i.number)}</b><br><small class="muted">${dateOf(i.time)}</small></td><td>#${i.saleNumber}</td>
+      <td>${esc(i.company)}<br><small class="muted">NIP ${esc(i.nip)}</small></td><td>${esc(i.employee)}</td>
+      <td class="actions-cell"><a href="/faktura/${i.id}.pdf?${tokenQ()}" target="_blank">PDF</a></td></tr>`).join('')
+      || '<tr><td colspan="5" class="empty">Brak faktur</td></tr>';
     $('voucherInfo').innerHTML = `Niewykorzystane: <b>${d.vouchers.openCount}</b> na <b>${esc(d.vouchers.openValue)}</b>`;
     $('voucherRows').innerHTML = d.vouchers.recent.map((v) => `
       <tr><td>${v.number}<br><small class="muted"><code>${esc(v.code)}</code></small></td><td>${dateTimeOf(v.time)}</td>
@@ -369,12 +508,11 @@
       <td>${v.usedInSale ? `<span class="tag">wykorzystany #${v.usedInSale}</span>` : '<span class="tag green">aktywny</span>'}</td></tr>`).join('')
       || '<tr><td colspan="5" class="empty">Brak bonów</td></tr>';
   }
-  $('clearSalesBtn').onclick = () => {
-    if (confirm('Usunąć całą historię sprzedaży, zwrotów i bonów? Tego nie da się cofnąć.')) send({ type: 'clearSales' });
-  };
   $('salesRows').addEventListener('click', (e) => {
     const n = e.target.closest('[data-return]')?.dataset.return;
-    if (n) send({ type: 'getSale', number: Number(n) });
+    if (n) send({ type: 'getSale', number: Number(n), purpose: 'return' });
+    const inv = e.target.closest('[data-invoice]')?.dataset.invoice;
+    if (inv) send({ type: 'getSale', number: Number(inv), purpose: 'invoice' });
   });
 
   function openReturnModal(sale) {
@@ -411,26 +549,61 @@
     });
   }
 
+  function nipValid(nip) {
+    const d = nip.replace(/\D/g, '');
+    if (d.length !== 10) return false;
+    const w = [6, 5, 7, 2, 3, 4, 5, 6, 7];
+    const sum = w.reduce((a, x, i) => a + x * Number(d[i]), 0) % 11;
+    return sum !== 10 && sum === Number(d[9]);
+  }
+  function openInvoiceModal(sale) {
+    modal(`<h2>📄 Faktura do paragonu #${sale.number}</h2>
+      <p class="muted">${dateTimeOf(sale.time)} · ${esc(sale.total)} · dokument demonstracyjny (sklep do zabawy)</p>
+      <form class="form" id="invoiceForm">
+        <label>NIP nabywcy<input name="nip" required inputmode="numeric" value="${esc(sale.nip)}" placeholder="10 cyfr"></label>
+        <label>Nazwa firmy<input name="company" required placeholder="np. Firma Przykładowa sp. z o.o."></label>
+        <label>Adres<input name="address" placeholder="ulica, kod, miasto"></label>
+        <div class="actions"><button type="button" class="ghost" data-close>Anuluj</button><button class="primary">Wystaw fakturę</button></div>
+      </form>`);
+    const f = $('invoiceForm');
+    (sale.nip ? f.company : f.nip).focus();
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!nipValid(f.nip.value)) { toast('Nieprawidłowy NIP — sprawdź cyfry', false); return; }
+      S.modalWaiting = true;
+      send({ type: 'invoice', saleNumber: sale.number, nip: f.nip.value.replace(/\D/g, ''), company: f.company.value.trim(), address: f.address.value.trim() });
+    });
+  }
+
   // ------------------------------------------------------------------ PRODUKTY I MAGAZYN
+  function runningPromosFor(p) {
+    if (!S.promos) return [];
+    return S.promos.items.filter((x) => x.running && x.active && (x.productCodes.includes(p.code) || (x.category && x.category === p.category)));
+  }
   function renderProducts() {
     const p = S.products;
     if (!p || !S.me) return;
+    const sel = $('productCategory');
+    const current = sel.value;
+    sel.innerHTML = '<option value="">Wszystkie kategorie</option>' + p.categories.map((c) => `<option>${esc(c)}</option>`).join('');
+    sel.value = p.categories.includes(current) ? current : '';
     const q = $('productSearch').value.trim().toLowerCase();
     const items = p.items
-      .filter((i) => !q || i.name.toLowerCase().includes(q) || i.code.includes(q))
+      .filter((i) => (!sel.value || i.category === sel.value) && (!q || i.name.toLowerCase().includes(q) || i.code.includes(q) || (i.category || '').toLowerCase().includes(q)))
       .sort((a, b) => a.name.localeCompare(b.name, 'pl'));
     $('productRows').innerHTML = items.map((i) => {
       const kg = i.unit === 'Kilogram';
-      const flags = [
+      const tags = [
         i.age ? '<span class="tag red">18+</span>' : '',
         i.deposit ? `<span class="tag green">kaucja ${zl(i.deposit)}</span>` : '',
         i.promo ? '<span class="tag warn">drugi −50%</span>' : '',
+        ...runningPromosFor(i).map((x) => `<span class="tag warn">🔥 ${esc(x.describe)}</span>`),
         !i.hasBarcode ? '<span class="tag">bez kodu</span>' : '',
         i.isBag ? '<span class="tag">torba</span>' : '',
       ].join(' ');
       const low = i.stock <= i.minStock;
       return `<tr class="${low ? 'low' : ''}">
-        <td>${esc(i.emoji)} <b>${esc(i.name)}</b> ${flags}</td>
+        <td>${productThumb(i)}<b>${esc(i.name)}</b> ${tags}<span class="sub">${esc([i.category, i.supplier].filter(Boolean).join(' · '))}</span></td>
         <td><code>${esc(i.code)}</code></td>
         <td class="r">${zl(i.price)}${kg ? '/kg' : ''}</td>
         <td class="r">${i.loyaltyPrice != null ? zl(i.loyaltyPrice) : '<span class="muted">–</span>'}</td>
@@ -438,24 +611,31 @@
         <td class="r" ${low ? 'style="color:var(--red)"' : ''}><b>${stockText(i.stock, kg)}</b> ${kg ? '' : 'szt.'}</td>
         <td class="r muted">${stockText(i.minStock, kg)}</td>
         <td class="actions-cell">
-          <button class="small" data-delivery="${esc(i.code)}">🚚</button>
+          <button class="small" data-delivery="${esc(i.code)}" title="Przyjmij dostawę">🚚</button>
           <button class="small mgr" data-edit="${esc(i.code)}">✏️ Edytuj</button>
-          <button class="small ghost mgr" data-delete="${esc(i.code)}">🗑</button>
+          <button class="small ghost mgr" data-delete="${esc(i.code)}" title="Usuń">🗑</button>
         </td></tr>`;
     }).join('') || '<tr><td colspan="8" class="empty">Brak produktów</td></tr>';
 
     $('codesSection').hidden = !S.showCodes;
-    if (S.showCodes) {
-      const cards = p.items.filter((i) => i.hasBarcode && eanBits(i.code)).sort((a, b) => a.name.localeCompare(b.name, 'pl'))
-        .map((i) => `<div class="code-card"><div class="n">${esc(i.emoji)} ${esc(i.name)}</div>${barcodeSvg(i.code)}<div class="c">${esc(i.code)}</div><div class="muted">${zl(i.price)}</div></div>`);
-      const coupons = p.coupons.map((c) => `<div class="code-card" style="border-color:var(--teal)"><div class="n">${esc(c.emoji)} KUPON: ${esc(c.name)}</div>${barcodeSvg(c.code)}<div class="c">${esc(c.code)}</div><div class="muted">${esc(c.conditions)}</div></div>`);
-      $('codes').innerHTML = coupons.concat(cards).join('');
-    }
+    if (S.showCodes) $('codes').innerHTML = codesHtml();
+  }
+  function codesHtml() {
+    const p = S.products;
+    const cards = p.items.filter((i) => i.hasBarcode && eanBits(i.code)).sort((a, b) => a.name.localeCompare(b.name, 'pl'))
+      .map((i) => `<div class="code-card"><div class="n">${esc(i.emoji)} ${esc(i.name)}</div>${barcodeSvg(i.code)}<div class="c">${esc(i.code)}</div><div class="muted">${zl(i.price)}</div></div>`);
+    const coupons = p.coupons.map((c) => `<div class="code-card" style="border-color:var(--teal)"><div class="n">${esc(c.emoji)} KUPON: ${esc(c.name)}</div>${barcodeSvg(c.code)}<div class="c">${esc(c.code)}</div><div class="muted">${esc(c.conditions)}</div></div>`);
+    return coupons.concat(cards).join('');
   }
   $('productSearch').addEventListener('input', renderProducts);
+  $('productCategory').addEventListener('change', renderProducts);
   $('codesBtn').onclick = () => { S.showCodes = !S.showCodes; renderProducts(); };
+  $('printCodesBtn').onclick = () => printHtml(`<div class="codes">${codesHtml()}</div>`);
   $('addProductBtn').onclick = () => openProductModal(null);
   $('deliveryBtn').onclick = () => openDeliveryModal(null);
+  $('shelfBtn').onclick = () => openShelfModal();
+  $('shortDateBtn').onclick = () => openShortDateModal();
+  $('importBtn').onclick = () => openImportModal();
 
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button, a');
@@ -470,16 +650,31 @@
     else if (t.hasAttribute('data-close')) closeModal();
   });
 
+  async function resizeImage(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = url; });
+      const max = 360, scale = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.85);
+    } finally { URL.revokeObjectURL(url); }
+  }
+
   function openProductModal(code, newCode) {
     const p = code ? S.products.items.find((i) => i.code === code) : null;
     const v = p || {
       code: newCode || '', name: '', emoji: '📦', price: 0, loyaltyPrice: null, vat: 'A', unit: 'Piece', promo: null,
-      age: false, hasBarcode: true, isBag: false, deposit: 0, stock: 0, minStock: 5,
+      age: false, hasBarcode: true, isBag: false, deposit: 0, stock: 0, minStock: 5, category: '', supplier: '', imageVersion: 0,
     };
+    const imgSrc = p && p.imageVersion > 0 ? `/img/${encodeURIComponent(p.code)}.jpg?v=${p.imageVersion}` : '';
     modal(`<h2>${p ? '✏️ Edytuj produkt' : '➕ Nowy produkt'}</h2>
       <form class="form" id="productForm">
-        <label>Kod kreskowy (EAN) albo kod PLU<input name="code" required value="${esc(v.code)}" placeholder="np. 5901234123457"></label>
-        <label>Nazwa<input name="name" required value="${esc(v.name)}" placeholder="np. Mleko 2% 1 l"></label>
+        <div class="grid2">
+          <label>Kod kreskowy (EAN) albo kod PLU<input name="code" required value="${esc(v.code)}" placeholder="np. 5901234123457"></label>
+          <label>Nazwa<input name="name" required value="${esc(v.name)}" placeholder="np. Mleko 2% 1 l"></label>
+        </div>
         <div class="grid3">
           <label>Ikona (emoji)<input name="emoji" value="${esc(v.emoji)}"></label>
           <label>Cena (zł)<input name="price" required inputmode="decimal" value="${p ? zlInput(v.price) : ''}" placeholder="np. 3,49"></label>
@@ -488,20 +683,44 @@
         <div class="grid3">
           <label>VAT<select name="vat"><option value="A">A 23%</option><option value="B">B 8%</option><option value="C">C 5%</option></select></label>
           <label>Sprzedaż<select name="unit"><option value="Piece">na sztuki</option><option value="Kilogram">na wagę (cena za kg)</option></select></label>
-          <label>Promocja<select name="promo"><option value="">brak</option><option value="SecondHalfPrice">drugi 50% taniej</option></select></label>
+          <label>Promocja na produkcie<select name="promo"><option value="">brak</option><option value="SecondHalfPrice">drugi 50% taniej</option></select></label>
         </div>
         <div class="grid3">
+          <label>Kategoria<input name="category" list="catList" value="${esc(v.category)}" placeholder="np. Nabiał"></label>
+          <label>Dostawca<input name="supplier" list="supList" value="${esc(v.supplier)}" placeholder="np. Hurtownia nabiału"></label>
           <label>Kaucja za opakowanie<select name="deposit"><option value="0">brak</option><option value="50">0,50 zł (plastik, puszka)</option><option value="100">1,00 zł (szkło zwrotne)</option></select></label>
-          <label>Stan magazynu<input name="stock" inputmode="decimal" value="${stockText(v.stock, v.unit === 'Kilogram')}"></label>
-          <label>Ostrzegaj poniżej<input name="minStock" inputmode="decimal" value="${stockText(v.minStock, v.unit === 'Kilogram')}"></label>
+        </div>
+        <datalist id="catList">${S.products.categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+        <datalist id="supList">${S.products.suppliers.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+        <div class="grid3">
+          <label>Stan magazynu<input name="stock" inputmode="decimal" value="${stockText(v.stock, v.unit === 'Kilogram').replace(' kg', '')}"></label>
+          <label>Ostrzegaj poniżej<input name="minStock" inputmode="decimal" value="${stockText(v.minStock, v.unit === 'Kilogram').replace(' kg', '')}"></label>
+          <div></div>
         </div>
         <label class="check"><input type="checkbox" name="age" ${v.age ? 'checked' : ''}> Alkohol / produkt 18+ (kasa wezwie obsługę)</label>
         <label class="check"><input type="checkbox" name="noBarcode" ${v.hasBarcode ? '' : 'checked'}> Bez kodu kreskowego — klient wybiera go w zakładce „Bez kodu”</label>
         <label class="check"><input type="checkbox" name="isBag" ${v.isBag ? 'checked' : ''}> Torba — proponowana przed płatnością</label>
+        ${p ? `<div class="toolbar" style="margin-top:8px">
+          ${imgSrc ? `<img class="preview-img" src="${imgSrc}" alt="">` : `<span class="emoji-thumb" style="font-size:48px;width:96px">${esc(v.emoji)}</span>`}
+          <label class="btn" style="cursor:pointer">📷 ${imgSrc ? 'Zmień zdjęcie' : 'Dodaj zdjęcie'}<input type="file" id="photoInput" accept="image/*" hidden></label>
+          ${imgSrc ? '<button type="button" class="ghost" id="photoRemove">Usuń zdjęcie</button>' : ''}
+          <span class="muted">Zdjęcie pojawi się na kasie zamiast ikony.</span></div>` : '<p class="muted">Zdjęcie dodasz po zapisaniu produktu (Edytuj).</p>'}
         <div class="actions"><button type="button" class="ghost" data-close>Anuluj</button><button class="primary">Zapisz</button></div>
       </form>`);
     const f = $('productForm');
     f.vat.value = v.vat; f.unit.value = v.unit; f.promo.value = v.promo || ''; f.deposit.value = String(v.deposit || 0);
+    if (p) {
+      $('photoInput').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const data = await resizeImage(file);
+          send({ type: 'setImage', code: p.code, data });
+          closeModal();
+        } catch (err) { toast('Nie udało się wczytać zdjęcia', false); }
+      });
+      $('photoRemove')?.addEventListener('click', () => { send({ type: 'setImage', code: p.code, data: '' }); closeModal(); });
+    }
     f.addEventListener('submit', (e) => {
       e.preventDefault();
       const price = parseZl(f.price.value);
@@ -515,22 +734,26 @@
         code: f.code.value.trim(), name: f.name.value.trim(), emoji: f.emoji.value.trim() || '📦', price,
         loyaltyPrice: loyalty == null ? null : loyalty, vat: f.vat.value, unit: f.unit.value, promo: f.promo.value || null,
         age: f.age.checked, hasBarcode: !f.noBarcode.checked, isBag: f.isBag.checked, deposit: Number(f.deposit.value),
-        stock, minStock,
+        stock, minStock, category: f.category.value.trim(), supplier: f.supplier.value.trim(), imageVersion: v.imageVersion || 0,
       };
       S.modalWaiting = true;
       send({ type: 'saveProduct', product, originalCode: p ? p.code : '' });
     });
-    (p ? f.name : (newCode ? f.name : f.code)).focus();
+    (p || newCode ? f.name : f.code).focus();
+  }
+
+  function productOptions(filter = () => true) {
+    return S.products.items.filter(filter).slice().sort((a, b) => a.name.localeCompare(b.name, 'pl'))
+      .map((i) => `<option value="${esc(i.code)}">${esc(i.emoji)} ${esc(i.name)} — stan ${stockText(i.stock, i.unit === 'Kilogram')} ${i.unit === 'Kilogram' ? 'kg' : 'szt.'}</option>`).join('');
   }
 
   function openDeliveryModal(code) {
-    const items = S.products.items.slice().sort((a, b) => a.name.localeCompare(b.name, 'pl'));
     modal(`<h2>🚚 Przyjęcie dostawy</h2>
       <form class="form" id="deliveryForm">
-        <label>Produkt<select name="code">${items.map((i) => `<option value="${esc(i.code)}">${esc(i.emoji)} ${esc(i.name)} — stan ${stockText(i.stock, i.unit === 'Kilogram')} ${i.unit === 'Kilogram' ? 'kg' : 'szt.'}</option>`).join('')}</select></label>
+        <label>Produkt<select name="code">${productOptions()}</select></label>
         <div class="grid2">
           <label>Ilość (szt. albo kg)<input name="amount" required inputmode="decimal" placeholder="np. 24"></label>
-          <label>Dokument / dostawca<input name="note" placeholder="np. FV 12/2026, Hurtownia ABC"></label>
+          <label>Dokument / dostawca<input name="note" placeholder="np. WZ 12/2026, Hurtownia"></label>
         </div>
         <div class="actions"><button type="button" class="ghost" data-close>Anuluj</button><button class="primary">Przyjmij</button></div>
       </form>`);
@@ -546,11 +769,393 @@
     });
   }
 
+  // Etykiety cenowe na półkę
+  function shelfLabel(p) {
+    const kg = p.unit === 'Kilogram';
+    const [zlPart, grPart] = zlInput(p.price).split(',');
+    const promos = runningPromosFor(p);
+    return `<div class="shelf">
+      <div class="nm">${esc(p.name)}</div>
+      <div class="pr">${zlPart},${grPart} <span>zł${kg ? '/kg' : ''}</span></div>
+      <div class="un">${kg ? 'cena za 1 kg' : 'cena za 1 szt.'}${p.deposit ? ` · + kaucja ${zl(p.deposit)}` : ''}</div>
+      ${p.loyaltyPrice != null ? `<div class="card">💚 z kartą ${zl(p.loyaltyPrice)}${kg ? '/kg' : ''}</div>` : ''}
+      ${promos.map((x) => `<span class="promo">${esc(x.describe)}</span>`).join(' ')}
+      ${p.hasBarcode && eanBits(p.code) ? barcodeSvg(p.code, '') : ''}
+      <div class="cd">${esc(p.code)} · ${dateOf(Date.now())}</div>
+    </div>`;
+  }
+  function openShelfModal() {
+    const cats = S.products.categories;
+    modal(`<h2>🏷️ Etykiety cenowe na półki</h2>
+      <form class="form" id="shelfForm">
+        <div class="toolbar">
+          <select id="shelfCat"><option value="">Wszystkie kategorie</option>${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select>
+          <button type="button" class="small" id="shelfAll">Zaznacz wszystkie</button>
+          <button type="button" class="small ghost" id="shelfNone">Odznacz</button>
+        </div>
+        <div class="pick-list" id="shelfList"></div>
+        <p class="muted">Etykieta ma cenę, cenę z kartą, promocję, kaucję i kod kreskowy. Drukuj na A4 (3 w rzędzie).</p>
+        <div class="actions"><button type="button" class="ghost" data-close>Anuluj</button><button class="primary">🖨️ Drukuj zaznaczone</button></div>
+      </form>`);
+    const fill = () => {
+      const cat = $('shelfCat').value;
+      $('shelfList').innerHTML = S.products.items.filter((i) => !cat || i.category === cat).sort((a, b) => a.name.localeCompare(b.name, 'pl'))
+        .map((i) => `<label><input type="checkbox" value="${esc(i.code)}" checked> ${esc(i.emoji)} ${esc(i.name)} — ${zl(i.price)}</label>`).join('');
+    };
+    fill();
+    $('shelfCat').onchange = fill;
+    $('shelfAll').onclick = () => $('shelfList').querySelectorAll('input').forEach((i) => { i.checked = true; });
+    $('shelfNone').onclick = () => $('shelfList').querySelectorAll('input').forEach((i) => { i.checked = false; });
+    $('shelfForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const codes = [...$('shelfList').querySelectorAll('input:checked')].map((i) => i.value);
+      if (!codes.length) { toast('Zaznacz produkty', false); return; }
+      const html = codes.map((c) => S.products.items.find((p) => p.code === c)).filter(Boolean).map(shelfLabel).join('');
+      closeModal();
+      printHtml(`<div class="labels-grid">${html}</div>`);
+    });
+  }
+
+  // Krótka data
+  function openShortDateModal() {
+    modal(`<h2>⏳ Krótka data — etykiety z obniżką</h2>
+      <p class="muted">Naklej etykietę na produkt z krótkim terminem. Klient skanuje etykietę zamiast kodu produktu — kasa policzy obniżoną cenę. Każda etykieta działa raz.</p>
+      <form class="form" id="shortForm">
+        <label>Produkt<select name="code">${productOptions((i) => i.unit !== 'Kilogram')}</select></label>
+        <div class="grid2">
+          <label>Obniżka<select name="percent"><option value="20">−20%</option><option value="30" selected>−30%</option><option value="50">−50%</option><option value="70">−70%</option></select></label>
+          <label>Ile etykiet<input name="count" inputmode="numeric" value="3"></label>
+        </div>
+        <div class="actions"><button type="button" class="ghost" data-close>Anuluj</button><button class="primary">Utwórz i drukuj</button></div>
+      </form>`);
+    $('shortForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const count = Number(f.count.value);
+      if (!Number.isInteger(count) || count < 1 || count > 50) { toast('Od 1 do 50 etykiet', false); return; }
+      send({ type: 'createLabels', code: f.code.value, percent: Number(f.percent.value), count });
+    });
+  }
+  function stickerHtml(l) {
+    return `<div class="sticker"><div class="big">KRÓTKA DATA −${l.percent}%</div><div><b>${esc(l.product)}</b></div>
+      <div><span class="old">${esc(l.oldPrice)}</span> → <span class="new">${esc(l.newPrice)}</span></div>${barcodeSvg(l.code, '')}<div class="cd" style="font-family:monospace;font-size:10px">${esc(l.code)}</div></div>`;
+  }
+  function showShortDateLabels(labels) {
+    modal(`<h2>⏳ Etykiety gotowe (${labels.length})</h2>
+      <div class="labels-grid">${labels.map(stickerHtml).join('')}</div>
+      <p class="muted">Wydrukuj i naklej — albo pokaż kod z ekranu kamerze kasy.</p>
+      <div class="actions"><button type="button" class="ghost" data-close>Zamknij</button><button class="primary" id="printStickers">🖨️ Drukuj</button></div>`);
+    $('printStickers').onclick = () => printHtml(`<div class="labels-grid">${labels.map(stickerHtml).join('')}</div>`);
+  }
+
+  // Import z Excela (CSV)
+  function parseCsv(text) {
+    text = text.replace(/^﻿/, '');
+    const first = text.split(/\r?\n/)[0] || '';
+    const delim = [';', '\t', ','].map((d) => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+    const rows = []; let row = [], cell = '', quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (quoted) {
+        if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; } else cell += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === delim) { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += ch;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter((r) => r.some((c) => c.trim()));
+  }
+  const norm = (s) => s.toLowerCase().trim().replace(/ą/g, 'a').replace(/ć/g, 'c').replace(/ę/g, 'e').replace(/ł/g, 'l')
+    .replace(/ń/g, 'n').replace(/ó/g, 'o').replace(/ś/g, 's').replace(/[źż]/g, 'z');
+  const COLS = {
+    code: ['kod', 'ean', 'kod kreskowy', 'code'], name: ['produkt', 'nazwa', 'name'], price: ['cena', 'price'],
+    loyaltyPrice: ['cena z karta', 'cena karta'], vat: ['vat', 'ptu'], unit: ['jednostka', 'jm', 'j.m.'],
+    stock: ['stan', 'ilosc'], minStock: ['minimum', 'min', 'stan minimalny'], deposit: ['kaucja'],
+    category: ['kategoria'], supplier: ['dostawca'], emoji: ['emoji', 'ikona'],
+  };
+  function rowsToProducts(rows) {
+    const header = rows[0].map(norm);
+    const idx = {};
+    Object.entries(COLS).forEach(([k, names]) => { const i = header.findIndex((h) => names.includes(h)); if (i >= 0) idx[k] = i; });
+    if (idx.code == null || idx.name == null || idx.price == null) throw new Error('Brakuje kolumn Kod, Produkt (lub Nazwa) i Cena');
+    const out = [], errors = [];
+    rows.slice(1).forEach((r, n) => {
+      const get = (k) => (idx[k] != null ? (r[idx[k]] || '').trim() : null);
+      const code = get('code');
+      if (!code) return;
+      const existing = S.products.items.find((p) => p.code === code);
+      const base = existing ? { ...existing } : {
+        code, name: '', emoji: '📦', price: 0, loyaltyPrice: null, vat: 'A', unit: 'Piece', promo: null, age: false,
+        hasBarcode: true, isBag: false, deposit: 0, stock: 0, minStock: 0, category: '', supplier: '', imageVersion: 0,
+      };
+      const price = parseZl(get('price'));
+      if (price == null || Number.isNaN(price)) { errors.push(`wiersz ${n + 2}: zła cena`); return; }
+      base.name = get('name') || base.name; base.price = price;
+      if (get('loyaltyPrice') != null) { const v = parseZl(get('loyaltyPrice')); base.loyaltyPrice = v == null || Number.isNaN(v) ? null : v; }
+      if (get('vat')) { const v = get('vat').toUpperCase(); base.vat = v.startsWith('B') || v.includes('8') ? 'B' : v.startsWith('C') || v.startsWith('5') || v.includes(' 5') ? 'C' : 'A'; }
+      if (get('unit')) base.unit = /kg/i.test(get('unit')) ? 'Kilogram' : 'Piece';
+      if (get('stock')) { const v = parseQty(get('stock')); if (!Number.isNaN(v)) base.stock = v; }
+      if (get('minStock')) { const v = parseQty(get('minStock')); if (!Number.isNaN(v)) base.minStock = v; }
+      if (get('deposit')) { const v = parseZl(get('deposit')); if (v != null && !Number.isNaN(v)) base.deposit = v; }
+      if (get('category') != null && get('category') !== '') base.category = get('category');
+      if (get('supplier') != null && get('supplier') !== '') base.supplier = get('supplier');
+      if (get('emoji')) base.emoji = get('emoji');
+      out.push(base);
+    });
+    return { products: out, errors };
+  }
+  function openImportModal() {
+    modal(`<h2>⬆ Import produktów z Excela</h2>
+      <p class="muted">W Excelu albo Arkuszach Google zapisz tabelę jako <b>CSV</b>. Potrzebne kolumny: <b>Kod</b>, <b>Produkt</b>, <b>Cena</b>.
+      Opcjonalnie: Cena z kartą, VAT, Jednostka, Stan, Minimum, Kaucja, Kategoria, Dostawca, Emoji.
+      Najprościej: pobierz <a href="/export/magazyn.csv?${tokenQ()}">⬇ obecny magazyn</a>, popraw w Excelu i wczytaj z powrotem. Istniejące kody zostaną zaktualizowane, nowe — dodane.</p>
+      <form class="form" id="importForm">
+        <label>Plik CSV<input type="file" id="importFile" accept=".csv,text/csv,.txt"></label>
+        <div id="importPreview"></div>
+        <div class="actions"><button type="button" class="ghost" data-close>Anuluj</button><button class="primary" id="importGo" disabled>Importuj</button></div>
+      </form>`);
+    let parsed = null;
+    $('importFile').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        parsed = rowsToProducts(parseCsv(await file.text()));
+        const fresh = parsed.products.filter((p) => !S.products.items.some((x) => x.code === p.code)).length;
+        $('importPreview').innerHTML = `<p><b>${parsed.products.length}</b> produktów: <b>${fresh}</b> nowych, <b>${parsed.products.length - fresh}</b> do aktualizacji${parsed.errors.length ? `, pominięto ${parsed.errors.length} (${esc(parsed.errors.slice(0, 3).join('; '))})` : ''}.</p>
+          <div class="table-wrap" style="max-height:240px"><table><thead><tr><th>Kod</th><th>Produkt</th><th class="r">Cena</th><th class="r">Stan</th><th>Kategoria</th></tr></thead><tbody>
+          ${parsed.products.slice(0, 50).map((p) => `<tr><td><code>${esc(p.code)}</code></td><td>${esc(p.emoji)} ${esc(p.name)}</td><td class="r">${zl(p.price)}</td><td class="r">${stockText(p.stock, p.unit === 'Kilogram')}</td><td>${esc(p.category)}</td></tr>`).join('')}
+          </tbody></table></div>`;
+        $('importGo').disabled = !parsed.products.length;
+      } catch (err) {
+        parsed = null;
+        $('importPreview').innerHTML = `<p style="color:var(--red)"><b>${esc(err.message)}</b></p>`;
+        $('importGo').disabled = true;
+      }
+    });
+    $('importForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!parsed) return;
+      S.modalWaiting = true;
+      send({ type: 'importProducts', products: parsed.products });
+    });
+  }
+
+  // ------------------------------------------------------------------ ZAMÓWIENIA I INWENTARYZACJE
+  function renderOrders() {
+    const o = S.orders;
+    if (!o || !S.me) return;
+    $('orderList').innerHTML = o.items.map((ord) => {
+      const editable = ord.status !== 'Received';
+      const tag = { Draft: 'warn', Ordered: '', Received: 'green' }[ord.status];
+      return `<section class="card order-card" data-order="${ord.id}">
+        <div class="head"><h3>Zamówienie nr ${ord.id} — ${esc(ord.supplier)}</h3>
+          <span class="tag ${tag}">${esc(ord.statusLabel)}</span>
+          <span class="muted">utworzono ${dateTimeOf(ord.createdAt)} (${esc(ord.createdBy)})${ord.orderedAt ? ' · wysłano ' + dateTimeOf(ord.orderedAt) : ''}${ord.receivedAt ? ' · przyjęto ' + dateTimeOf(ord.receivedAt) : ''}</span></div>
+        <table><thead><tr><th>Produkt</th><th class="r">Stan / min.</th><th class="r">Ilość</th></tr></thead><tbody>
+        ${ord.lines.map((l) => `<tr><td>${esc(l.emoji)} ${esc(l.name)} <small class="muted"><code>${esc(l.code)}</code></small></td>
+          <td class="r muted">${stockText(l.stock, l.weighed)} / ${stockText(l.minStock, l.weighed)}</td>
+          <td class="r">${editable ? `<input class="qty" data-code="${esc(l.code)}" value="${stockText(l.quantity, l.weighed).replace(' kg', '').replace('.', ',')}" inputmode="decimal"> ${l.weighed ? 'kg' : 'szt.'}` : `<b>${stockText(l.quantity, l.weighed)}</b> ${l.weighed ? '' : 'szt.'}`}</td></tr>`).join('')}
+        </tbody></table>
+        ${editable ? `<input class="note" placeholder="Uwagi do zamówienia" value="${esc(ord.note)}" style="width:100%;margin-top:10px">` : (ord.note ? `<p class="muted">${esc(ord.note)}</p>` : '')}
+        <div class="toolbar" style="margin:12px 0 0">
+          ${editable ? '<button class="small" data-act="save">💾 Zapisz zmiany</button>' : ''}
+          ${ord.status === 'Draft' ? '<button class="small primary" data-act="sent">📨 Oznacz jako wysłane</button>' : ''}
+          ${editable ? '<button class="small ok" data-act="receive">✅ Przyjmij dostawę</button>' : ''}
+          <button class="small ghost" data-act="print">🖨️ Drukuj</button>
+          <a href="/export/zamowienie-${ord.id}.csv?${tokenQ()}">⬇ CSV</a>
+          ${editable ? '<button class="small ghost" data-act="delete">🗑 Usuń</button>' : ''}
+        </div></section>`;
+    }).join('') || '<div class="card empty">Brak zamówień. Kliknij „Utwórz zamówienia z braków”.</div>';
+    $('inventoryList').innerHTML = o.inventories.map((r) => {
+      const diffs = r.lines.filter((l) => l.diff);
+      return `<section class="card"><details><summary>Inwentaryzacja nr ${r.id} — ${dateTimeOf(r.time)} — ${esc(r.employee)} — ${r.count} produktów, różnice: ${diffs.length}</summary>
+        <table style="margin-top:10px"><thead><tr><th>Produkt</th><th class="r">Było w systemie</th><th class="r">Policzono</th><th class="r">Różnica</th></tr></thead><tbody>
+        ${r.lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="r">${esc(l.before)}</td><td class="r"><b>${esc(l.counted)}</b></td><td class="r" style="color:${l.diff ? 'var(--red)' : 'var(--green)'}">${esc(l.diff || 'zgodne')}</td></tr>`).join('')}
+        </tbody></table></details></section>`;
+    }).join('') || '<div class="card empty">Brak inwentaryzacji.</div>';
+  }
+  $('createOrdersBtn').onclick = () => send({ type: 'createOrders' });
+  $('orderList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const card = btn.closest('[data-order]');
+    const id = Number(card.dataset.order);
+    const ord = S.orders.items.find((x) => x.id === id);
+    const act = btn.dataset.act;
+    const collect = () => [...card.querySelectorAll('input.qty')].map((i) => ({ code: i.dataset.code, quantity: parseQty(i.value) }));
+    if (act === 'save' || act === 'receive' || act === 'sent') {
+      const lines = collect();
+      if (lines.some((l) => Number.isNaN(l.quantity) || l.quantity < 0)) { toast('Sprawdź ilości', false); return; }
+      send({ type: 'saveOrder', id, lines, note: card.querySelector('input.note')?.value || '' });
+      if (act === 'sent') send({ type: 'orderSent', id });
+      if (act === 'receive' && confirm(`Przyjąć całą dostawę z zamówienia nr ${id}? Stany magazynu zostaną zwiększone.`)) send({ type: 'receiveOrder', id });
+    } else if (act === 'delete') {
+      if (confirm(`Usunąć zamówienie nr ${id}?`)) send({ type: 'deleteOrder', id });
+    } else if (act === 'print') {
+      printHtml(`<h2>Zamówienie nr ${ord.id} — ${esc(ord.supplier)}</h2><p>${esc(S.store)} · ${dateOf(Date.now())} · status: ${esc(ord.statusLabel)}</p>
+        <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%"><tr><th>Kod</th><th>Produkt</th><th>Ilość</th></tr>
+        ${ord.lines.map((l) => `<tr><td>${esc(l.code)}</td><td>${esc(l.name)}</td><td>${stockText(l.quantity, l.weighed)} ${l.weighed ? '' : 'szt.'}</td></tr>`).join('')}</table>
+        ${ord.note ? `<p>Uwagi: ${esc(ord.note)}</p>` : ''}`);
+    }
+  });
+
+  // ------------------------------------------------------------------ PROMOCJE I LOJALNOŚĆ
+  function renderPromos() {
+    const p = S.promos;
+    if (!p || !S.me) return;
+    $('promoRows').innerHTML = p.items.map((x) => `
+      <tr><td><b>${esc(x.name)}</b>${x.loyaltyOnly ? ' <span class="tag green">z kartą</span>' : ''}</td>
+      <td>${esc(x.kindLabel)}<br><small class="muted">${esc(x.describe)}</small></td>
+      <td>${esc(x.targets)}</td>
+      <td>${esc(x.whenText) || '<span class="muted">zawsze</span>'}</td>
+      <td>${!x.active ? '<span class="tag">wyłączona</span>' : x.running ? '<span class="tag green">trwa teraz</span>' : '<span class="tag warn">poza godzinami / datami</span>'}</td>
+      <td class="actions-cell mgr">
+        <button class="small" data-promo-toggle="${esc(x.id)}">${x.active ? 'Wyłącz' : 'Włącz'}</button>
+        <button class="small" data-promo-edit="${esc(x.id)}">✏️</button>
+        <button class="small ghost" data-promo-delete="${esc(x.id)}">🗑</button></td></tr>`).join('')
+      || '<tr><td colspan="6" class="empty">Brak promocji</td></tr>';
+    $('rewardRows').innerHTML = p.rewards.map((r) => `<tr><td>${esc(r.emoji)} ${esc(r.name)}</td><td class="r"><b>${r.points} pkt</b></td></tr>`).join('');
+    $('giftRows').innerHTML = p.giftCards.map((g) => `
+      <tr><td>${g.number}<br><small class="muted"><code>${esc(g.code)}</code></small></td><td>${dateOf(g.createdAt)}<br><small class="muted">${esc(g.createdBy)}</small></td>
+      <td class="r">${esc(g.initial)}</td><td class="r"><b>${esc(g.balance)}</b>${g.empty ? '<br><span class="tag">wykorzystana</span>' : ''}</td>
+      <td class="actions-cell"><button class="small ghost" data-gift-print="${esc(g.code)}">🖨️</button></td></tr>`).join('')
+      || '<tr><td colspan="5" class="empty">Brak kart</td></tr>';
+    $('labelRows').innerHTML = p.labels.slice(0, 20).map((l) => `
+      <tr><td>${esc(l.emoji)} ${esc(l.product)}</td><td>−${l.percent}%<br><small class="muted">${esc(l.newPrice)}</small></td><td><code>${esc(l.code)}</code></td>
+      <td>${l.usedInSale ? `<span class="tag">sprzedana #${l.usedInSale}</span>` : '<span class="tag green">czeka</span>'}</td></tr>`).join('')
+      || '<tr><td colspan="4" class="empty">Brak etykiet</td></tr>';
+  }
+  $('addPromoBtn').onclick = () => openPromoModal(null);
+  $('view-promos').addEventListener('click', (e) => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.promoEdit) openPromoModal(t.dataset.promoEdit);
+    if (t.dataset.promoDelete) {
+      const p = S.promos.items.find((x) => x.id === t.dataset.promoDelete);
+      if (p && confirm(`Usunąć promocję „${p.name}”?`)) send({ type: 'deletePromotion', id: p.id });
+    }
+    if (t.dataset.promoToggle) {
+      const p = S.promos.items.find((x) => x.id === t.dataset.promoToggle);
+      if (p) send({ type: 'togglePromotion', id: p.id, active: !p.active });
+    }
+    if (t.dataset.giftPrint) {
+      const g = S.promos.giftCards.find((x) => x.code === t.dataset.giftPrint);
+      if (g) printHtml(giftCardHtml(g.number, g.code, g.balance));
+    }
+  });
+  function openPromoModal(id) {
+    const p = id ? S.promos.items.find((x) => x.id === id) : null;
+    const v = p || { id: '', name: '', kind: 'Percent', productCodes: [], category: '', percent: 20, buy: 3, pay: 2, bundleDiscount: 100, loyaltyOnly: false, validFrom: null, validTo: null, hourFrom: null, hourTo: null, active: true };
+    const items = S.products.items.slice().sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+    modal(`<h2>${p ? '✏️ Edytuj promocję' : '➕ Nowa promocja'}</h2>
+      <form class="form" id="promoForm">
+        <div class="grid2">
+          <label>Nazwa (widzi ją klient)<input name="name" required value="${esc(v.name)}" placeholder="np. Happy hours: pieczywo −30%"></label>
+          <label>Rodzaj<select name="kind"><option value="Percent">Rabat procentowy</option><option value="MultiBuy">Kup X, zapłać za Y (np. 3 za 2)</option><option value="SecondHalf">Drugi 50% taniej</option><option value="Bundle">Zestaw taniej (komplet produktów)</option></select></label>
+        </div>
+        <div class="grid3">
+          <label data-k="Percent">Rabat %<input name="percent" inputmode="numeric" value="${v.percent}"></label>
+          <label data-k="MultiBuy">Kup (X)<input name="buy" inputmode="numeric" value="${v.buy}"></label>
+          <label data-k="MultiBuy">Zapłać za (Y)<input name="pay" inputmode="numeric" value="${v.pay}"></label>
+          <label data-k="Bundle">Zestaw taniej o (zł)<input name="bundleDiscount" inputmode="decimal" value="${zlInput(v.bundleDiscount)}"></label>
+        </div>
+        <label data-k="target">Kategoria (zamiast wybierania produktów)<select name="category"><option value="">— wybiorę produkty —</option>${S.products.categories.map((c) => `<option ${c === v.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+        <div><b>Produkty</b> <input id="promoFilter" placeholder="filtruj…" style="margin-left:8px"></div>
+        <div class="pick-list" id="promoProducts">${items.map((i) => `<label data-name="${esc(i.name.toLowerCase())}"><input type="checkbox" value="${esc(i.code)}" ${v.productCodes.includes(i.code) ? 'checked' : ''}> ${esc(i.emoji)} ${esc(i.name)}</label>`).join('')}</div>
+        <div class="grid2" style="margin-top:10px">
+          <label>Od dnia (opcjonalnie)<input type="date" name="validFrom" value="${esc(v.validFrom || '')}"></label>
+          <label>Do dnia (opcjonalnie)<input type="date" name="validTo" value="${esc(v.validTo || '')}"></label>
+        </div>
+        <div class="grid2">
+          <label>Happy hours: od godziny (0–23)<input name="hourFrom" inputmode="numeric" value="${v.hourFrom ?? ''}" placeholder="np. 19"></label>
+          <label>do godziny (1–24)<input name="hourTo" inputmode="numeric" value="${v.hourTo ?? ''}" placeholder="np. 21"></label>
+        </div>
+        <label class="check"><input type="checkbox" name="loyaltyOnly" ${v.loyaltyOnly ? 'checked' : ''}> Tylko z kartą stałego klienta</label>
+        <label class="check"><input type="checkbox" name="active" ${v.active ? 'checked' : ''}> Promocja włączona</label>
+        <div class="actions"><button type="button" class="ghost" data-close>Anuluj</button><button class="primary">Zapisz</button></div>
+      </form>`);
+    const f = $('promoForm');
+    f.kind.value = v.kind;
+    const sync = () => {
+      f.querySelectorAll('[data-k]').forEach((el) => {
+        const k = el.dataset.k;
+        el.hidden = k === 'target' ? f.kind.value === 'Bundle' : k !== f.kind.value;
+      });
+    };
+    sync();
+    f.kind.onchange = sync;
+    $('promoFilter').oninput = (e) => {
+      const q = e.target.value.toLowerCase();
+      $('promoProducts').querySelectorAll('label').forEach((l) => { l.hidden = q && !l.dataset.name.includes(q); });
+    };
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const num = (x) => (x.value.trim() === '' ? null : Number(x.value));
+      const promotion = {
+        id: v.id, name: f.name.value.trim(), kind: f.kind.value,
+        productCodes: [...$('promoProducts').querySelectorAll('input:checked')].map((i) => i.value),
+        category: f.kind.value === 'Bundle' ? '' : f.category.value,
+        percent: Number(f.percent.value) || 0, buy: Number(f.buy.value) || 0, pay: Number(f.pay.value) || 0,
+        bundleDiscount: parseZl(f.bundleDiscount.value) || 0, loyaltyOnly: f.loyaltyOnly.checked,
+        validFrom: f.validFrom.value || null, validTo: f.validTo.value || null,
+        hourFrom: num(f.hourFrom), hourTo: num(f.hourTo), active: f.active.checked,
+      };
+      if (promotion.category && promotion.kind !== 'Bundle') promotion.productCodes = [];
+      S.modalWaiting = true;
+      send({ type: 'savePromotion', promotion });
+    });
+  }
+  function giftCardHtml(number, code, amount) {
+    return `<div class="giftcard"><div class="t">${esc(S.store).toUpperCase()} · KARTA PODARUNKOWA</div>
+      <div class="a">${esc(amount)}</div><div class="bc">${barcodeSvg(code, '')}</div>
+      <div class="c">nr ${number} · ${esc(code)}</div>
+      <div class="n">Zeskanuj przy kasie samoobsługowej. Sklep do zabawy — karta nie jest prawdziwym środkiem płatniczym.</div></div>`;
+  }
+  function showGiftCard(m) {
+    modal(`<h2>🎁 Karta podarunkowa nr ${m.number}</h2>${giftCardHtml(m.number, m.code, m.amount)}
+      <p class="muted">Wydrukuj albo pokaż kod kamerze kasy. Saldo zmniejsza się przy każdych zakupach.</p>
+      <div class="actions"><button type="button" class="ghost" data-close>Zamknij</button><button class="primary" id="printGift">🖨️ Drukuj</button></div>`);
+    $('printGift').onclick = () => printHtml(giftCardHtml(m.number, m.code, m.amount));
+  }
+  $('giftBtn').onclick = () => {
+    modal(`<h2>🎁 Nowa karta podarunkowa</h2>
+      <form class="form" id="giftForm">
+        <label>Kwota (zł)<select name="amount"><option value="2000">20 zł</option><option value="5000" selected>50 zł</option><option value="10000">100 zł</option><option value="20000">200 zł</option></select></label>
+        <div class="actions"><button type="button" class="ghost" data-close>Anuluj</button><button class="primary">Wydaj kartę</button></div>
+      </form>`);
+    $('giftForm').addEventListener('submit', (e) => { e.preventDefault(); send({ type: 'createGiftCard', amount: Number(e.target.amount.value) }); });
+  };
+
+  // ------------------------------------------------------------------ KLIENCI
+  function renderCustomers() {
+    const c = S.customers;
+    if (!c || !S.me) return;
+    $('cCount').textContent = c.count;
+    $('cPoints').textContent = c.points + ' pkt';
+    $('cSpent').textContent = c.spent;
+    $('customerRows').innerHTML = c.items.map((x) => `
+      <tr><td>💚 ${esc(x.phone)}</td><td class="r"><b>${x.points}</b></td><td class="r">${x.visits}</td><td class="r">${esc(x.spent)}</td>
+      <td>${dateOf(x.joinedAt)}</td><td>${dateTimeOf(x.lastVisit)}</td>
+      <td class="actions-cell mgr"><button class="small" data-points="${esc(x.key)}">± punkty</button></td></tr>`).join('')
+      || `<tr><td colspan="7" class="empty">Nikt jeszcze nie dodał karty. Na kasie: zakładka „Moja karta” — nowy klient dostaje ${c.welcomeBonus} pkt na start.</td></tr>`;
+  }
+  $('customerRows').addEventListener('click', (e) => {
+    const key = e.target.closest('[data-points]')?.dataset.points;
+    if (!key) return;
+    const v = prompt('Ile punktów dodać (np. 50) albo odjąć (np. -20)?', '50');
+    if (v === null) return;
+    const delta = parseInt(v, 10);
+    if (!Number.isInteger(delta) || delta === 0) { toast('Podaj liczbę różną od zera', false); return; }
+    send({ type: 'adjustPoints', key, delta });
+  });
+
   // ------------------------------------------------------------------ RAPORTY
   function setRange(kind) {
     const now = new Date();
     let from = new Date(now), to = new Date(now);
     if (kind === 'yesterday') { from.setDate(now.getDate() - 1); to = new Date(from); }
+    if (kind === 'week') { from.setDate(now.getDate() - 6); }
     if (kind === 'month') { from = new Date(now.getFullYear(), now.getMonth(), 1); }
     if (kind === 'lastMonth') { from = new Date(now.getFullYear(), now.getMonth() - 1, 1); to = new Date(now.getFullYear(), now.getMonth(), 0); }
     $('repFrom').value = dayStr(from);
@@ -572,36 +1177,55 @@
     const r = S.report;
     if (!r) return;
     const s = r.summary;
-    const t = encodeURIComponent(S.token || '');
-    const q = `from=${r.from}&to=${r.to}&t=${t}`;
+    const q = `from=${r.from}&to=${r.to}&${tokenQ()}`;
+    const faces = ['😠', '😕', '😐', '🙂', '😍'];
+    const maxR = Math.max(1, ...s.ratingDist);
     $('reportBody').innerHTML = `
       <div class="toolbar"><h2 class="grow" style="margin:0">Raport: ${esc(s.label)}</h2>
         <span class="muted">Eksport do Excela:</span>
         <a href="/export/transakcje.csv?${q}">⬇ Transakcje</a>
         <a href="/export/pozycje.csv?${q}">⬇ Sprzedane produkty</a>
         <a href="/export/zwroty.csv?${q}">⬇ Zwroty</a>
-        <a href="/export/magazyn.csv?t=${t}">⬇ Magazyn</a>
+        <a href="/export/magazyn.csv?${tokenQ()}">⬇ Magazyn</a>
+        <a href="/export/klienci.csv?${tokenQ()}">⬇ Klienci</a>
       </div>
       <div class="kpis">
         <div class="kpi main"><div class="k">Utarg</div><div class="v">${esc(s.revenue)}</div><small>netto po zwrotach: ${esc(s.net)}</small></div>
-        <div class="kpi"><div class="k">Transakcje</div><div class="v">${s.count}</div><small>${s.demoCount ? `+ ${s.demoCount} demo` : 'bez trybu demo'}</small></div>
+        <div class="kpi"><div class="k">Transakcje</div><div class="v">${s.count}</div><small>${s.demoCount ? `+ ${s.demoCount} demo` : `${s.loyaltyCount} z kartą klienta`}</small></div>
         <div class="kpi"><div class="k">Średni koszyk</div><div class="v">${esc(s.avg)}</div><small>średni czas: ${esc(s.avgDuration)}</small></div>
         <div class="kpi"><div class="k">Zwroty</div><div class="v">${esc(s.returns)}</div><small>${s.returnsCount} zwrotów</small></div>
-        <div class="kpi"><div class="k">Rabaty i kupony</div><div class="v">${esc(s.discounts)}</div></div>
-        <div class="kpi"><div class="k">Kaucja pobrana</div><div class="v">${esc(s.deposits)}</div></div>
-        <div class="kpi"><div class="k">Oddane opakowania</div><div class="v">${s.containers}</div><small>${s.vouchersIssued} bonów na ${esc(s.vouchersIssuedValue)}</small></div>
-        <div class="kpi"><div class="k">Odliczone z bonów</div><div class="v">${esc(s.vouchersUsed)}</div></div>
+        <div class="kpi"><div class="k">Rabaty, kupony, nagrody</div><div class="v">${esc(s.discounts)}</div><small>punkty: +${s.pointsEarned} / −${s.pointsUsed}</small></div>
+        <div class="kpi"><div class="k">Kaucja pobrana</div><div class="v">${esc(s.deposits)}</div><small>oddano ${s.containers} opakowań (${s.vouchersIssued} bonów)</small></div>
+        <div class="kpi"><div class="k">Bony i karty podarunkowe</div><div class="v">${esc(s.vouchersUsed)}</div><small>karty podarunkowe: ${esc(s.giftCardsUsed)}</small></div>
+        <div class="kpi"><div class="k">❤️ Zbiórka</div><div class="v">${esc(s.donations)}</div><small>${s.donationsCount} osób zaokrągliło</small></div>
       </div>
       <div class="grid2" style="margin-top:18px">
+        <section class="card"><h3>Transakcje według godzin</h3><div class="chart" id="chHours" data-label="Liczba transakcji w każdej godzinie"></div></section>
+        <section class="card"><h3>Utarg dzień po dniu</h3><div class="chart" id="chDays" data-label="Utarg w każdym dniu"></div></section>
+        <section class="card"><h3>Ocena zakupów <span class="muted" style="font-weight:400">${s.ratingCount ? `średnio ${esc(s.ratingAvg)} / 5 · ${s.ratingCount} ocen` : 'brak ocen'}</span></h3>
+          ${[5, 4, 3, 2, 1].map((st) => { const n = s.ratingDist[st - 1]; return `<div class="rating-row"><span class="face">${faces[st - 1]}</span><span class="bar" style="width:${(n / maxR) * 70}%"></span><span class="n">${n}</span></div>`; }).join('')}
+        </section>
         <section class="card"><h3>Formy płatności</h3>${table([{ t: 'Płatność' }, { t: 'Liczba', r: 1 }, { t: 'Kwota', r: 1 }],
           s.methods.map((m) => `<tr><td>${esc(m.method)}</td><td class="r">${m.count}</td><td class="r"><b>${esc(m.total)}</b></td></tr>`), 'Brak sprzedaży')}</section>
-        <section class="card"><h3>VAT (PTU)</h3>${table([{ t: 'Stawka' }, { t: 'Sprzedaż brutto', r: 1 }, { t: 'w tym VAT', r: 1 }],
-          s.vat.map((v) => `<tr><td>${esc(v.rate)}</td><td class="r">${esc(v.gross)}</td><td class="r"><b>${esc(v.tax)}</b></td></tr>`), 'Brak sprzedaży')}</section>
+        <section class="card"><h3>VAT (PTU)</h3>${table([{ t: 'Stawka' }, { t: 'Netto', r: 1 }, { t: 'VAT', r: 1 }, { t: 'Brutto', r: 1 }],
+          s.vat.map((v) => `<tr><td>${esc(v.rate)}</td><td class="r">${esc(v.net)}</td><td class="r"><b>${esc(v.tax)}</b></td><td class="r">${esc(v.gross)}</td></tr>`), 'Brak sprzedaży')}</section>
         <section class="card"><h3>Najlepiej sprzedające się</h3>${table([{ t: 'Produkt' }, { t: 'Ilość', r: 1 }, { t: 'Wartość', r: 1 }],
           s.top.map((p) => `<tr><td>${esc(p.emoji)} ${esc(p.name)}</td><td class="r">${esc(p.amount)}</td><td class="r"><b>${esc(p.revenue)}</b></td></tr>`), 'Brak sprzedaży')}</section>
-        <section class="card"><h3>Dzień po dniu</h3>${table([{ t: 'Dzień' }, { t: 'Transakcje', r: 1 }, { t: 'Utarg', r: 1 }],
+        <section class="card"><h3>Dzień po dniu (tabela)</h3>${table([{ t: 'Dzień' }, { t: 'Transakcje', r: 1 }, { t: 'Utarg', r: 1 }],
           s.days.map((d) => `<tr><td>${esc(d.day)}</td><td class="r">${d.count}</td><td class="r"><b>${esc(d.revenue)}</b></td></tr>`), 'Brak sprzedaży')}</section>
+        <section class="card"><h3>Godziny (tabela)</h3>${table([{ t: 'Godzina' }, { t: 'Transakcje', r: 1 }, { t: 'Utarg', r: 1 }],
+          s.hourCounts.map((c, h) => (c ? `<tr><td>${h}:00–${h}:59</td><td class="r">${c}</td><td class="r">${zl(s.hourRevenue[h])}</td></tr>` : '')).filter(Boolean), 'Brak sprzedaży')}</section>
       </div>`;
+    columnChart($('chHours'), {
+      labels: s.hourCounts.map((_, h) => String(h)), values: s.hourCounts, every: 3, fmt: (v) => String(Math.round(v)),
+      tip: (h) => `${s.hourCounts[h]} transakcji|godz. ${h}:00–${h}:59 · ${zl(s.hourRevenue[h])}`,
+    });
+    const days = s.days.length ? s.days : [{ day: r.from, revenueValue: 0, count: 0, revenue: zl(0) }];
+    columnChart($('chDays'), {
+      labels: days.map((d) => d.day.slice(8) + '.' + d.day.slice(5, 7)), values: days.map((d) => d.revenueValue / 100),
+      every: Math.max(1, Math.ceil(days.length / 10)), fmt: (v) => (v >= 1000 ? (v / 1000).toFixed(1).replace('.', ',') + ' tys.' : Math.round(v) + ' zł'),
+      tip: (i) => `${days[i].revenue}|${days[i].day} · ${days[i].count} transakcji`,
+    });
   }
 
   // ------------------------------------------------------------------ PRACOWNICY
@@ -656,7 +1280,7 @@
   }
   $('logSearch').addEventListener('input', renderLog);
 
-  // ------------------------------------------------------------------ okno modalne
+  // ------------------------------------------------------------------ okno, druk, dźwięk
   function modal(html) {
     $('modalBox').innerHTML = html;
     $('modal').hidden = false;
@@ -666,6 +1290,10 @@
     $('modal').hidden = true;
     $('modalBox').innerHTML = '';
     S.modalWaiting = false;
+  }
+  function printHtml(html) {
+    $('printArea').innerHTML = html;
+    setTimeout(() => window.print(), 50);
   }
   $('modal').addEventListener('mousedown', (e) => { if (e.target === $('modal')) closeModal(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });

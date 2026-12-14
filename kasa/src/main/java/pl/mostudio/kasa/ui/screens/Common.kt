@@ -1,5 +1,6 @@
 package pl.mostudio.kasa.ui.screens
 
+import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.ToneGenerator
 import androidx.compose.foundation.BorderStroke
@@ -30,7 +31,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.TextUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -38,9 +51,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import pl.mostudio.kasa.data.Barcodes
+import pl.mostudio.kasa.data.Coupon
 import pl.mostudio.kasa.data.Line
+import pl.mostudio.kasa.data.PaymentMethod
+import pl.mostudio.kasa.data.Product
 import pl.mostudio.kasa.data.formatPrice
 import pl.mostudio.kasa.data.formatWeight
+import pl.mostudio.kasa.ui.i18n.Lang
+import pl.mostudio.kasa.ui.i18n.S
 
 /** Klawiatura numeryczna jak na terminalu: 1–9, C, 0, ⌫. */
 @Composable
@@ -175,4 +193,66 @@ fun Line.detail(): String =
     if (isWeighed) "${formatWeight(grams)} × ${formatPrice(product.price)}/kg"
     else "$quantity × ${formatPrice(product.price)}"
 
-fun unitLabel(isKg: Boolean) = if (isKg) "/kg" else "/szt."
+fun unitLabel(isKg: Boolean, lang: Lang = Lang.PL) = (if (isKg) S.PerKg else S.PerPiece).get(lang)
+
+/** Warunki kuponu w języku klienta. */
+fun couponConditions(c: Coupon, lang: Lang): String = buildList {
+    if (c.minBasket > 0) add(S.CondFrom.get(lang, formatPrice(c.minBasket)))
+    if (c.loyaltyOnly) add(S.CondCard.get(lang))
+}.joinToString(", ").ifEmpty { S.CondNone.get(lang) }
+
+fun PaymentMethod.label(lang: Lang): String = when (this) {
+    PaymentMethod.Card -> S.MethodCard.get(lang)
+    PaymentMethod.Blik -> S.MethodBlik.get(lang)
+    PaymentMethod.Phone -> S.MethodPhone.get(lang)
+    PaymentMethod.Demo -> S.MethodDemo.get(lang)
+    PaymentMethod.VoucherOnly -> label
+}
+
+/** Gdzie leżą zdjęcia produktów (ustawiane w KasaApp). */
+val LocalProductImages = staticCompositionLocalOf<(String) -> File?> { { null } }
+
+/** Wywoływane przy każdym dotyku — licznik „Czy nadal tu jesteś?”. */
+val LocalUserActivity = staticCompositionLocalOf<() -> Unit> { {} }
+
+/** Zauważa każdy dotyk (bez przechwytywania go). */
+fun Modifier.trackActivity(onActivity: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            awaitPointerEvent(PointerEventPass.Initial)
+            onActivity()
+        }
+    }
+}
+
+private object ImageCache {
+    private val map = object : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 80
+    }
+
+    @Synchronized fun get(key: String): ImageBitmap? = map[key]
+    @Synchronized fun put(key: String, value: ImageBitmap) { map[key] = value }
+}
+
+/** Zdjęcie produktu (jeśli dodano je w panelu) albo jego emoji. */
+@Composable
+fun ProductVisual(product: Product, size: Dp, emojiSize: TextUnit, modifier: Modifier = Modifier) {
+    val fileFor = LocalProductImages.current
+    val key = "${product.code}:${product.imageVersion}"
+    val bitmap by produceState(initialValue = if (product.imageVersion > 0) ImageCache.get(key) else null, key) {
+        if (product.imageVersion > 0 && value == null) {
+            value = withContext(Dispatchers.IO) {
+                runCatching {
+                    fileFor(product.code)?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
+                }.getOrNull()
+            }?.also { ImageCache.put(key, it) }
+        }
+    }
+    val b = bitmap
+    if (b != null) {
+        Image(b, contentDescription = product.name, contentScale = ContentScale.Crop,
+            modifier = modifier.size(size).clip(RoundedCornerShape(12.dp)))
+    } else {
+        Box(modifier.size(size), contentAlignment = Alignment.Center) { Text(product.emoji, fontSize = emojiSize) }
+    }
+}

@@ -11,39 +11,49 @@ W repozytorium są dwie aplikacje:
 
 # Kasa samoobsługowa (`kasa`)
 
-Kasa samoobsługowa w stylu sklepowych kiosków (własna nazwa i wygląd). Działa w poziomie, ekran nie gaśnie, paski systemowe są ukryte.
+Kasa samoobsługowa „do zabawy”, która wygląda i działa jak prawdziwa (własna nazwa i wygląd, wymyślony sklep).
+Działa w poziomie, ekran nie gaśnie, paski systemowe są ukryte. Paragony, faktury i karty podarunkowe są
+wyraźnie oznaczone jako dokumenty demonstracyjne, a płatności są symulowane.
 
 ## Na tablecie (klient)
 
-- **Skanuj** — kamera włącza się od razu i rozpoznaje kody EAN-13/EAN-8/UPC/Code 128 (ML Kit, bez internetu); obok klawiatura do wpisania kodu. Ten sam ekran rozpoznaje **kupony** (kody 28…) i **bony kaucyjne** (29…).
-- **Bez kodu** — owoce i warzywa na wagę (waga symulowana) oraz pieczywo na sztuki. **Szukaj** — po nazwie.
-- **Moja karta** — dodanie karty klienta numerem telefonu, ceny z kartą, lista kuponów do aktywowania.
-- **Kaucja** — zwrot opakowań: każdy zeskanowany kod = jedno opakowanie (domyślnie 0,50 zł). Kasa wydaje **bon kaucyjny z kodem kreskowym** — można go od razu odliczyć albo zrobić mu zdjęcie i zeskanować przy kolejnych zakupach (bon działa tylko raz; nadwyżka trafia na nowy bon). Produkty w opakowaniach kaucyjnych doliczają kaucję do ceny.
-- **Alkohol 18+**, **usuwanie produktów**, **anulowanie** — tylko obsługa (PIN pracownika albo panel na laptopie).
-- **Blokada transakcji** — po 3 nierozpoznanych kodach z rzędu albo z panelu; odblokowuje obsługa.
-- **Tryb awarii** — ekran „Kasa chwilowo nieczynna” (włączany w panelu obsługi lub na laptopie).
-- **Komunikaty głosowe** — kasa mówi po polsku, co robić na kolejnych etapach (syntezator mowy Androida).
-- **Licznik czasu** zakupów — w nagłówku, na paragonie i w statystykach.
-- **Płatność (symulowana)** — karta, BLIK (`000000` = odrzucenie), telefon/zegarek. **Tryb demonstracyjny** dodaje „Bez płatności (demo)”; takie zakupy nie liczą się do utargu ani stanów magazynu.
-- **Paragon i e-paragon** — podgląd na ekranie, PDF do pobrania kodem QR (telefon w tym samym Wi-Fi) albo „Udostępnij PDF”. Oznaczony jako *wydruk niefiskalny*.
+- **Języki:** polski, angielski, ukraiński (flagi na ekranie startowym i w nagłówku). Napisy i komunikaty głosowe zmieniają język; paragon zostaje po polsku.
+- **Ekran startowy z gazetką:** przewijane promocje dnia i ceny z kartą, zegar, nazwa kasy.
+- **Skanuj:** kamera włącza się od razu (EAN-13/EAN-8/UPC/Code 128, ML Kit bez internetu), obok klawiatura. Rozpoznaje produkty, **kupony** (28…), **etykiety „krótka data”** (27…), **karty podarunkowe** (26…) i **bony kaucyjne** (29…). Działa też **czytnik kodów (pistolet)** na USB/Bluetooth — bez konfiguracji.
+- **Bez kodu / Szukaj:** owoce i warzywa na wagę (waga symulowana), pieczywo; wyszukiwarka. **Zdjęcia produktów** dodane w panelu zastępują emoji.
+- **Moja karta:** karta klienta (numer telefonu, na start 50 pkt), **punkty za zakupy** (1 pkt za 1 zł — ustawialne), **nagrody za punkty** (rabaty i produkty gratis), kupony do aktywowania.
+- **Kaucja:** każdy zeskanowany kod = jedno opakowanie (domyślnie 0,50 zł) → **bon z kodem kreskowym** (odlicz teraz albo zrób zdjęcie i zeskanuj później; działa raz, nadwyżka trafia na nowy bon). Napoje w opakowaniach kaucyjnych doliczają kaucję.
+- **Promocje:** cena z kartą, „3 za 2”, drugi −50%, rabaty procentowe, **zestawy taniej**, **happy hours**, promocje od–do i tylko z kartą.
+- **Obsługa (PIN pracownika):** alkohol 18+, usuwanie produktów, anulowanie, panel obsługi z trybem demo, głosem, trybem awarii i **inwentaryzacją** (liczenie towaru kamerą, zapis stanów).
+- **Bezpieczeństwo:** **losowa kontrola zakupów**, blokada po kilku nierozpoznanych kodach, **„Czy nadal tu jesteś?”** i automatyczne anulowanie porzuconych zakupów, tryb awarii.
+- **Płatność (symulowana):** karta, BLIK (`000000` = odrzucenie), telefon/zegarek, bon/karta podarunkowa; **zaokrąglenie na cel charytatywny**; **paragon z NIP**; tryb demo bez płatności.
+- **Koniec zakupów:** **ocena buźkami**, punkty, e-paragon PDF (kod QR do pobrania w tej samej sieci Wi-Fi albo „Udostępnij PDF”), licznik czasu zakupów.
 
 ## Panel sklepu na laptopie
 
 Kasa uruchamia na tablecie serwer (port 8080). Na laptopie w tej samej sieci Wi-Fi otwórz adres z dołu ekranu startowego kasy, np. `http://192.168.1.25:8080`, i zaloguj się (na start: **Kierownik**, PIN **1234**).
 
-- **Na żywo** — koszyk klienta, etap, licznik czasu, prośby z kasy (Zatwierdź / Odrzuć), wstrzymanie i odblokowanie, tryb demo, głos, tryb awarii, kwota kaucji, nierozpoznane kody (z przyciskiem „Dodaj produkt”), kończący się towar.
-- **Sprzedaż i zwroty** — transakcje z e-paragonem PDF, **zwroty i korekty** (kwota liczona z tego, co klient zapłacił; towar wraca na stan; dokument PDF), bony kaucyjne.
-- **Produkty i magazyn** — dodawanie i edycja produktów i cen, stany, ostrzeżenia, **przyjęcie dostawy**, **kody kreskowe do testów** (do zeskanowania z ekranu albo wydruku).
-- **Raporty** — dzień, miesiąc lub dowolny okres: utarg, zwroty, VAT, formy płatności, najlepsze produkty, kaucja; **eksport do Excela (CSV)**.
-- **Pracownicy** — każdy ma własny PIN (kierownik / kasjer). **Dziennik** — kto, co i kiedy zatwierdził lub zmienił.
+| Zakładka | Co tam jest |
+|---|---|
+| Na żywo | koszyk klienta, język, licznik czasu, prośby z kasy (Zatwierdź / Odrzuć), wstrzymanie, tryb demo/głos/awaria, wykres ruchu według godzin, nierozpoznane kody („Dodaj produkt”), braki towaru |
+| Sprzedaż | transakcje z e-paragonem PDF, **zwroty i korekty**, **faktury** (PDF, dokument demonstracyjny), bony kaucyjne |
+| Produkty | produkty, ceny, kategorie, dostawcy, **zdjęcia**, stany, dostawy, **etykiety cenowe na półki**, **etykiety „krótka data”**, **import z Excela (CSV)**, kody do testów |
+| Zamówienia | **zamówienia z braków** pogrupowane według dostawców (wysłane → przyjęte = stany w górę), wyniki **inwentaryzacji** z różnicami |
+| Promocje | promocje (rodzaj, produkty/kategoria, dni, godziny, tylko z kartą), **karty podarunkowe** (wydruk), nagrody za punkty, etykiety krótkiej daty |
+| Klienci | członkowie programu, punkty, wizyty, wydatki, korekta punktów |
+| Raporty | utarg, zwroty, VAT, płatności, top produkty, kaucja, zbiórka, oceny, **wykresy** (godziny, dni), eksport do Excela |
+| Pracownicy | własny PIN dla każdego (kierownik / kasjer) |
+| Ustawienia | nazwa kasy, kaucja, czas bezczynności, losowa kontrola, punkty, cel charytatywny, **kopia zapasowa** (pobierz / przywróć), czyszczenie historii |
+| Dziennik | kto, co i kiedy zatwierdził lub zmienił |
 
-Dane (produkty, magazyn, sprzedaż, bony, pracownicy, dziennik) są zapisywane na tablecie.
+Dane (produkty, zdjęcia, magazyn, sprzedaż, bony, karty podarunkowe, klienci, promocje, zamówienia, pracownicy, dziennik) są zapisywane na tablecie.
 
 ## Kody testowe
 
 | Kod | Co to jest |
 |---|---|
-| `2000000000015` | Mleko 3,2% 1 l (taniej z kartą) |
+| `2000000000015` | Mleko 3,2% 1 l (taniej z kartą; zestaw z płatkami `2000000000190`) |
+| `2000000000039` | Jogurt naturalny (3 za 2) |
 | `2000000000138` | Woda 1,5 l (kaucja 0,50 zł, drugi 50% taniej) |
 | `2000000000169` | Piwo 0,5 l (18+, kaucja 0,50 zł) |
 | `2800000000011` | Kupon −10% (z kartą klienta) |
@@ -51,11 +61,13 @@ Dane (produkty, magazyn, sprzedaż, bony, pracownicy, dziennik) są zapisywane n
 | `2800000000035` | Kupon −20 zł od 150 zł (z kartą) |
 | `2800000000042` | Kupon −5% na wszystko |
 
-Pełna lista: zakładka „Szukaj” na kasie albo „Produkty i magazyn → Kody do testów” w panelu.
+Karty podarunkowe i etykiety „krótka data” tworzy się w panelu (mają własne kody do wydruku lub pokazania kamerze).
+Pełna lista produktów: zakładka „Szukaj” na kasie albo „Produkty → Kody do testów” w panelu.
 
 ## Testy
 
-`./gradlew :kasa:testDebugUnitTest` — testy logiki kasy (Robolectric): kaucja i bony, kupony, blokada, wiek 18+, tryb demo, tryb awarii, zwroty.
+- `./gradlew :kasa:testDebugUnitTest --tests 'pl.mostudio.kasa.data.PricingTest'` — ceny, promocje, zestawy, kupony, nagrody, bony, karty podarunkowe, zaokrąglenie, VAT i NIP (zwykły JUnit).
+- `./gradlew :kasa:testDebugUnitTest` — dodatkowo logika kasy w Robolectric (kaucja i bony, blokada, 18+, tryb demo, awaria, zwroty).
 
 ---
 

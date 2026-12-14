@@ -8,10 +8,12 @@ import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.request.receiveText
 import io.ktor.server.response.header
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
+import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.server.websocket.WebSockets
@@ -42,8 +44,11 @@ interface PanelBackend {
     /** Polecenie z panelu. Zwraca wiadomości do wysłania tylko tej przeglądarce. */
     suspend fun onCommand(session: PanelSession, msg: JSONObject): List<String>
 
-    /** Pliki do pobrania: e-paragony PDF, dokumenty zwrotu, eksport CSV. */
+    /** Pliki do pobrania: e-paragony PDF, faktury, zdjęcia, kopia zapasowa, eksport CSV. */
     suspend fun download(path: String, query: Map<String, String>): Download?
+
+    /** Wysłanie pliku z przeglądarki (przywracanie kopii zapasowej). Zwraca JSON z wynikiem. */
+    suspend fun upload(path: String, query: Map<String, String>, body: String): String
 }
 
 /**
@@ -73,6 +78,16 @@ class PanelServer(
                 get("/paragon/{file}") { serveDownload(call, "paragon/" + call.parameters["file"]) }
                 get("/zwrot/{file}") { serveDownload(call, "zwrot/" + call.parameters["file"]) }
                 get("/export/{file}") { serveDownload(call, "export/" + call.parameters["file"]) }
+                get("/faktura/{file}") { serveDownload(call, "faktura/" + call.parameters["file"]) }
+                get("/img/{file}") { serveDownload(call, "img/" + call.parameters["file"]) }
+                get("/backup/{file}") { serveDownload(call, "backup/" + call.parameters["file"]) }
+                post("/restore") {
+                    val query = call.request.queryParameters.entries().associate { it.key to (it.value.firstOrNull() ?: "") }
+                    val result = runCatching { backend.upload("restore", query, call.receiveText()) }.getOrElse {
+                        JSONObject().put("ok", false).put("message", "Błąd: ${it.message}").toString()
+                    }
+                    call.respondText(result, ContentType.Application.Json)
+                }
                 webSocket("/ws") {
                     val session = PanelSession(this)
                     sessions += session
@@ -118,6 +133,7 @@ class PanelServer(
             return
         }
         call.response.header(HttpHeaders.ContentDisposition, (if (d.inline) "inline" else "attachment") + "; filename=\"${d.fileName}\"")
+        if (d.contentType.startsWith("image/")) call.response.header(HttpHeaders.CacheControl, "max-age=86400")
         call.respondBytes(d.bytes, ContentType.parse(d.contentType))
     }
 

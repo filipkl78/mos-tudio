@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import pl.mostudio.kasa.data.DefaultCatalog
 import pl.mostudio.kasa.ui.KasaViewModel
 import pl.mostudio.kasa.ui.StaffAction
+import pl.mostudio.kasa.ui.i18n.S
+import pl.mostudio.kasa.ui.i18n.t
 import pl.mostudio.kasa.ui.theme.Amber
 
 /** Blokada transakcji: zakupy wstrzymane, dopóki pracownik nie odblokuje kasy (PIN albo panel). */
@@ -39,18 +41,18 @@ fun LockOverlay(vm: KasaViewModel) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("⏸", fontSize = 84.sp)
-            Text("Transakcja wstrzymana", style = MaterialTheme.typography.displayMedium, color = Color.White)
-            Text(vm.lockReason, style = MaterialTheme.typography.headlineSmall, color = Amber, textAlign = TextAlign.Center)
-            Text("Poczekaj na obsługę — pracownik zaraz podejdzie.", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text(if (vm.lockReasonKey == S.LockRandomCheck) "🔍" else "⏸", fontSize = 84.sp)
+            Text(S.LockTitle.t(), style = MaterialTheme.typography.displayMedium, color = Color.White, textAlign = TextAlign.Center)
+            Text(vm.lockReasonKey?.t() ?: vm.lockReason, style = MaterialTheme.typography.headlineSmall, color = Amber, textAlign = TextAlign.Center)
+            Text(S.LockWait.t(), style = MaterialTheme.typography.titleLarge, color = Color.White, textAlign = TextAlign.Center)
             Button(
                 onClick = { vm.requestStaff(StaffAction.Unlock) },
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                 modifier = Modifier
                     .padding(top = 12.dp)
-                    .width(320.dp)
+                    .width(340.dp)
                     .height(64.dp),
-            ) { Text("Odblokuj (obsługa)", fontSize = 20.sp) }
+            ) { Text(S.LockUnlock.t(), fontSize = 20.sp) }
         }
     }
 }
@@ -66,17 +68,17 @@ fun OutOfOrderScreen(vm: KasaViewModel) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("🚧", fontSize = 96.sp)
-            Text("Kasa chwilowo nieczynna", style = MaterialTheme.typography.displayMedium, color = Color.White)
+            Text(S.OutTitle.t(), style = MaterialTheme.typography.displayMedium, color = Color.White, textAlign = TextAlign.Center)
             Text(
-                vm.settings.outOfOrderMessage.ifBlank { "Przepraszamy za utrudnienia." },
+                vm.settings.outOfOrderMessage.ifBlank { S.OutSorry.t() },
                 style = MaterialTheme.typography.headlineSmall,
                 color = Amber,
                 textAlign = TextAlign.Center,
             )
-            Text("Zapraszamy do innej kasy lub do obsługi.", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text(S.OutOther.t(), style = MaterialTheme.typography.titleLarge, color = Color.White, textAlign = TextAlign.Center)
         }
         Text(
-            DefaultCatalog.STORE_NAME,
+            DefaultCatalog.STORE_NAME + " · " + vm.settings.kioskName,
             color = Color.White.copy(alpha = 0.6f),
             modifier = Modifier
                 .align(Alignment.BottomCenter)

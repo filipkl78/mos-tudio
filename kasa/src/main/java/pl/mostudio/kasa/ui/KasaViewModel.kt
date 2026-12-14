@@ -5,6 +5,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -15,35 +16,46 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.mostudio.kasa.data.Amount
 import pl.mostudio.kasa.data.Coupon
+import pl.mostudio.kasa.data.Customer
 import pl.mostudio.kasa.data.DefaultCatalog
 import pl.mostudio.kasa.data.Employee
+import pl.mostudio.kasa.data.GiftCard
 import pl.mostudio.kasa.data.Grosze
 import pl.mostudio.kasa.data.Line
 import pl.mostudio.kasa.data.PaymentMethod
+import pl.mostudio.kasa.data.PriceContext
 import pl.mostudio.kasa.data.Product
 import pl.mostudio.kasa.data.ReceiptContent
 import pl.mostudio.kasa.data.ReceiptPdf
+import pl.mostudio.kasa.data.Reward
 import pl.mostudio.kasa.data.SaleItem
 import pl.mostudio.kasa.data.SaleRecord
 import pl.mostudio.kasa.data.Settings
 import pl.mostudio.kasa.data.ShopData
-import pl.mostudio.kasa.data.Amount
+import pl.mostudio.kasa.data.ShortDateLabel
 import pl.mostudio.kasa.data.Totals
 import pl.mostudio.kasa.data.Voucher
 import pl.mostudio.kasa.data.computeTotals
+import pl.mostudio.kasa.data.formatAmount
+import pl.mostudio.kasa.data.formatNip
 import pl.mostudio.kasa.data.formatPrice
+import pl.mostudio.kasa.data.isValidNip
 import pl.mostudio.kasa.data.itemCount
 import pl.mostudio.kasa.data.paidShares
 import pl.mostudio.kasa.server.PanelAsset
 import pl.mostudio.kasa.server.PanelBridge
 import pl.mostudio.kasa.server.PanelServer
+import pl.mostudio.kasa.ui.i18n.Lang
+import pl.mostudio.kasa.ui.i18n.S
 import java.io.File
+import kotlin.random.Random
 
-enum class Screen { Welcome, Shopping, Payment, Finished }
+enum class Screen { Welcome, Shopping, Payment, Finished, Inventory }
 
-enum class ShopTab(val label: String) {
-    Scan("📷 Skanuj"), NoCode("🥕 Bez kodu"), Search("🔍 Szukaj"), MyCard("💚 Moja karta"), Deposit("♻️ Kaucja"),
+enum class ShopTab(val label: S) {
+    Scan(S.TabScan), NoCode(S.TabNoCode), Search(S.TabSearch), MyCard(S.TabMyCard), Deposit(S.TabDeposit),
 }
 
 enum class PaymentState { ChooseMethod, WaitingForCard, EnterBlik, Processing, Approved, Declined }
@@ -61,13 +73,13 @@ sealed interface StaffAction {
 data class Notice(val text: String, val isError: Boolean = false, val id: Long = System.nanoTime())
 
 /** Komunikat głosowy do wypowiedzenia. */
-data class Speech(val text: String, val id: Long = System.nanoTime())
+data class Speech(val text: String, val lang: Lang, val id: Long = System.nanoTime())
 
 data class UnknownCode(val code: String, val time: Long)
 
 class KasaViewModel(app: Application) : AndroidViewModel(app) {
 
-    /** Dane sklepu zapisane na tablecie: produkty, magazyn, sprzedaż, bony, pracownicy, ustawienia. */
+    /** Dane sklepu zapisane na tablecie: produkty, magazyn, sprzedaż, bony, klienci, pracownicy, ustawienia. */
     val shop = ShopData(app.filesDir)
     val settings: Settings get() = shop.settings.value
 
@@ -76,10 +88,23 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     var tab by mutableStateOf(ShopTab.Scan)
         private set
 
+    // ---------- Język ----------
+    var lang by mutableStateOf(Lang.PL)
+        private set
+
+    private fun tr(key: S, vararg args: Any?): String = key.get(lang, *args)
+
+    fun selectLanguage(l: Lang) {
+        lang = l
+        activity()
+        say(tr(S.SayLanguage))
+    }
+
     fun selectTab(t: ShopTab) {
+        activity()
         if (tab == t) return
         tab = t
-        if (t == ShopTab.Deposit) say("Zeskanuj kod kreskowy butelki lub puszki.")
+        if (t == ShopTab.Deposit) say(tr(S.SayScanContainer))
     }
 
     // ---------- Dźwięk, mowa i komunikaty ----------
@@ -91,7 +116,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private fun say(text: String) {
-        if (settings.voiceEnabled) speech = Speech(text)
+        if (settings.voiceEnabled) speech = Speech(text, lang)
     }
 
     var notice by mutableStateOf<Notice?>(null)
@@ -104,29 +129,123 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         errorBeep++
     }
 
-    // ---------- Licznik czasu transakcji ----------
+    // ---------- Czas i bezczynność ----------
     var startedAt by mutableStateOf<Long?>(null)
         private set
 
-    // ---------- Karta stałego klienta ----------
+    /** Zmienia się co minutę — promocje godzinowe (happy hours) przeliczają się same. */
+    var minuteTick by mutableIntStateOf(0)
+        private set
+
+    private var lastActivity = System.currentTimeMillis()
+
+    /** Odliczanie okienka „Czy nadal tu jesteś?” (null = okienko schowane). */
+    var stillHereSeconds by mutableStateOf<Int?>(null)
+        private set
+
+    /** Każdy dotyk ekranu i skan przesuwa licznik bezczynności. */
+    fun activity() {
+        lastActivity = System.currentTimeMillis()
+        if (stillHereSeconds != null) stillHereSeconds = null
+    }
+
+    private fun tickSecond() {
+        val now = System.currentTimeMillis()
+        val minute = (now / 60_000).toInt()
+        if (minute != minuteTick) minuteTick = minute
+        val shopping = screen == Screen.Shopping ||
+            (screen == Screen.Payment && paymentState in setOf(PaymentState.ChooseMethod, PaymentState.EnterBlik, PaymentState.Declined))
+        val waitingForCustomer = shopping && !locked && pendingStaffAction == null && !showStaffPanel &&
+            !settings.outOfOrder && settings.inactivitySeconds > 0
+        if (!waitingForCustomer) {
+            lastActivity = now
+            stillHereSeconds = null
+            return
+        }
+        val idle = ((now - lastActivity) / 1000).toInt()
+        if (idle < settings.inactivitySeconds) return
+        val left = STILL_HERE_SECONDS - (idle - settings.inactivitySeconds)
+        if (left <= 0) {
+            if (lines.isNotEmpty()) {
+                shop.audit.add("Kasa", "Porzucone zakupy anulowane automatycznie (${formatPrice(totals.toPay)})", "kasa")
+            }
+            resetAll()
+        } else {
+            if (stillHereSeconds == null) say(tr(S.SayStillHere))
+            stillHereSeconds = left
+        }
+    }
+
+    // ---------- Karta stałego klienta i punkty ----------
     var loyaltyActive by mutableStateOf(false)
         private set
     var loyaltyPhone by mutableStateOf("")
         private set
     var showLoyaltyDialog by mutableStateOf(false)
         private set
+    var customer by mutableStateOf<Customer?>(null)
+        private set
 
-    fun openLoyalty() { showLoyaltyDialog = true }
-    fun closeLoyalty() { showLoyaltyDialog = false }
+    fun openLoyalty() { showLoyaltyDialog = true; activity() }
+    fun closeLoyalty() { showLoyaltyDialog = false; activity() }
 
     fun activateLoyalty(phone: String) {
         if (phone.length != 9) return
         loyaltyPhone = phone
         loyaltyActive = true
         showLoyaltyDialog = false
+        val existing = shop.customers.find(phone)
+        customer = existing ?: shop.customers.join(phone)
         if (screen == Screen.Welcome) start()
-        info("Karta klienta dodana — naliczamy ceny z kartą")
-        say("Karta klienta została dodana.")
+        if (existing == null) {
+            info(tr(S.NoticeCardNew, customer?.points ?: 0))
+            say(tr(S.SayCardNew))
+        } else {
+            info(tr(S.NoticeCardBack, existing.points))
+            say(tr(S.SayCardAdded))
+        }
+        activity()
+    }
+
+    fun rewardById(id: String?): Reward? = DefaultCatalog.rewards.firstOrNull { it.id == id }
+
+    /** Punkty zarezerwowane na nagrody wybrane w tych zakupach. */
+    val reservedPoints: Int by derivedStateOf {
+        rewards.sumOf { it.points } + lines.mapNotNull { rewardById(it.rewardId) }.sumOf { it.points }
+    }
+    val availablePoints: Int get() = (customer?.points ?: 0) - reservedPoints
+    val pointsToEarn: Int by derivedStateOf {
+        if (!loyaltyActive) 0 else (totals.productsTotal / 100).coerceAtLeast(0) * settings.pointsPerZloty
+    }
+
+    fun redeemReward(r: Reward): Boolean {
+        activity()
+        if (!loyaltyActive || screen != Screen.Shopping) return false
+        if (availablePoints < r.points) {
+            error(tr(S.NoticeNotEnoughPoints))
+            return false
+        }
+        if (r.productCode != null) {
+            val p = shop.products.find(r.productCode) ?: return false
+            val line = Line(nextLineId++, p, 1, rewardId = r.id)
+            lines.add(line)
+            lastLineId = line.id
+        } else {
+            if (rewards.any { it.id == r.id }) {
+                error(tr(S.NoticeRewardAlready))
+                return false
+            }
+            rewards.add(r)
+        }
+        scanBeep++
+        info(tr(S.NoticeRewardAdded, r.name))
+        say(tr(S.SayReward))
+        return true
+    }
+
+    fun removeReward(r: Reward) {
+        rewards.removeAll { it.id == r.id }
+        activity()
     }
 
     fun start() {
@@ -134,17 +253,37 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         screen = Screen.Shopping
         tab = ShopTab.Scan
         startedAt = System.currentTimeMillis()
-        say("Witamy. Zeskanuj pierwszy produkt.")
+        randomCheckDone = false
+        activity()
+        say(tr(S.SayWelcome))
     }
 
     // ---------- Koszyk ----------
     val lines = mutableStateListOf<Line>()
     val coupons = mutableStateListOf<Coupon>()
     val vouchers = mutableStateListOf<Voucher>()
+    val giftCards = mutableStateListOf<GiftCard>()
+    val rewards = mutableStateListOf<Reward>()
     private var nextLineId = 1L
 
+    /** Zaokrąglenie kwoty na cel charytatywny. */
+    var roundUp by mutableStateOf(false)
+        private set
+
+    /** NIP firmy na paragonie. */
+    var buyerNip by mutableStateOf<String?>(null)
+        private set
+    var showNipDialog by mutableStateOf(false)
+        private set
+
+    val priceContext: PriceContext by derivedStateOf {
+        minuteTick
+        PriceContext(loyaltyActive, shop.promotions.all.toList(), System.currentTimeMillis())
+    }
+
     val totals: Totals by derivedStateOf {
-        computeTotals(lines.toList(), loyaltyActive, coupons.toList(), vouchers.toList())
+        computeTotals(lines.toList(), priceContext, coupons.toList(), rewards.toList(), vouchers.toList(),
+            giftCards.toList(), roundUp && settings.charityEnabled)
     }
     val count: Int by derivedStateOf { itemCount(lines) }
 
@@ -158,6 +297,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Kto co zatwierdził w tej transakcji — trafia na paragon. */
     private val approvals = mutableListOf<String>()
+    private var randomCheckDone = false
 
     // ---------- Nierozpoznane kody (panel pozwala dodać je jako produkty) ----------
     val unknownCodes = mutableStateListOf<UnknownCode>()
@@ -168,28 +308,38 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Blokada transakcji ----------
     var locked by mutableStateOf(false)
         private set
+
+    /** Powód blokady po polsku (panel, dziennik). */
     var lockReason by mutableStateOf("")
         private set
 
-    fun lock(reason: String, who: String, source: String) {
+    /** Powód blokady do pokazania klientowi w jego języku (null = pokaż [lockReason]). */
+    var lockReasonKey by mutableStateOf<S?>(null)
+        private set
+
+    fun lock(reason: String, who: String, source: String, key: S? = null) {
         if (locked) return
         locked = true
         lockReason = reason
+        lockReasonKey = key
         weighingProduct = null
         showBagsDialog = false
         showLoyaltyDialog = false
+        showNipDialog = false
         shop.audit.add(who, "Wstrzymano transakcję: $reason", source)
-        say("Transakcja wstrzymana. Poczekaj na obsługę.")
+        say(tr(if (key == S.LockRandomCheck) S.SayRandomCheck else S.SayLocked))
     }
 
     private fun unlock(who: Employee, source: String) {
         if (!locked) return
         locked = false
         lockReason = ""
+        lockReasonKey = null
         unknownStreak = 0
         shop.audit.add(who.name, "Odblokowano transakcję", source)
-        info("Transakcja odblokowana przez obsługę")
-        say("Możesz kontynuować zakupy.")
+        info(tr(S.NoticeUnlocked))
+        say(tr(S.SayUnlocked))
+        activity()
     }
 
     // ---------- Skanowanie ----------
@@ -201,24 +351,50 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
 
     private val inputBlocked: Boolean
         get() = screen != Screen.Shopping || locked || settings.outOfOrder || weighingProduct != null ||
-            pendingStaffAction != null || showStaffPanel || showBagsDialog || showLoyaltyDialog || issuedVoucher != null
+            pendingStaffAction != null || showStaffPanel || showBagsDialog || showLoyaltyDialog ||
+            issuedVoucher != null || showNipDialog || stillHereSeconds != null
 
     /** Kod z kamery. Ten sam kod ignorujemy przez chwilę, żeby nie nabić go podwójnie. */
     fun onCameraCode(code: String) {
-        if (inputBlocked) return
         val now = System.currentTimeMillis()
-        val pause = if (tab == ShopTab.Deposit) 2500 else 2000
+        val pause = if (tab == ShopTab.Deposit || screen == Screen.Inventory) 2500 else 2000
         if (code == lastCameraCode && now - lastCameraTime < pause) return
+        if (screen == Screen.Inventory) {
+            lastCameraCode = code
+            lastCameraTime = now
+            if (inventoryWeighing == null) inventoryScan(code)
+            return
+        }
+        if (inputBlocked) return
         lastCameraCode = code
         lastCameraTime = now
         if (tab == ShopTab.Deposit) addContainer(code) else enterCode(code)
     }
 
-    /** Kod z kamery albo wpisany ręcznie: produkt, kupon rabatowy albo bon kaucyjny. */
+    /** Kod z czytnika kodów (pistoletu) podłączonego przez USB albo Bluetooth. */
+    fun onHardwareScan(code: String) {
+        activity()
+        when (screen) {
+            Screen.Welcome -> if (!settings.outOfOrder && !locked) {
+                start()
+                enterCode(code)
+            }
+            Screen.Shopping -> if (!inputBlocked) {
+                if (tab == ShopTab.Deposit) addContainer(code) else enterCode(code)
+            }
+            Screen.Inventory -> if (inventoryWeighing == null) inventoryScan(code)
+            else -> Unit
+        }
+    }
+
+    /** Kod z kamery, czytnika albo wpisany: produkt, kupon, bon, karta podarunkowa albo etykieta „krótka data”. */
     fun enterCode(raw: String): Boolean {
         val code = raw.trim()
         if (code.isEmpty() || inputBlocked) return false
+        activity()
         shop.vouchers.find(code)?.let { return applyVoucher(it) }
+        shop.giftCards.find(code)?.let { return applyGiftCard(it) }
+        shop.labels.find(code)?.let { return applyShortDate(it) }
         DefaultCatalog.coupons.firstOrNull { it.code == code }?.let { return applyCoupon(it) }
         val product = shop.products.find(code)
         if (product == null) {
@@ -231,66 +407,116 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun unknownCode(code: String) {
-        error("Nie rozpoznano kodu $code")
-        say("Nie rozpoznano produktu.")
+        error(tr(S.NoticeUnknownCode, code))
+        say(tr(S.SayUnknown))
         unknownCodes.removeAll { it.code == code }
         unknownCodes.add(UnknownCode(code, System.currentTimeMillis()))
         if (unknownCodes.size > 20) unknownCodes.removeAt(0)
         unknownStreak++
         if (unknownStreak >= settings.lockAfterUnknown) {
             unknownStreak = 0
-            lock("Kilka nierozpoznanych kodów z rzędu", "Kasa", "kasa")
+            lock("Kilka nierozpoznanych kodów z rzędu", "Kasa", "kasa", S.LockUnknownCodes)
         }
     }
 
     fun applyCoupon(c: Coupon): Boolean {
+        activity()
         if (screen != Screen.Shopping || locked) return false
         if (coupons.any { it.code == c.code }) {
-            error("Ten kupon jest już naliczony")
+            error(tr(S.NoticeCouponAlready))
             return false
         }
         if (c.loyaltyOnly && !loyaltyActive) {
-            error("Kupon tylko z kartą klienta — dodaj kartę w zakładce Moja karta")
-            say("Ten kupon wymaga karty klienta.")
+            error(tr(S.NoticeCouponNeedsCard))
+            say(tr(S.SayCouponNeedsCard))
             return false
         }
         coupons.add(c)
         scanBeep++
-        info("Kupon naliczony: ${c.name}")
-        say("Kupon został naliczony.")
+        info(tr(S.NoticeCouponAdded, c.name))
+        say(tr(S.SayCoupon))
         return true
     }
 
-    fun removeCoupon(c: Coupon) { coupons.removeAll { it.code == c.code } }
+    fun removeCoupon(c: Coupon) {
+        coupons.removeAll { it.code == c.code }
+        activity()
+    }
 
     fun applyVoucher(v: Voucher): Boolean {
         val current = shop.vouchers.find(v.code) ?: v
         if (current.isUsed) {
-            error("Bon nr ${current.number} został już wykorzystany (paragon nr ${current.usedInSale})")
-            say("Ten bon został już wykorzystany.")
+            error(tr(S.NoticeVoucherUsed, current.number))
+            say(tr(S.SayVoucherUsed))
             return false
         }
         if (vouchers.any { it.code == current.code }) {
-            error("Ten bon jest już odliczony")
+            error(tr(S.NoticeVoucherAlready))
             return false
         }
         vouchers.add(current)
         scanBeep++
-        info("Bon kaucyjny nr ${current.number}: odliczono ${formatPrice(current.amount)}")
-        say("Bon kaucyjny został odliczony.")
+        info(tr(S.NoticeVoucherAdded, current.number, formatPrice(current.amount)))
+        say(tr(S.SayVoucher))
         return true
     }
 
-    fun removeVoucher(v: Voucher) { vouchers.removeAll { it.code == v.code } }
+    fun removeVoucher(v: Voucher) {
+        vouchers.removeAll { it.code == v.code }
+        activity()
+    }
+
+    fun applyGiftCard(g: GiftCard): Boolean {
+        val current = shop.giftCards.find(g.code) ?: g
+        if (current.balance <= 0) {
+            error(tr(S.NoticeGiftEmpty, current.number))
+            return false
+        }
+        if (giftCards.any { it.code == current.code }) {
+            error(tr(S.NoticeGiftAlready))
+            return false
+        }
+        giftCards.add(current)
+        scanBeep++
+        info(tr(S.NoticeGiftAdded, current.number, formatPrice(current.balance)))
+        say(tr(S.SayGiftCard))
+        return true
+    }
+
+    fun removeGiftCard(g: GiftCard) {
+        giftCards.removeAll { it.code == g.code }
+        activity()
+    }
+
+    private fun applyShortDate(label: ShortDateLabel): Boolean {
+        if (label.usedInSale != null) {
+            error(tr(S.NoticeLabelUsed))
+            return false
+        }
+        if (lines.any { it.shortDate?.code == label.code }) {
+            error(tr(S.NoticeLabelAlready))
+            return false
+        }
+        val product = shop.products.find(label.productCode)
+        if (product == null) {
+            unknownCode(label.code)
+            return false
+        }
+        val line = Line(nextLineId++, product, 1, shortDate = label)
+        lines.add(line)
+        onAdded(line, product)
+        return true
+    }
 
     /** Wybór produktu z listy albo po zeskanowaniu. */
     fun selectProduct(product: Product) {
+        activity()
         if (locked) return
         if (product.isWeighed) weighingProduct = product else addPiece(product)
     }
 
     private fun addPiece(product: Product, quantity: Int = 1) {
-        val index = lines.indexOfFirst { it.product.code == product.code && !it.isWeighed }
+        val index = lines.indexOfFirst { it.product.code == product.code && !it.isWeighed && !it.isSpecial }
         val line = if (index >= 0) {
             lines[index].copy(quantity = lines[index].quantity + quantity).also { lines[index] = it }
         } else {
@@ -303,26 +529,37 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         lastLineId = line.id
         scanBeep++
         if (product.ageRestricted && !ageVerified) {
-            notice = Notice("${product.name}: wymagane potwierdzenie wieku przez obsługę", isError = true)
-            say("Produkt wymaga potwierdzenia wieku. Poczekaj na obsługę.")
+            notice = Notice(tr(S.NoticeAgeNeeded, product.name), isError = true)
+            say(tr(S.SayAge))
         } else {
-            info("Dodano: ${product.name}")
+            info(tr(S.NoticeAdded, product.name))
         }
     }
 
     fun increase(line: Line) {
-        if (!line.isWeighed && !locked) addPiece(line.product)
+        if (!line.isWeighed && !line.isSpecial && !locked) addPiece(line.product)
+    }
+
+    /** Pozycje-nagrody (gratisy za punkty) klient może usunąć sam. */
+    fun removeRewardLine(line: Line) {
+        if (line.rewardId == null) return
+        lines.removeAll { it.id == line.id }
+        activity()
     }
 
     // ---------- Ważenie ----------
     var weighingProduct by mutableStateOf<Product?>(null)
         private set
 
-    fun cancelWeighing() { weighingProduct = null }
+    fun cancelWeighing() {
+        weighingProduct = null
+        activity()
+    }
 
     fun confirmWeight(grams: Int) {
         val product = weighingProduct ?: return
         weighingProduct = null
+        activity()
         if (grams <= 0) return
         val line = Line(nextLineId++, product, grams = grams)
         lines.add(line)
@@ -341,12 +578,16 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     fun addContainer(raw: String) {
         val code = raw.trim()
         if (code.isEmpty() || locked || screen != Screen.Shopping) return
+        activity()
         containers.add(code)
         scanBeep++
-        info("Przyjęto opakowanie nr ${containers.size} (+${formatPrice(settings.depositRate)})")
+        info(tr(S.NoticeContainer, containers.size, formatPrice(settings.depositRate)))
     }
 
-    fun clearContainers() { containers.clear() }
+    fun clearContainers() {
+        containers.clear()
+        activity()
+    }
 
     fun finishDepositReturn() {
         if (containers.isEmpty()) return
@@ -354,7 +595,8 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         shop.audit.add("Klient", "Zwrot opakowań: ${containers.size} szt. — bon nr ${voucher.number} na ${formatPrice(voucher.amount)}", "kasa")
         containers.clear()
         issuedVoucher = voucher
-        say("Bon kaucyjny został wydany. Możesz go odliczyć od zakupów albo zachować na później.")
+        activity()
+        say(tr(S.SayVoucherIssued))
     }
 
     fun useIssuedVoucherNow() {
@@ -362,12 +604,14 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         issuedVoucher = null
         applyVoucher(v)
         tab = ShopTab.Scan
+        activity()
     }
 
     fun keepIssuedVoucher() {
         val v = issuedVoucher ?: return
         issuedVoucher = null
-        info("Bon nr ${v.number} zachowany — zeskanuj go przy kolejnych zakupach")
+        info(tr(S.NoticeVoucherKept, v.number))
+        activity()
     }
 
     // ---------- Obsługa (PIN pracownika) ----------
@@ -387,14 +631,18 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     fun requestStaff(action: StaffAction) {
         staffRequestId++
         pendingStaffAction = action
-        if (action == StaffAction.Help) say("Wezwano obsługę. Pracownik zaraz podejdzie.")
+        if (action == StaffAction.Help) say(tr(S.SayHelp))
     }
 
-    fun cancelStaff() { pendingStaffAction = null }
+    fun cancelStaff() {
+        pendingStaffAction = null
+        activity()
+    }
 
     fun closeStaffPanel() {
         showStaffPanel = false
         staffEmployee = null
+        activity()
     }
 
     /** PIN wpisany na kasie. Zwraca false przy błędnym PIN-ie. */
@@ -412,7 +660,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
                 val removed = lines.firstOrNull { it.id == action.lineId } ?: return
                 lines.remove(removed)
                 shop.audit.add(who.name, "Usunięto z koszyka: ${removed.product.name}", source)
-                info("Usunięto: ${removed.product.name}")
+                info(tr(S.NoticeRemoved, removed.product.name))
             }
             StaffAction.VerifyAge -> verifyAge(who, source)
             StaffAction.CancelTransaction -> {
@@ -423,13 +671,14 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
                 staffEmployee = who
                 showStaffPanel = true
             } else {
-                info("Obsługa jest w drodze 🙋")
+                info(tr(S.NoticeStaffComing))
                 shop.audit.add(who.name, "Odpowiedziano na wezwanie obsługi", source)
             }
             StaffAction.Unlock -> unlock(who, source)
             StaffAction.EndOutOfOrder -> setOutOfOrder(false, who, source)
             null -> Unit
         }
+        activity()
     }
 
     /** Przyciski panelu obsługi na kasie (PIN już wpisany). */
@@ -450,8 +699,8 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         ageVerified = true
         approvals += "Wiek potwierdził(a): ${who.name}"
         shop.audit.add(who.name, "Potwierdzono wiek klienta (alkohol)", source)
-        info("Wiek potwierdzony przez obsługę")
-        say("Wiek potwierdzony. Możesz kontynuować.")
+        info(tr(S.NoticeAgeConfirmed))
+        say(tr(S.SayAgeConfirmed))
     }
 
     // Wywołania z panelu na laptopie (zwracają komunikat dla panelu)
@@ -467,8 +716,8 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         if (requestId != staffRequestId || pendingStaffAction == null) return "Ta prośba jest już nieaktualna"
         pendingStaffAction = null
         shop.audit.add(who.name, "Odrzucono prośbę z kasy", "panel")
-        error("Obsługa odrzuciła prośbę")
-        say("Obsługa odrzuciła prośbę.")
+        error(tr(S.NoticeRejected))
+        say(tr(S.SayRejected))
         return "Odrzucono"
     }
 
@@ -522,19 +771,20 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     fun setVoice(on: Boolean, who: Employee, source: String) {
         shop.settings.update { it.copy(voiceEnabled = on) }
         shop.audit.add(who.name, if (on) "Włączono komunikaty głosowe" else "Wyłączono komunikaty głosowe", source)
-        if (on) say("Komunikaty głosowe włączone.")
+        if (on) say(tr(S.SayVoiceOn))
     }
 
-    fun setDepositRate(rate: Grosze, who: Employee) {
-        shop.settings.update { it.copy(depositRate = rate) }
-        shop.audit.add(who.name, "Kaucja za opakowanie: ${formatPrice(rate)}", "panel")
+    fun updateSettings(who: Employee, change: String, transform: (Settings) -> Settings) {
+        shop.settings.update(transform)
+        shop.audit.add(who.name, change, "panel")
     }
 
-    // ---------- Torby i przejście do płatności ----------
+    // ---------- Torby, NIP, darowizna i przejście do płatności ----------
     var showBagsDialog by mutableStateOf(false)
         private set
 
     fun proceedToPayment() {
+        activity()
         if (lines.isEmpty() || locked) return
         if (containers.isNotEmpty()) {
             // Klient zeskanował butelki, ale nie wziął bonu — odliczamy automatycznie.
@@ -543,29 +793,68 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (needsAgeCheck) {
             requestStaff(StaffAction.VerifyAge)
-            say("Poczekaj na obsługę, która potwierdzi Twój wiek.")
+            say(tr(S.SayAgeWait))
             return
+        }
+        if (!randomCheckDone && settings.randomCheckEvery > 0) {
+            randomCheckDone = true
+            if (Random.nextInt(settings.randomCheckEvery) == 0) {
+                lock("Losowa kontrola zakupów", "Kasa", "kasa", S.LockRandomCheck)
+                return
+            }
         }
         if (lines.none { it.product.isBag }) {
             showBagsDialog = true
-            say("Czy potrzebujesz torby?")
+            say(tr(S.SayBags))
         } else {
             goToPayment()
         }
     }
 
-    fun addBag(product: Product) { addPiece(product) }
+    fun addBag(product: Product) {
+        addPiece(product)
+        activity()
+    }
 
     fun closeBagsAndPay() {
         showBagsDialog = false
         goToPayment()
     }
 
-    fun dismissBags() { showBagsDialog = false }
+    fun dismissBags() {
+        showBagsDialog = false
+        activity()
+    }
+
+    fun toggleRoundUp() {
+        roundUp = !roundUp
+        activity()
+    }
+
+    fun openNip() { showNipDialog = true; activity() }
+    fun closeNip() { showNipDialog = false; activity() }
+
+    fun setNip(nip: String): Boolean {
+        activity()
+        if (!isValidNip(nip)) {
+            error(tr(S.NoticeNipInvalid))
+            return false
+        }
+        buyerNip = nip
+        showNipDialog = false
+        info(tr(S.NoticeNipSaved, formatNip(nip)))
+        return true
+    }
+
+    fun clearNip() {
+        buyerNip = null
+        activity()
+    }
 
     private fun goToPayment() {
+        activity()
         if (totals.toPay <= 0) {
-            // Całość pokryta bonami
+            // Całość pokryta bonami lub kartami podarunkowymi
             paymentMethod = PaymentMethod.VoucherOnly
             finishTransaction()
             return
@@ -573,12 +862,13 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         paymentState = PaymentState.ChooseMethod
         paymentMethod = null
         screen = Screen.Payment
-        say("Wybierz formę płatności.")
+        say(tr(S.SayChoosePayment))
     }
 
     fun backToShopping() {
         paymentJob?.cancel()
         screen = Screen.Shopping
+        activity()
     }
 
     // ---------- Płatność (terminal symulowany) ----------
@@ -586,30 +876,33 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var paymentState by mutableStateOf(PaymentState.ChooseMethod)
         private set
-    var paymentMessage by mutableStateOf("")
+
+    /** Komunikat w trakcie autoryzacji (w języku klienta). */
+    var paymentMessage by mutableStateOf<S?>(null)
         private set
     private var paymentJob: Job? = null
 
     fun choosePayment(method: PaymentMethod) {
+        activity()
         paymentMethod = method
         paymentJob?.cancel()
         when (method) {
             PaymentMethod.Blik -> {
                 paymentState = PaymentState.EnterBlik
-                say("Wpisz kod BLIK.")
+                say(tr(S.SayBlik))
             }
             PaymentMethod.Demo -> paymentJob = viewModelScope.launch {
                 paymentState = PaymentState.Approved
-                say("Tryb demonstracyjny. Zakupy zatwierdzone bez płatności.")
+                say(tr(S.SayDemoApproved))
                 delay(1500)
                 finishTransaction()
             }
             else -> {
                 paymentState = PaymentState.WaitingForCard
-                say(if (method == PaymentMethod.Phone) "Zbliż telefon lub zegarek do terminala." else "Zbliż lub włóż kartę do terminala.")
+                say(tr(if (method == PaymentMethod.Phone) S.SayTapPhone else S.SayTapCard))
                 paymentJob = viewModelScope.launch {
                     delay(4000)
-                    process(approved = true, "Autoryzacja…")
+                    process(approved = true, S.Authorizing)
                 }
             }
         }
@@ -618,30 +911,32 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     /** Przycisk testowy (tryb demo) — symuluje odrzucenie płatności. */
     fun simulateDecline() {
         paymentJob?.cancel()
-        paymentJob = viewModelScope.launch { process(approved = false, "Autoryzacja…") }
+        paymentJob = viewModelScope.launch { process(approved = false, S.Authorizing) }
     }
 
     fun submitBlik(code: String) {
         if (code.length != 6) return
+        activity()
         paymentJob?.cancel()
         // Kod 000000 = odrzucenie (do testów)
-        paymentJob = viewModelScope.launch { process(approved = code != "000000", "Potwierdź płatność w aplikacji banku") }
+        paymentJob = viewModelScope.launch { process(approved = code != "000000", S.ConfirmInBank) }
     }
 
-    private suspend fun process(approved: Boolean, message: String) {
+    private suspend fun process(approved: Boolean, message: S) {
         paymentMessage = message
         paymentState = PaymentState.Processing
         delay(2500)
         if (approved) {
             paymentState = PaymentState.Approved
-            say("Płatność zaakceptowana.")
+            say(tr(S.SayApproved))
             delay(1500)
             finishTransaction()
         } else {
-            paymentMessage = "Płatność odrzucona. Spróbuj ponownie lub wybierz inną metodę."
+            paymentMessage = S.Declined
             paymentState = PaymentState.Declined
             errorBeep++
-            say("Płatność odrzucona. Spróbuj ponownie.")
+            say(tr(S.SayDeclined))
+            activity()
         }
     }
 
@@ -649,6 +944,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         paymentJob?.cancel()
         paymentState = PaymentState.ChooseMethod
         paymentMethod = null
+        activity()
     }
 
     // ---------- Zakończenie transakcji ----------
@@ -658,27 +954,46 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     /** Bon z reszty, gdy bony były warte więcej niż zakupy. */
     var completedVoucher by mutableStateOf<Voucher?>(null)
         private set
+
+    /** Ocena zakupów (1–5) albo null, jeśli klient jeszcze nie ocenił. */
+    var rating by mutableStateOf<Int?>(null)
+        private set
     var secondsToReset by mutableIntStateOf(0)
         private set
     private var resetJob: Job? = null
 
     private fun finishTransaction() {
         val t = totals
+        val ctx = priceContext
         val now = System.currentTimeMillis()
         val number = shop.sales.nextNumber
         val loyalty = loyaltyActive
-        val shares = paidShares(lines, loyalty, t.couponDiscount)
+        val demo = settings.demoMode || paymentMethod == PaymentMethod.Demo
+        val shares = paidShares(lines, ctx, t.globalDiscount)
         val items = lines.mapIndexed { i, l ->
             SaleItem(
                 code = l.product.code, name = l.product.name, emoji = l.product.emoji, amount = l.amount,
                 isWeighed = l.isWeighed, unitPrice = l.product.price, regular = l.regularTotal,
-                discounts = l.discounts(loyalty).map { Amount(it.first, it.second) },
+                discounts = ctx.discounts(l).map { Amount(it.first, it.second) },
                 paid = shares[i], deposit = l.depositTotal, vat = l.product.vat,
             )
         }
-        val newVoucher = if (t.voucherRemainder > 0) shop.vouchers.issue(t.voucherRemainder, 0) else null
-        vouchers.forEach { shop.vouchers.markUsed(it.code, number) }
-        val demo = settings.demoMode || paymentMethod == PaymentMethod.Demo
+        var newVoucher: Voucher? = null
+        var pointsEarned = 0
+        var pointsUsed = 0
+        var balance: Int? = null
+        if (!demo) {
+            if (t.voucherRemainder > 0) newVoucher = shop.vouchers.issue(t.voucherRemainder, 0)
+            vouchers.forEach { shop.vouchers.markUsed(it.code, number) }
+            giftCards.forEachIndexed { i, g -> shop.giftCards.charge(g.code, t.giftCards.getOrNull(i)?.value ?: 0) }
+            lines.mapNotNull { it.shortDate }.forEach { shop.labels.markUsed(it.code, number) }
+            if (loyalty) {
+                pointsEarned = pointsToEarn
+                pointsUsed = reservedPoints
+                customer = shop.customers.recordPurchase(loyaltyPhone, t.toPay, pointsEarned, pointsUsed)
+                balance = customer?.points
+            }
+        }
         val record = SaleRecord(
             number = number, timestamp = now, durationMs = now - (startedAt ?: now), approvals = approvals.toList(),
             items = items, regular = t.regular, lineDiscount = t.lineDiscount,
@@ -686,6 +1001,11 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
             vouchers = t.vouchers.filter { it.value > 0 }, toPay = t.toPay,
             method = (paymentMethod ?: PaymentMethod.Card).label, loyalty = loyalty, demo = demo, vat = t.vat,
             receiptKey = randomKey(), newVoucherCode = newVoucher?.code, newVoucherAmount = newVoucher?.amount ?: 0,
+            bundles = t.bundles.filter { it.value > 0 }, rewards = t.rewards.filter { it.value > 0 },
+            giftCards = t.giftCards.filter { it.value > 0 }, donation = t.donation,
+            charity = if (t.donation > 0) settings.charityName else "", buyerNip = buyerNip,
+            customer = if (loyalty) loyaltyPhone else null, pointsEarned = pointsEarned, pointsUsed = pointsUsed,
+            pointsBalance = balance, kiosk = settings.kioskName,
         )
         shop.sales.add(record)
         if (!demo) {
@@ -698,8 +1018,9 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         }
         completed = record
         completedVoucher = newVoucher
+        rating = null
         screen = Screen.Finished
-        say("Dziękujemy za zakupy. Pamiętaj o zabraniu zakupów i paragonu.")
+        say(tr(S.SayThanks))
         resetJob?.cancel()
         resetJob = viewModelScope.launch {
             secondsToReset = 45
@@ -709,6 +1030,13 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
             }
             resetAll()
         }
+    }
+
+    fun rate(stars: Int) {
+        val sale = completed ?: return
+        shop.ratings.rate(sale.number, stars)
+        rating = stars
+        say(tr(S.SayRate))
     }
 
     private fun randomKey(): String = (1..8).map { "abcdefghjkmnpqrstuvwxyz23456789".random() }.joinToString("")
@@ -725,10 +1053,13 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         lines.clear()
         coupons.clear()
         vouchers.clear()
+        giftCards.clear()
+        rewards.clear()
         containers.clear()
         approvals.clear()
         loyaltyActive = false
         loyaltyPhone = ""
+        customer = null
         ageVerified = false
         lastLineId = null
         notice = null
@@ -738,17 +1069,111 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         staffEmployee = null
         showBagsDialog = false
         showLoyaltyDialog = false
+        showNipDialog = false
         issuedVoucher = null
         paymentMethod = null
         paymentState = PaymentState.ChooseMethod
+        paymentMessage = null
         completed = null
         completedVoucher = null
+        rating = null
+        roundUp = false
+        buyerNip = null
         lastCameraCode = null
         locked = false
         lockReason = ""
+        lockReasonKey = null
         unknownStreak = 0
+        randomCheckDone = false
+        stillHereSeconds = null
         startedAt = null
+        inventoryBy = null
+        inventoryCounts.clear()
+        inventoryWeighing = null
         tab = ShopTab.Scan
+        lang = Lang.PL
+        screen = Screen.Welcome
+    }
+
+    // ---------- Inwentaryzacja (tryb obsługi) ----------
+    var inventoryBy by mutableStateOf<Employee?>(null)
+        private set
+
+    /** Policzone ilości: kod produktu -> ilość (sztuki albo kilogramy). */
+    val inventoryCounts = mutableStateMapOf<String, Double>()
+    var inventoryLast by mutableStateOf<String?>(null)
+        private set
+
+    /** Produkt na wagę, dla którego wpisujemy ilość ręcznie. */
+    var inventoryWeighing by mutableStateOf<Product?>(null)
+        private set
+
+    fun startInventory() {
+        val who = staffEmployee ?: return
+        showStaffPanel = false
+        staffEmployee = null
+        if (lines.isNotEmpty()) return
+        inventoryBy = who
+        inventoryCounts.clear()
+        inventoryLast = null
+        startedAt = null
+        screen = Screen.Inventory
+        shop.audit.add(who.name, "Rozpoczęto inwentaryzację", "kasa")
+    }
+
+    fun inventoryScan(code: String) {
+        val p = shop.products.find(code)
+        if (p == null) {
+            notice = Notice("Nie ma produktu o kodzie $code", isError = true)
+            errorBeep++
+            return
+        }
+        if (p.isWeighed) {
+            inventoryWeighing = p
+            return
+        }
+        inventoryCounts[p.code] = (inventoryCounts[p.code] ?: 0.0) + 1
+        inventoryLast = p.code
+        scanBeep++
+        notice = Notice("${p.name}: ${formatAmount(inventoryCounts[p.code] ?: 0.0, false)}")
+    }
+
+    fun inventoryPick(p: Product) {
+        if (p.isWeighed) inventoryWeighing = p else inventoryScan(p.code)
+    }
+
+    fun setInventoryCount(code: String, value: Double) {
+        if (value < 0) return
+        inventoryCounts[code] = value
+        inventoryLast = code
+    }
+
+    fun removeInventoryCount(code: String) { inventoryCounts.remove(code) }
+
+    fun confirmInventoryWeight(kg: Double) {
+        val p = inventoryWeighing ?: return
+        inventoryWeighing = null
+        if (kg >= 0) setInventoryCount(p.code, kg)
+    }
+
+    fun cancelInventoryWeight() { inventoryWeighing = null }
+
+    fun finishInventory() {
+        val who = inventoryBy ?: return
+        val record = shop.applyInventory(inventoryCounts.toMap(), who)
+        notice = Notice(
+            if (record == null) "Inwentaryzacja zakończona bez zmian"
+            else "Inwentaryzacja nr ${record.id} zapisana: ${record.lines.size} produktów"
+        )
+        inventoryBy = null
+        inventoryCounts.clear()
+        screen = Screen.Welcome
+    }
+
+    fun cancelInventory() {
+        inventoryBy?.let { shop.audit.add(it.name, "Przerwano inwentaryzację", "kasa") }
+        inventoryBy = null
+        inventoryCounts.clear()
         screen = Screen.Welcome
     }
 
@@ -774,6 +1199,12 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
                 delay(3000)
             }
         }
+        viewModelScope.launch {
+            while (true) {
+                delay(1000)
+                tickSecond()
+            }
+        }
     }
 
     override fun onCleared() {
@@ -781,8 +1212,11 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         super.onCleared()
     }
 
-    private companion object {
-        fun loadPanelAssets(app: Application): Map<String, PanelAsset> {
+    companion object {
+        /** Ile sekund trwa odliczanie „Czy nadal tu jesteś?” przed anulowaniem zakupów. */
+        const val STILL_HERE_SECONDS = 20
+
+        private fun loadPanelAssets(app: Application): Map<String, PanelAsset> {
             val types = mapOf(
                 "index.html" to ContentType.Text.Html,
                 "app.js" to ContentType.Application.JavaScript,

@@ -6,28 +6,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import pl.mostudio.kasa.ui.i18n.Lang
 import java.util.Locale
 
-/** Komunikaty głosowe po polsku (syntezator mowy Androida). Bez polskiego głosu — milczy. */
+/** Komunikaty głosowe po polsku, angielsku albo ukraińsku (syntezator mowy Androida). */
 class Speaker(context: Context) : TextToSpeech.OnInitListener {
     private val tts = TextToSpeech(context.applicationContext, this)
-    private var ready = false
-    private var pending: String? = null
+    private var initialized = false
+    private var currentLang: Lang? = null
+    private var currentOk = false
+    private var pending: Pair<String, Lang>? = null
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
-        val result = tts.setLanguage(Locale.forLanguageTag("pl-PL"))
-        ready = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
-        pending?.let { say(it) }
+        initialized = true
+        pending?.let { (text, lang) -> say(text, lang) }
         pending = null
     }
 
-    fun say(text: String) {
-        if (!ready) {
-            pending = text
+    /** Mówi w języku klienta; jeśli tablet nie ma głosu w tym języku — milczy. */
+    fun say(text: String, lang: Lang) {
+        if (!initialized) {
+            pending = text to lang
             return
         }
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kasa")
+        if (currentLang != lang) {
+            val result = runCatching { tts.setLanguage(Locale.forLanguageTag(lang.tag)) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+            currentOk = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
+            currentLang = lang
+        }
+        if (currentOk) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kasa")
     }
 
     fun shutdown() {

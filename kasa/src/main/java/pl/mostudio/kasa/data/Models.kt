@@ -1,5 +1,6 @@
 package pl.mostudio.kasa.data
 
+import java.util.Calendar
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -36,6 +37,23 @@ fun formatDuration(ms: Long): String {
     return if (s < 60) "$s s" else "${s / 60} min ${s % 60} s"
 }
 
+/** Sprawdza NIP (10 cyfr, suma kontrolna). */
+fun isValidNip(nip: String): Boolean {
+    val d = nip.filter { it.isDigit() }
+    if (d.length != 10) return false
+    val weights = intArrayOf(6, 5, 7, 2, 3, 4, 5, 6, 7)
+    val sum = (0 until 9).sumOf { (d[it] - '0') * weights[it] }
+    val check = sum % 11
+    return check != 10 && check == d[9] - '0'
+}
+
+fun formatNip(nip: String): String {
+    val d = nip.filter { it.isDigit() }
+    return if (d.length == 10) "${d.substring(0, 3)}-${d.substring(3, 6)}-${d.substring(6, 8)}-${d.substring(8)}" else nip
+}
+
+fun maskPhone(phone: String): String = "••• ••• " + phone.takeLast(3)
+
 enum class Vat(val letter: Char, val percent: Int) {
     A('A', 23), B('B', 8), C('C', 5);
 }
@@ -69,10 +87,23 @@ data class Product(
     val stock: Double = 0.0,
     /** Poniżej tego stanu panel ostrzega, że towar się kończy. */
     val minStock: Double = 0.0,
+    val category: String = "",
+    val supplier: String = "",
+    /** 0 = brak zdjęcia; inaczej znacznik czasu zdjęcia (do odświeżania podglądu). */
+    val imageVersion: Long = 0,
 ) {
     val isWeighed: Boolean get() = unit == SaleUnit.Kilogram
     val isLowStock: Boolean get() = stock <= minStock
 }
+
+/** Etykieta „krótka data” — naklejana na produkt, obniża cenę jednej sztuki. */
+data class ShortDateLabel(
+    val code: String,
+    val productCode: String,
+    val percent: Int,
+    val createdAt: Long,
+    val usedInSale: Int? = null,
+)
 
 data class Line(
     val id: Long,
@@ -80,31 +111,20 @@ data class Line(
     val quantity: Int = 1,
     /** Tylko dla produktów na wagę. */
     val grams: Int = 0,
+    /** Sztuka z etykietą „krótka data”. */
+    val shortDate: ShortDateLabel? = null,
+    /** Produkt odebrany za punkty (gratis). */
+    val rewardId: String? = null,
 ) {
     val isWeighed: Boolean get() = product.isWeighed
     val amount: Double get() = if (isWeighed) grams / 1000.0 else quantity.toDouble()
+    val isSpecial: Boolean get() = shortDate != null || rewardId != null
 
-    val regularTotal: Grosze
-        get() = if (isWeighed) perKg(product.price) else product.price * quantity
+    /** Wartość pozycji przy podanej cenie jednostkowej (za sztukę albo kilogram). */
+    fun valueFor(unitPrice: Grosze): Grosze =
+        if (isWeighed) (unitPrice * grams / 1000.0).roundToInt() else unitPrice * quantity
 
-    private fun perKg(pricePerKg: Grosze): Grosze = (pricePerKg * grams / 1000.0).roundToInt()
-
-    private fun effectiveUnitPrice(loyalty: Boolean): Grosze =
-        if (loyalty && product.loyaltyPrice != null) product.loyaltyPrice else product.price
-
-    /** Rabaty na pozycji: (opis, kwota) — kwota dodatnia. */
-    fun discounts(loyalty: Boolean): List<Pair<String, Grosze>> = buildList {
-        if (loyalty && product.loyaltyPrice != null) {
-            val d = if (isWeighed) regularTotal - perKg(product.loyaltyPrice)
-            else (product.price - product.loyaltyPrice) * quantity
-            if (d > 0) add("Cena z kartą" to d)
-        }
-        if (product.promo == Promo.SecondHalfPrice && !isWeighed && quantity >= 2) {
-            add(Promo.SecondHalfPrice.label to (quantity / 2) * (effectiveUnitPrice(loyalty) / 2))
-        }
-    }
-
-    fun total(loyalty: Boolean): Grosze = regularTotal - discounts(loyalty).sumOf { it.second }
+    val regularTotal: Grosze get() = valueFor(product.price)
 
     /** Kaucja za opakowania tej pozycji. */
     val depositTotal: Grosze get() = if (isWeighed) 0 else product.deposit * quantity
@@ -149,12 +169,106 @@ data class Voucher(
     val isUsed: Boolean get() = usedInSale != null
 }
 
+/** Karta podarunkowa z saldem — można płacić nią wiele razy, aż do wyczerpania. */
+data class GiftCard(
+    val number: Int,
+    val code: String,
+    val initial: Grosze,
+    val balance: Grosze,
+    val createdAt: Long,
+    val createdBy: String,
+    val lastUsedAt: Long? = null,
+)
+
+/** Nagroda za punkty: rabat kwotowy albo produkt gratis. */
+data class Reward(
+    val id: String,
+    val name: String,
+    val emoji: String,
+    val points: Int,
+    val amount: Grosze = 0,
+    val productCode: String? = null,
+)
+
+/** Klient z kartą stałego klienta (identyfikowany numerem telefonu). */
+data class Customer(
+    val phone: String,
+    val points: Int,
+    val visits: Int,
+    val spent: Grosze,
+    val joinedAt: Long,
+    val lastVisit: Long,
+)
+
+enum class PromoKind(val label: String) {
+    Percent("Rabat procentowy"),
+    MultiBuy("Kup X, zapłać za Y"),
+    SecondHalf("Drugi 50% taniej"),
+    Bundle("Zestaw taniej"),
+}
+
+/** Promocja ze sklepu: na produkty lub kategorię, opcjonalnie w dniach od–do i w godzinach (happy hours). */
+data class Promotion(
+    val id: String,
+    val name: String,
+    val kind: PromoKind,
+    val productCodes: List<String> = emptyList(),
+    val category: String = "",
+    val percent: Int = 0,
+    val buy: Int = 3,
+    val pay: Int = 2,
+    /** Dla zestawu: o ile taniej za komplet. */
+    val bundleDiscount: Grosze = 0,
+    val loyaltyOnly: Boolean = false,
+    /** "rrrr-mm-dd" albo null = bez ograniczenia. */
+    val validFrom: String? = null,
+    val validTo: String? = null,
+    /** Happy hours: od godziny (włącznie) do godziny (bez niej), np. 19–21. */
+    val hourFrom: Int? = null,
+    val hourTo: Int? = null,
+    val active: Boolean = true,
+) {
+    fun appliesTo(p: Product): Boolean =
+        (productCodes.isNotEmpty() && p.code in productCodes) || (category.isNotBlank() && p.category == category)
+
+    /** Czy promocja obowiązuje teraz (bez sprawdzania karty klienta). */
+    fun isRunning(now: Long): Boolean {
+        if (!active) return false
+        val day = Dates.dayKey(now)
+        if (validFrom != null && day < validFrom) return false
+        if (validTo != null && day > validTo) return false
+        if (hourFrom != null && hourTo != null) {
+            val h = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
+            val inside = if (hourFrom <= hourTo) h in hourFrom until hourTo else h >= hourFrom || h < hourTo
+            if (!inside) return false
+        }
+        return true
+    }
+
+    fun isActive(now: Long, loyalty: Boolean): Boolean = isRunning(now) && (!loyaltyOnly || loyalty)
+
+    val describe: String
+        get() = when (kind) {
+            PromoKind.Percent -> "−$percent%"
+            PromoKind.MultiBuy -> "$buy za $pay"
+            PromoKind.SecondHalf -> "drugi −50%"
+            PromoKind.Bundle -> "zestaw −${formatPrice(bundleDiscount)}"
+        }
+
+    val whenText: String
+        get() = buildList {
+            if (validFrom != null || validTo != null) add("${validFrom ?: "…"} – ${validTo ?: "…"}")
+            if (hourFrom != null && hourTo != null) add("godz. $hourFrom:00–$hourTo:00")
+            if (loyaltyOnly) add("z kartą")
+        }.joinToString(", ")
+}
+
 enum class PaymentMethod(val label: String, val emoji: String, val selectable: Boolean = true) {
     Card("Karta płatnicza", "💳"),
     Blik("BLIK", "📱"),
     Phone("Telefon / zegarek", "⌚"),
     Demo("Bez płatności (demo)", "🧪", selectable = false),
-    VoucherOnly("Bon kaucyjny", "🎫", selectable = false),
+    VoucherOnly("Bon / karta podarunkowa", "🎫", selectable = false),
 }
 
 enum class Role(val label: String) { Manager("Kierownik"), Cashier("Kasjer") }
@@ -172,4 +286,45 @@ data class Settings(
     val depositRate: Grosze = 50,
     /** Po tylu nierozpoznanych kodach z rzędu kasa wstrzymuje transakcję. */
     val lockAfterUnknown: Int = 3,
+    /** Po ilu sekundach bez dotyku kasa pyta „Czy nadal tu jesteś?” (0 = nigdy). */
+    val inactivitySeconds: Int = 60,
+    /** Losowa kontrola: średnio co N-ta transakcja (0 = wyłączona). */
+    val randomCheckEvery: Int = 10,
+    val charityEnabled: Boolean = true,
+    val charityName: String = "Schronisko dla zwierząt",
+    val pointsPerZloty: Int = 1,
+    val kioskName: String = "Kasa 1",
 )
+
+enum class OrderStatus(val label: String) { Draft("Szkic"), Ordered("Zamówione"), Received("Przyjęte") }
+
+data class OrderLine(val code: String, val name: String, val quantity: Double, val weighed: Boolean)
+
+data class PurchaseOrder(
+    val id: Int,
+    val supplier: String,
+    val createdAt: Long,
+    val createdBy: String,
+    val status: OrderStatus,
+    val lines: List<OrderLine>,
+    val note: String = "",
+    val orderedAt: Long? = null,
+    val receivedAt: Long? = null,
+)
+
+data class InventoryLine(val code: String, val name: String, val before: Double, val counted: Double, val weighed: Boolean)
+
+data class InventoryRecord(val id: Int, val time: Long, val employee: String, val lines: List<InventoryLine>)
+
+data class InvoiceRecord(
+    val id: Int,
+    val number: String,
+    val saleNumber: Int,
+    val time: Long,
+    val nip: String,
+    val company: String,
+    val address: String,
+    val employee: String,
+)
+
+data class Rating(val saleNumber: Int, val stars: Int, val time: Long)
