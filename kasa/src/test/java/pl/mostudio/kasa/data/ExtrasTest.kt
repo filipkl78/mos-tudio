@@ -233,6 +233,8 @@ class ExtrasTest {
                         // Google Apps Script odpowiada przekierowaniem, a wynik jest pod nowym adresem
                         path == "/macros/exec" -> { extra = "Location: /echo\r\n"; 302 to "" }
                         path == "/echo" -> 200 to "{\"ok\":true}"
+                path == "/login/exec" -> 200 to "<html><a href=\"https://accounts.google.com/ServiceLogin\">Zaloguj się</a></html>"
+                path == "/editor/edit" -> 200 to "<html>Edytor projektu</html>"
                         path.endsWith("/getUpdates") && path.contains("botBAD") -> 401 to "{\"ok\":false}"
                         path.endsWith("/getUpdates") -> 200 to "{\"ok\":true,\"result\":[{\"update_id\":1,\"message\":{\"chat\":{\"id\":111,\"first_name\":\"Stary\"}}},{\"update_id\":2,\"message\":{\"chat\":{\"id\":987654321,\"first_name\":\"Jakub\"}}}]}"
                         else -> 200 to "{\"ok\":true}"
@@ -320,6 +322,22 @@ class ExtrasTest {
         val before = hits.size
         out.onMinute(evening)
         assertEquals(before, hits.size)
+    }
+
+    @Test
+    fun sheetsSuccessOnlyWhenOurScriptAnswers() {
+        val (base, _) = fakeInternet()
+        val out = outbox(base)
+        val day = Dates.dayKey(System.currentTimeMillis())
+        var outcome: Pair<Boolean, String>? = null
+        shop.settings.update { it.copy(sheetsUrl = "$base/login/exec") }
+        out.sendReport(day, toSheets = true, toPhone = false) { ok, text -> outcome = ok to text }
+        assertFalse(outcome!!.first)
+        assertTrue(outcome!!.second, outcome!!.second.contains("Każdy"))
+        shop.settings.update { it.copy(sheetsUrl = "$base/editor/edit") }
+        out.sendReport(day, toSheets = true, toPhone = false) { ok, text -> outcome = ok to text }
+        assertFalse(outcome!!.first)
+        assertTrue(outcome!!.second, outcome!!.second.contains("/exec"))
     }
 
     @Test

@@ -969,7 +969,9 @@ class PanelBridge(
                 express != 0 && express !in 3..50 -> return listOf(result(false, "Kasa ekspresowa: 0 (wyłączona) albo 3–50 produktów"))
                 hour !in 0..23 -> return listOf(result(false, "Godzina raportu: od 0 do 23"))
                 service !in setOf("", "telegram", "ntfy") -> return listOf(result(false, "Nieznany sposób powiadomień"))
-                sheets.isNotBlank() && !sheets.startsWith("https://") -> return listOf(result(false, "Adres arkusza musi zaczynać się od https://"))
+                sheets.isNotBlank() && !Regex("https://script\\.google\\.com/\\S+/exec").matches(sheets) ->
+                    return listOf(result(false, "Wklej adres aplikacji internetowej z Apps Script: zaczyna się od https://script.google.com/macros/s/ " +
+                        "i kończy na /exec (to nie jest adres z paska przeglądarki)"))
                 token.isNotBlank() && !Regex("\\d{5,}:[A-Za-z0-9_-]{20,}").matches(token) ->
                     return listOf(result(false, "To nie wygląda na token bota — skopiuj cały token od @BotFather (np. 123456789:AAH…)"))
                 chat.isNotBlank() && !Regex("-?\\d{3,20}").matches(chat) -> return listOf(result(false, "Numer czatu to same cyfry (czasem z minusem)"))

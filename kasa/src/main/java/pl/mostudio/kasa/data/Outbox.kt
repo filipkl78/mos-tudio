@@ -218,11 +218,19 @@ class Outbox(
             var allOk = true
             if (toSheets) {
                 val r = withContext(io) { runCatching { Http.request("POST", s.sheetsUrl.trim(), report.toJson().toString(), timeoutMs = 20_000) } }
-                val ok = r.getOrNull()?.ok == true
+                val res = r.getOrNull()
+                // Sukces tylko wtedy, gdy odpowiedział nasz skrypt ({"ok":true}) — strona logowania Google też ma kod 200.
+                val ok = res != null && res.ok && sheetsAccepted(res.body)
                 allOk = allOk && ok
                 if (ok) sheetsDay = maxOf(sheetsDay, day)
-                results += if (ok) "Raport z $label zapisany w arkuszu"
-                else "Arkusz: " + (r.exceptionOrNull()?.let { "brak połączenia (${it.message})" } ?: "błąd ${r.getOrNull()?.code}")
+                results += when {
+                    ok -> "Raport z $label zapisany w arkuszu"
+                    res == null -> "Arkusz: brak połączenia z internetem (${r.exceptionOrNull()?.message})"
+                    res.body.contains("accounts.google.com") || res.body.contains("ServiceLogin") ->
+                        "Arkusz wymaga logowania — w Apps Script ustaw „Kto ma dostęp: Każdy” i wdróż ponownie"
+                    res.ok -> "Arkusz: pod tym adresem nie odpowiada skrypt raportu — wklej adres aplikacji internetowej kończący się na /exec"
+                    else -> "Arkusz: błąd ${res.code}"
+                }
             }
             if (toPhone) {
                 val r = withContext(io) { runCatching { sendToPhone(s, "${s.storeName} · ${s.kioskName}", report.message(), listOf("bar_chart")) } }
@@ -255,6 +263,10 @@ class Outbox(
         retryAt = now + 10 * 60_000L // przy braku internetu spróbujemy za 10 minut
         sendReport(due, sheets, phone)
     }
+
+    /** Nasz skrypt Apps Script odpowiada {"ok":true}. */
+    private fun sheetsAccepted(body: String): Boolean =
+        runCatching { JSONObject(body.trim()).optBoolean("ok") }.getOrDefault(false)
 
     private fun hadSales(day: String): Boolean {
         val from = Dates.parseDay(day) ?: return false
