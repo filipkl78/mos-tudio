@@ -62,6 +62,8 @@ dependencies {
 
     // Testy na komputerze (Robolectric): logika kasy, serwer panelu i zrzuty ekranów
     testImplementation("junit:junit:4.13.2")
+    // Prawdziwe org.json do testów bez Robolectric (android.jar ma tylko atrapy tych klas).
+    testImplementation("org.json:json:20240303")
     testImplementation("org.robolectric:robolectric:4.14.1") {
         // Silnik grafiki natywnej (duży plik) nie jest potrzebny do testów logiki i serwera
         exclude(group = "org.robolectric", module = "nativeruntime-dist-compat")

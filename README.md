@@ -66,7 +66,9 @@ Pełna lista produktów: zakładka „Szukaj” na kasie albo „Produkty → Ko
 
 ## Testy
 
-- `./gradlew :kasa:testDebugUnitTest --tests 'pl.mostudio.kasa.data.PricingTest'` — ceny, promocje, zestawy, kupony, nagrody, bony, karty podarunkowe, zaokrąglenie, VAT i NIP (zwykły JUnit).
+- `./gradlew :kasa:testDebugUnitTest --tests 'pl.mostudio.kasa.data.*'` — bez emulatora i bez Robolectric (zwykły JUnit):
+  - `PricingTest`: ceny, promocje, zestawy, kupony, nagrody, bony, karty podarunkowe, zaokrąglenie, VAT i NIP;
+  - `BackOfficeTest`: zamówienia z braków, inwentaryzacja, karty podarunkowe, etykiety „krótka data”, punkty, walidacja promocji, kopia zapasowa i uzupełnianie kategorii w produktach z poprzedniej wersji.
 - `./gradlew :kasa:testDebugUnitTest` — dodatkowo logika kasy w Robolectric (kaucja i bony, blokada, 18+, tryb demo, awaria, zwroty).
 
 ---

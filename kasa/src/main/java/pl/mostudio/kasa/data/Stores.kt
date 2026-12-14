@@ -106,6 +106,27 @@ class ProductStore(file: File) : ListStore<Product>(file) {
     override fun decode(o: JSONObject) = productFromJson(o)
     override fun seed() = DefaultCatalog.products
 
+    /**
+     * Lista z poprzedniej wersji aplikacji nie miała kategorii ani dostawców — uzupełniamy je
+     * dla produktów startowych, żeby działały promocje na kategorie i zamówienia według dostawców.
+     */
+    override fun afterLoad() {
+        var changed = false
+        items.indices.forEach { i ->
+            val p = items[i]
+            if (p.category.isNotBlank() && p.supplier.isNotBlank()) return@forEach
+            val d = DefaultCatalog.products.firstOrNull { it.code == p.code } ?: return@forEach
+            items[i] = p.copy(
+                category = p.category.ifBlank { d.category },
+                supplier = p.supplier.ifBlank { d.supplier },
+                // jogurt ma teraz promocję „3 za 2” zamiast „drugi −50%”
+                promo = if (p.code == "2000000000039" && p.promo == Promo.SecondHalfPrice) d.promo else p.promo,
+            )
+            changed = true
+        }
+        if (changed) save()
+    }
+
     fun find(code: String): Product? {
         val c = code.trim()
         items.firstOrNull { it.code == c }?.let { return it }
