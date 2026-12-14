@@ -657,37 +657,12 @@ class SettingsStore(private val file: File) {
     init { load() }
 
     fun load() {
-        value = runCatching {
-            if (!file.exists()) return@runCatching Settings()
-            val o = JSONObject(file.readText())
-            val d = Settings()
-            Settings(
-                demoMode = o.optBoolean("demoMode", d.demoMode),
-                voiceEnabled = o.optBoolean("voiceEnabled", d.voiceEnabled),
-                outOfOrder = o.optBoolean("outOfOrder", d.outOfOrder),
-                outOfOrderMessage = o.optString("outOfOrderMessage", d.outOfOrderMessage),
-                depositRate = o.optInt("depositRate", d.depositRate),
-                lockAfterUnknown = o.optInt("lockAfterUnknown", d.lockAfterUnknown),
-                inactivitySeconds = o.optInt("inactivitySeconds", d.inactivitySeconds),
-                randomCheckEvery = o.optInt("randomCheckEvery", d.randomCheckEvery),
-                charityEnabled = o.optBoolean("charityEnabled", d.charityEnabled),
-                charityName = o.optString("charityName", d.charityName),
-                pointsPerZloty = o.optInt("pointsPerZloty", d.pointsPerZloty),
-                kioskName = o.optString("kioskName", d.kioskName),
-            )
-        }.getOrDefault(Settings())
+        value = runCatching { if (file.exists()) settingsFromJson(JSONObject(file.readText())) else Settings() }.getOrDefault(Settings())
     }
 
     fun update(transform: (Settings) -> Settings) {
         value = transform(value)
-        val s = value
-        file.writeAtomically(JSONObject().apply {
-            put("demoMode", s.demoMode); put("voiceEnabled", s.voiceEnabled); put("outOfOrder", s.outOfOrder)
-            put("outOfOrderMessage", s.outOfOrderMessage); put("depositRate", s.depositRate)
-            put("lockAfterUnknown", s.lockAfterUnknown); put("inactivitySeconds", s.inactivitySeconds)
-            put("randomCheckEvery", s.randomCheckEvery); put("charityEnabled", s.charityEnabled)
-            put("charityName", s.charityName); put("pointsPerZloty", s.pointsPerZloty); put("kioskName", s.kioskName)
-        }.toString())
+        file.writeAtomically(value.toJson().toString())
     }
 }
 

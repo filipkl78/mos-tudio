@@ -37,7 +37,16 @@ android {
             all { it.maxHeapSize = "2g" }
         }
     }
+    androidResources {
+        // Model rozpoznawania owoców musi leżeć w APK bez kompresji (ML Kit czyta go bezpośrednio)
+        noCompress += "tflite"
+    }
     packaging {
+        // Biblioteki ML Kit (rozpoznawanie kodów i owoców) są duże — w pliku APK trzymamy je skompresowane,
+        // żeby plik do przesłania na tablet był mniejszy (Android rozpakuje je przy instalacji).
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += setOf("META-INF/INDEX.LIST", "META-INF/{AL2.0,LGPL2.1}", "META-INF/io.netty.versions.properties")
         }
@@ -78,6 +87,8 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    // Rozpoznawanie owoców i warzyw: własny model (EfficientNet-Lite0) uruchamiany na tablecie
+    implementation("com.google.mlkit:image-labeling-custom:17.0.3")
 
     // Rysowanie kodów kreskowych (bony, paragony) i kodów QR (e-paragon)
     implementation("com.google.zxing:core:3.5.3")

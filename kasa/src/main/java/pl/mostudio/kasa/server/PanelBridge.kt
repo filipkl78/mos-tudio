@@ -1,5 +1,20 @@
 package pl.mostudio.kasa.server
 
+import io.ktor.websocket.Frame
+import pl.mostudio.kasa.data.KidsStore
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.toArgb
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.common.InputImage
+import pl.mostudio.kasa.data.Denomination
+import pl.mostudio.kasa.data.cashTotal
+import pl.mostudio.kasa.data.ProduceModel
+import pl.mostudio.kasa.data.Product
+import pl.mostudio.kasa.ui.describe
+import pl.mostudio.kasa.ui.i18n.Lang
+import pl.mostudio.kasa.ui.theme.BrandColor
+import java.util.concurrent.TimeUnit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -51,6 +66,8 @@ class PanelBridge(
     private val shop: ShopData,
     private val scope: CoroutineScope,
     assets: Map<String, PanelAsset>,
+    /** Inne kasy znalezione w sieci: nazwa -> adres panelu. */
+    private val peers: () -> Map<String, String> = { emptyMap() },
 ) : PanelBackend {
 
     private val server = PanelServer(PORT, assets, this)
@@ -78,6 +95,7 @@ class PanelBridge(
         publish("promotions") { promotionsJson() }
         publish("customers") { customersJson() }
         publish("orders") { ordersJson() }
+        publish("extras") { extrasJson() }
         scope.launch {
             while (true) {
                 delay(60_000)
@@ -161,7 +179,14 @@ class PanelBridge(
             })
             val req = vm.pendingStaffAction
             put("request", if (req == null) JSONObject.NULL else JSONObject().put("id", vm.staffRequestId).put("label", requestLabel(req)))
-            put("payment", JSONObject().put("state", vm.paymentState.name).put("method", vm.paymentMethod?.label ?: ""))
+            put("payment", JSONObject().put("state", vm.paymentState.name).put("method", vm.paymentMethod?.label ?: "")
+                .put("cashInserted", formatPrice(vm.cashInserted.cashTotal())).put("cashChange", formatPrice(vm.cashChange.cashTotal())))
+            val kidsTask = shop.kids.task
+            val kids = vm.kidsProgress
+            if (kidsTask != null && kids != null) {
+                put("kids", JSONObject().put("task", kidsTask.describe(Lang.PL)).put("done", kids.done)
+                    .put("current", kids.current).put("target", kids.target))
+            }
             put("inventory", if (vm.screen == Screen.Inventory) JSONObject().put("by", vm.inventoryBy?.name ?: "").put("count", vm.inventoryCounts.size) else JSONObject.NULL)
             put("unknown", JSONArray().apply {
                 vm.unknownCodes.filter { shop.products.find(it.code) == null }.reversed().forEach {
@@ -449,6 +474,70 @@ class PanelBridge(
             put("charityName", s.charityName)
             put("pointsPerZloty", s.pointsPerZloty)
             put("kioskName", s.kioskName)
+            put("storeName", s.storeName); put("storeAddress", s.storeAddress); put("storeLogo", s.storeLogo)
+            put("storeColor", s.storeColor); put("logoVersion", vm.logoVersion)
+            put("colors", JSONArray().apply {
+                BrandColor.entries.forEach { c ->
+                    put(JSONObject().put("key", c.key).put("label", c.label).put("main", "#%06X".format(c.main.toArgb() and 0xFFFFFF))
+                        .put("dark", "#%06X".format(c.dark.toArgb() and 0xFFFFFF)))
+                }
+            })
+            put("cashEnabled", s.cashEnabled); put("expressLimit", s.expressLimit)
+            put("queueEnabled", s.queueEnabled); put("queuePrefix", s.queuePrefix)
+            put("kidsMode", s.kidsMode); put("produceCamera", s.produceCamera); put("mobileEnabled", s.mobileEnabled)
+            put("notifyService", s.notifyService)
+            // Token bota jest tajny — panel dostaje tylko informację, że jest ustawiony
+            put("telegramTokenSet", s.telegramToken.isNotBlank())
+            put("telegramTokenHint", if (s.telegramToken.length > 8) s.telegramToken.take(4) + "…" + s.telegramToken.takeLast(4) else "")
+            put("telegramChatId", s.telegramChatId); put("ntfyTopic", s.ntfyTopic)
+            put("notifyHelp", s.notifyHelp); put("notifyLowStock", s.notifyLowStock); put("notifyDaily", s.notifyDaily)
+            put("sheetsUrl", s.sheetsUrl); put("reportHour", s.reportHour)
+        }.toString()
+    }
+
+    /** Numerki, kaseta z gotówką, tryb dla dzieci, nauka owoców, wysyłki i inne kasy. */
+    private fun extrasJson(): String {
+        val s = shop.settings.value
+        val q = shop.queue
+        val today = Dates.dayKey(System.currentTimeMillis())
+        val current = q.day == today
+        return JSONObject().apply {
+            put("type", "extras")
+            put("queue", JSONObject().apply {
+                put("enabled", s.queueEnabled)
+                put("waiting", JSONArray().apply {
+                    if (current) q.waiting.forEach { put(JSONObject().put("label", it.label(s.queuePrefix)).put("time", Dates.time(it.issuedAt).take(5))) }
+                })
+                val last = if (current) q.lastCalled else null
+                put("last", last?.let { JSONObject().put("label", it.label(s.queuePrefix)).put("counter", it.counter) } ?: JSONObject.NULL)
+                put("issued", if (current) q.tickets.size else 0)
+            })
+            put("cash", JSONObject().apply {
+                put("total", formatPrice(shop.cash.total))
+                put("pieces", JSONArray().apply {
+                    Denomination.entries.forEach { d ->
+                        val n = shop.cash.counts[d] ?: 0
+                        if (n > 0) put(JSONObject().put("label", d.label).put("count", n).put("note", d.isNote))
+                    }
+                })
+            })
+            val kids = shop.kids
+            put("kids", JSONObject().apply {
+                put("enabled", s.kidsMode)
+                put("wallet", formatPrice(kids.wallet)); put("walletValue", kids.wallet)
+                put("task", kids.task?.describe(Lang.PL) ?: JSONObject.NULL)
+                put("stickers", JSONArray(kids.stickers.map { it.emoji }.distinct()))
+                put("done", kids.tasksDone); put("tried", kids.tasksTried)
+            })
+            shop.produce.version
+            put("produce", JSONArray().apply {
+                shop.products.all.filter { !it.hasBarcode && !it.isBag }.forEach { p ->
+                    put(JSONObject().put("code", p.code).put("name", p.name).put("emoji", p.emoji)
+                        .put("taught", shop.produce.count(p.code)).put("builtIn", ProduceModel.HINTS.containsKey(p.code)))
+                }
+            })
+            put("outbox", JSONObject().put("last", vm.outbox.lastResult).put("phoneReady", vm.outbox.phoneReady))
+            put("mobilePending", shop.mobileBaskets.all.count { it.usedInSale == null && System.currentTimeMillis() - it.createdAt < 24 * 3600_000L })
         }.toString()
     }
 
@@ -466,6 +555,11 @@ class PanelBridge(
 
     override suspend fun onCommand(session: PanelSession, msg: JSONObject): List<String> =
         withContext(Dispatchers.Main) { handle(session, msg) }
+
+    /** Odpowiedź wysłana później (np. po wysłaniu wiadomości przez internet). */
+    private fun reply(session: PanelSession, json: String) {
+        scope.launch { runCatching { session.ws.send(Frame.Text(json)) } }
+    }
 
     private fun result(ok: Boolean, message: String) =
         JSONObject().put("type", "result").put("ok", ok).put("message", message).toString()
@@ -524,6 +618,91 @@ class PanelBridge(
                 emptyList()
             }
             "setSettings" -> setSettings(msg, me, manager)
+            // ---- Numerki
+            "queueCall" -> listOf(result(true, vm.callNextTicket(msg.optInt("counter", 1).coerceIn(1, 9), me)))
+            "queueRecall" -> listOf(result(true, vm.recallTicket(me)))
+            "queueClear" -> if (!manager) managerOnly() else listOf(result(true, vm.clearQueue(me)))
+            // ---- Gotówka w kasecie
+            "cashCollect" -> {
+                if (!manager) return managerOnly()
+                val taken = shop.cash.collect()
+                shop.audit.add(me.name, "Odebrano gotówkę z kasety: ${formatPrice(taken)}", "panel")
+                listOf(result(true, if (taken > 0) "Wyjęto z kasety ${formatPrice(taken)} — zostało pogotowie kasowe" else "W kasecie jest tylko pogotowie kasowe"))
+            }
+            "cashRefill" -> {
+                if (!manager) return managerOnly()
+                val added = shop.cash.refill()
+                shop.audit.add(me.name, "Uzupełniono drobne w kasecie: ${formatPrice(added)}", "panel")
+                listOf(result(true, if (added > 0) "Dołożono drobnych: ${formatPrice(added)}" else "Kaseta ma już pełne pogotowie kasowe"))
+            }
+            // ---- Tryb dla dzieci
+            "kidsWallet" -> {
+                val amount = msg.optInt("amount", -1)
+                if (amount !in 0..KidsStore.MAX_WALLET) return listOf(result(false, "Kwota w portfelu: od 0 do ${formatPrice(KidsStore.MAX_WALLET)}"))
+                vm.kidsSetWallet(amount, me, "panel")
+                listOf(result(true, "W portfelu: ${formatPrice(shop.kids.wallet)}"))
+            }
+            "kidsNewTask" -> {
+                vm.kidsNewTask()
+                listOf(result(true, "Nowe zadanie: " + (shop.kids.task?.describe(Lang.PL) ?: "")))
+            }
+            "kidsClearAlbum" -> {
+                if (!manager) return managerOnly()
+                shop.kids.clearAlbum()
+                shop.audit.add(me.name, "Wyczyszczono album naklejek (tryb dla dzieci)", "panel")
+                listOf(result(true, "Album naklejek wyczyszczony"))
+            }
+            // ---- Rozpoznawanie owoców
+            "produceForget" -> {
+                if (!manager) return managerOnly()
+                val p = shop.products.find(msg.optString("code")) ?: return listOf(result(false, "Nie ma takiego produktu"))
+                shop.produce.forget(p.code)
+                shop.audit.add(me.name, "Usunięto naukę rozpoznawania: ${p.name}", "panel")
+                listOf(result(true, "Kasa zapomniała, jak wygląda: ${p.name}"))
+            }
+            // ---- Logo sklepu
+            "setLogo" -> {
+                if (!manager) return managerOnly()
+                val data = msg.optString("data")
+                val bytes = if (data.isBlank()) null else runCatching { Base64.getDecoder().decode(data.substringAfter("base64,")) }.getOrNull()
+                    ?: return listOf(result(false, "Nie udało się odczytać obrazka"))
+                if (bytes != null && bytes.size > 1_500_000) return listOf(result(false, "Obrazek jest za duży"))
+                vm.setStoreLogo(bytes, me)
+                listOf(result(true, if (bytes == null) "Usunięto logo — kasa pokazuje emoji" else "Zapisano logo sklepu"))
+            }
+            // ---- Powiadomienia na telefon i raport do arkusza
+            "testPhone" -> {
+                vm.outbox.testPhone { ok, text -> reply(session, result(ok, text)) }
+                emptyList()
+            }
+            "findTelegramChat" -> {
+                if (!manager) return managerOnly()
+                val token = msg.optString("token").trim().ifBlank { shop.settings.value.telegramToken }
+                if (!Regex("\\d{5,}:[A-Za-z0-9_-]{20,}").matches(token)) {
+                    return listOf(result(false, "Najpierw wklej token bota od @BotFather"))
+                }
+                vm.outbox.findTelegramChat(token) { found ->
+                    found.fold(
+                        onSuccess = { (id, who) ->
+                            vm.updateSettings(me, "Zmieniono ustawienia: powiadomienia (Telegram)") {
+                                it.copy(notifyService = "telegram", telegramToken = token, telegramChatId = id)
+                            }
+                            reply(session, result(true, "Połączono z Telegramem: $who (czat $id). Wyślij test."))
+                        },
+                        onFailure = { reply(session, result(false, it.message ?: "Nie udało się połączyć z Telegramem")) },
+                    )
+                }
+                listOf(result(true, "Szukam czatu z botem…"))
+            }
+            "sendReport" -> {
+                val s = shop.settings.value
+                val day = msg.optString("day").takeIf { Dates.parseDay(it) != null } ?: Dates.dayKey(System.currentTimeMillis())
+                val toSheets = msg.optBoolean("sheets", true) && s.sheetsUrl.isNotBlank()
+                val toPhone = msg.optBoolean("phone", false) && vm.outbox.phoneReady
+                if (!toSheets && !toPhone) return listOf(result(false, "Najpierw wpisz adres arkusza albo ustaw powiadomienia"))
+                vm.outbox.sendReport(day, toSheets, toPhone) { ok, text -> reply(session, result(ok, text)) }
+                listOf(result(true, "Wysyłam raport…"))
+            }
             // ---- Produkty i magazyn
             "saveProduct" -> {
                 if (!manager) return managerOnly()
@@ -769,7 +948,158 @@ class PanelBridge(
                 )
             }
         }
+        val extraKeys = EXTRA_SETTING_LABELS.keys
+        val changed = extraKeys.filter { msg.has(it) }
+        if (changed.isNotEmpty()) {
+            if (!manager) return listOf(result(false, "Tylko kierownik może to zmienić"))
+            val s = shop.settings.value
+            fun str(k: String, cur: String, max: Int) = if (msg.has(k)) msg.optString(k).trim().take(max) else cur
+            fun bool(k: String, cur: Boolean) = if (msg.has(k)) msg.optBoolean(k, cur) else cur
+            fun int(k: String, cur: Int) = if (msg.has(k)) msg.optInt(k, -1) else cur
+            val express = int("expressLimit", s.expressLimit)
+            val hour = int("reportHour", s.reportHour)
+            val service = str("notifyService", s.notifyService, 20)
+            val sheets = str("sheetsUrl", s.sheetsUrl, 500)
+            val token = str("telegramToken", s.telegramToken, 100)
+            val chat = str("telegramChatId", s.telegramChatId, 40)
+            val topic = str("ntfyTopic", s.ntfyTopic, 64)
+            val color = str("storeColor", s.storeColor, 20)
+            val prefix = str("queuePrefix", s.queuePrefix, 3).uppercase()
+            when {
+                express != 0 && express !in 3..50 -> return listOf(result(false, "Kasa ekspresowa: 0 (wyłączona) albo 3–50 produktów"))
+                hour !in 0..23 -> return listOf(result(false, "Godzina raportu: od 0 do 23"))
+                service !in setOf("", "telegram", "ntfy") -> return listOf(result(false, "Nieznany sposób powiadomień"))
+                sheets.isNotBlank() && !sheets.startsWith("https://") -> return listOf(result(false, "Adres arkusza musi zaczynać się od https://"))
+                token.isNotBlank() && !Regex("\\d{5,}:[A-Za-z0-9_-]{20,}").matches(token) ->
+                    return listOf(result(false, "To nie wygląda na token bota — skopiuj cały token od @BotFather (np. 123456789:AAH…)"))
+                chat.isNotBlank() && !Regex("-?\\d{3,20}").matches(chat) -> return listOf(result(false, "Numer czatu to same cyfry (czasem z minusem)"))
+                topic.isNotBlank() && !Regex("[A-Za-z0-9_-]{6,64}").matches(topic) ->
+                    return listOf(result(false, "Temat ntfy: 6–64 znaki, litery bez polskich znaków, cyfry, - i _"))
+                BrandColor.entries.none { it.key == color } -> return listOf(result(false, "Nieznany kolor sklepu"))
+                !Regex("[A-Z]{0,3}").matches(prefix) -> return listOf(result(false, "Litera numerków: od 0 do 3 liter A–Z"))
+            }
+            vm.updateSettings(me, "Zmieniono ustawienia: " + changed.mapNotNull { EXTRA_SETTING_LABELS[it] }.distinct().joinToString(", ")) {
+                it.copy(
+                    storeName = str("storeName", it.storeName, 40).ifBlank { it.storeName },
+                    storeAddress = str("storeAddress", it.storeAddress, 80),
+                    storeLogo = str("storeLogo", it.storeLogo, 8).ifBlank { it.storeLogo },
+                    storeColor = color,
+                    cashEnabled = bool("cashEnabled", it.cashEnabled),
+                    expressLimit = express,
+                    queueEnabled = bool("queueEnabled", it.queueEnabled),
+                    queuePrefix = prefix,
+                    kidsMode = bool("kidsMode", it.kidsMode),
+                    produceCamera = bool("produceCamera", it.produceCamera),
+                    mobileEnabled = bool("mobileEnabled", it.mobileEnabled),
+                    notifyService = service,
+                    telegramToken = token,
+                    telegramChatId = chat,
+                    ntfyTopic = topic,
+                    notifyHelp = bool("notifyHelp", it.notifyHelp),
+                    notifyLowStock = bool("notifyLowStock", it.notifyLowStock),
+                    notifyDaily = bool("notifyDaily", it.notifyDaily),
+                    sheetsUrl = sheets,
+                    reportHour = hour,
+                )
+            }
+        }
         return listOf(result(true, "Zapisano ustawienia"))
+    }
+
+    // ================================================================ Publiczne API (telefony klientów, inne kasy)
+
+    private fun mobileProduct(p: Product, now: Long): JSONObject = JSONObject().apply {
+        put("code", p.code); put("name", p.name); put("emoji", p.emoji); put("price", p.price)
+        put("priceText", formatPrice(p.price) + if (p.isWeighed) "/kg" else "")
+        put("weighed", p.isWeighed); put("age", p.ageRestricted); put("deposit", p.deposit)
+        p.loyaltyPrice?.let { put("cardPrice", formatPrice(it)) }
+        val promos = shop.promotions.all.filter { it.isRunning(now) && it.appliesTo(p) }.map { it.name } + listOfNotNull(p.promo?.label)
+        put("promos", JSONArray(promos))
+        put("category", p.category)
+        if (p.imageVersion > 0) put("img", "/img/${p.code}.jpg?v=${p.imageVersion}")
+        put("barcode", p.hasBarcode)
+    }
+
+    /** Zdjęcie z telefonu: najpierw ML Kit (to samo co kamera kasy), potem ZXing. */
+    private fun decodePhoto(bytes: ByteArray): String? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1800) sample *= 2
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        val mlkit = runCatching {
+            val scanner = BarcodeScanning.getClient()
+            try {
+                Tasks.await(scanner.process(InputImage.fromBitmap(bitmap, 0)), 6, TimeUnit.SECONDS).firstNotNullOfOrNull { it.rawValue }
+            } finally {
+                scanner.close()
+            }
+        }.getOrNull()
+        if (!mlkit.isNullOrBlank()) return mlkit
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        return PhotoCodes.decode(bitmap.width, bitmap.height, pixels)
+    }
+
+    override suspend fun api(method: String, name: String, query: Map<String, String>, body: ByteArray): ApiReply {
+        fun ok(o: JSONObject, cors: Boolean = false) = ApiReply(200, o.put("ok", true).toString(), cors)
+        fun fail(status: Int, message: String) = ApiReply(status, JSONObject().put("ok", false).put("message", message).toString())
+        val mobileOff = "„Skanuj i kupuj” jest wyłączone w tym sklepie"
+        return when (name) {
+            "katalog" -> withContext(Dispatchers.Main) {
+                val s = shop.settings.value
+                if (!s.mobileEnabled) return@withContext fail(403, mobileOff)
+                val now = System.currentTimeMillis()
+                ok(JSONObject().put("store", s.storeName).put("logo", s.storeLogo).put("kiosk", s.kioskName)
+                    .put("color", "#%06X".format(BrandColor.of(s.storeColor).main.toArgb() and 0xFFFFFF))
+                    .put("products", JSONArray().apply { shop.products.all.filter { !it.isBag }.forEach { put(mobileProduct(it, now)) } }))
+            }
+            "koszyk" -> {
+                if (method != "POST") return fail(405, "Wyślij koszyk metodą POST")
+                val o = runCatching { JSONObject(String(body, Charsets.UTF_8)) }.getOrNull() ?: return fail(400, "Nieprawidłowy koszyk")
+                val lines = o.optJSONArray("lines")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { it.optString("code") to it.optInt("qty") } }
+                } ?: emptyList()
+                withContext(Dispatchers.Main) {
+                    if (!shop.settings.value.mobileEnabled) return@withContext fail(403, mobileOff)
+                    shop.mobileBaskets.create(lines, shop.products, System.currentTimeMillis()).fold(
+                        onSuccess = { b ->
+                            val total = b.lines.sumOf { (c, q) -> shop.products.find(c)?.let { (it.price + it.deposit) * q } ?: 0 }
+                            shop.audit.add("Klient", "Koszyk z telefonu ${b.code}: ${b.itemCount} szt.", "telefon")
+                            ok(JSONObject().put("code", b.code).put("items", b.itemCount).put("total", formatPrice(total)))
+                        },
+                        onFailure = { fail(400, it.message ?: "Błąd koszyka") },
+                    )
+                }
+            }
+            "zdjecie" -> {
+                if (method != "POST" || body.isEmpty()) return fail(400, "Brak zdjęcia")
+                val code = withContext(Dispatchers.IO) { runCatching { decodePhoto(body) }.getOrNull() }
+                    ?: return fail(422, "Nie widać kodu kreskowego. Zrób zdjęcie z bliska: cały kod, ostro i bez odblasku.")
+                withContext(Dispatchers.Main) {
+                    val p = shop.products.find(code)
+                    ok(JSONObject().put("code", code).put("product", p?.let { mobileProduct(it, System.currentTimeMillis()) } ?: JSONObject.NULL))
+                }
+            }
+            "stan" -> withContext(Dispatchers.Main) {
+                val s = shop.settings.value
+                val from = Dates.startOfDay(System.currentTimeMillis())
+                val sum = shop.sales.summary(from, Dates.addDays(from, 1), shop.vouchers.all, shop.ratings.all)
+                ok(JSONObject().apply {
+                    put("kiosk", s.kioskName); put("store", s.storeName); put("screen", vm.screen.name)
+                    put("items", vm.count); put("toPay", formatPrice(vm.totals.toPay))
+                    put("help", vm.pendingStaffAction != null); put("locked", vm.locked)
+                    put("outOfOrder", s.outOfOrder); put("demo", s.demoMode); put("kidsMode", s.kidsMode)
+                    put("todayCount", sum.count); put("todayRevenue", sum.revenue); put("todayRevenueText", formatPrice(sum.revenue))
+                    put("cash", formatPrice(shop.cash.total)); put("address", vm.panelAddress ?: JSONObject.NULL)
+                }, cors = true)
+            }
+            "kasy" -> ok(JSONObject().put("peers", JSONArray().apply {
+                peers().forEach { (n, a) -> put(JSONObject().put("name", n).put("address", a)) }
+            }), cors = true)
+            else -> fail(404, "Nie ma takiej usługi")
+        }
     }
 
     // ================================================================ Pliki do pobrania i wysyłane
@@ -880,5 +1210,15 @@ class PanelBridge(
 
     companion object {
         const val PORT = 8080
+
+        /** Nowe ustawienia (tylko kierownik) i ich nazwy do dziennika. */
+        private val EXTRA_SETTING_LABELS = linkedMapOf(
+            "storeName" to "wygląd sklepu", "storeAddress" to "wygląd sklepu", "storeLogo" to "wygląd sklepu", "storeColor" to "wygląd sklepu",
+            "cashEnabled" to "gotówka", "expressLimit" to "kasa ekspresowa", "queueEnabled" to "numerki", "queuePrefix" to "numerki",
+            "kidsMode" to "tryb dla dzieci", "produceCamera" to "rozpoznawanie owoców", "mobileEnabled" to "Skanuj i kupuj",
+            "notifyService" to "powiadomienia", "telegramToken" to "powiadomienia", "telegramChatId" to "powiadomienia",
+            "ntfyTopic" to "powiadomienia", "notifyHelp" to "powiadomienia", "notifyLowStock" to "powiadomienia",
+            "notifyDaily" to "powiadomienia", "sheetsUrl" to "raport do arkusza", "reportHour" to "raport do arkusza",
+        )
     }
 }

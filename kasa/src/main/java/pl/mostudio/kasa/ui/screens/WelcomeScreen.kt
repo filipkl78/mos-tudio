@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import pl.mostudio.kasa.data.DefaultCatalog
 import pl.mostudio.kasa.data.Product
 import pl.mostudio.kasa.data.PromoKind
 import pl.mostudio.kasa.data.formatPrice
@@ -59,8 +58,6 @@ import pl.mostudio.kasa.ui.ShopTab
 import pl.mostudio.kasa.ui.i18n.S
 import pl.mostudio.kasa.ui.i18n.t
 import pl.mostudio.kasa.ui.theme.Amber
-import pl.mostudio.kasa.ui.theme.Teal
-import pl.mostudio.kasa.ui.theme.TealDark
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -82,7 +79,7 @@ fun WelcomeScreen(vm: KasaViewModel) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.linearGradient(listOf(Teal, TealDark)))
+            .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimaryContainer)))
     ) {
         Column(Modifier.fillMaxSize()) {
             // Pasek górny: sklep, kasa, język, godzina
@@ -93,7 +90,7 @@ fun WelcomeScreen(vm: KasaViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("🛒 " + DefaultCatalog.STORE_NAME, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                StoreBadge(vm, Color.White, MaterialTheme.typography.titleLarge)
                 Text(vm.settings.kioskName, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
                 if (vm.settings.demoMode) {
@@ -127,30 +124,44 @@ fun WelcomeScreen(vm: KasaViewModel) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
                 ) {
-                    Text("🛒", fontSize = 80.sp)
-                    Text(S.Welcome.t(), style = MaterialTheme.typography.displayMedium, color = Color.White)
-                    Text(S.TouchToStart.t(), style = MaterialTheme.typography.headlineSmall, color = Color.White.copy(alpha = 0.9f),
-                        textAlign = TextAlign.Center)
+                    if (vm.settings.kidsMode) {
+                        KidsWelcome(vm)
+                    } else {
+                        StoreLogo(vm, 96.dp)
+                        Text(S.Welcome.t(), style = MaterialTheme.typography.displayMedium, color = Color.White)
+                        Text(S.TouchToStart.t(), style = MaterialTheme.typography.headlineSmall, color = Color.White.copy(alpha = 0.9f),
+                            textAlign = TextAlign.Center)
+                    }
                     Button(
                         onClick = vm::start,
                         shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = TealDark),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
                         modifier = Modifier
                             .width(360.dp)
                             .height(80.dp),
                     ) { Text(S.Start.t(), fontSize = 26.sp, fontWeight = FontWeight.Bold) }
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        WelcomeOutlined(S.HaveCard.t(), vm::openLoyalty)
+                        if (!vm.settings.kidsMode) WelcomeOutlined(S.HaveCard.t(), vm::openLoyalty)
                         WelcomeOutlined(S.ReturnBottles.t()) {
                             vm.start()
                             vm.selectTab(ShopTab.Deposit)
                         }
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        WelcomeOutlined(S.HowItWorks.t(), vm::openTutorial)
+                        if (vm.settings.queueEnabled) WelcomeOutlined(S.TakeTicket.t(), vm::takeTicket)
+                    }
                     Text(S.WelcomeHint.t(), color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
                 }
 
-                // Prawa strona: promocje
-                PromoBoard(vm, now, Modifier.weight(1f).fillMaxHeight().padding(vertical = 8.dp))
+                // Prawa strona: promocje, „Skanuj i kupuj” i numerki
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PromoBoard(vm, now, Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ScanAndGoCard(vm, Modifier.weight(1f))
+                        NowServingCard(vm, Modifier.width(170.dp))
+                    }
+                }
             }
 
             // Dół: adres panelu dla obsługi

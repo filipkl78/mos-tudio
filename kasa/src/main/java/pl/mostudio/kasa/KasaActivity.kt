@@ -24,7 +24,12 @@ import pl.mostudio.kasa.ui.ShopTab
 import pl.mostudio.kasa.ui.i18n.LocalLang
 import pl.mostudio.kasa.ui.rememberSpeaker
 import pl.mostudio.kasa.ui.screens.FinishedScreen
+import pl.mostudio.kasa.ui.screens.AlbumDialog
+import pl.mostudio.kasa.ui.screens.CalledTicketOverlay
 import pl.mostudio.kasa.ui.screens.InventoryScreen
+import pl.mostudio.kasa.ui.screens.TeachScreen
+import pl.mostudio.kasa.ui.screens.TicketDialog
+import pl.mostudio.kasa.ui.screens.TutorialOverlay
 import pl.mostudio.kasa.ui.screens.KasaDialogs
 import pl.mostudio.kasa.ui.screens.LocalProductImages
 import pl.mostudio.kasa.ui.screens.LocalUserActivity
@@ -53,7 +58,7 @@ class KasaActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         setContent {
-            KasaTheme {
+            KasaTheme(brand = vm.settings.storeColor) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     KasaApp(vm)
                 }
@@ -121,10 +126,15 @@ fun KasaApp(vm: KasaViewModel) {
                     Screen.Payment -> PaymentScreen(vm)
                     Screen.Finished -> FinishedScreen(vm)
                     Screen.Inventory -> InventoryScreen(vm)
+                    Screen.Teach -> TeachScreen(vm)
                 }
                 if (vm.locked) LockOverlay(vm)
             }
+            TutorialOverlay(vm)
+            CalledTicketOverlay(vm)
         }
         KasaDialogs(vm)
+        TicketDialog(vm)
+        if (vm.showAlbum) AlbumDialog(vm)
     }
 }

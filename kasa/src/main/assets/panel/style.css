@@ -199,3 +199,36 @@ details > summary { cursor: pointer; font-weight: 600; }
   #printArea { display: block !important; }
   #printArea .codes { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* ---------- Nowości: wszystkie kasy, numerki, gotówka, dzieci, wygląd sklepu, powiadomienia ---------- */
+.small, p.small { font-size: 13px; }
+label.inline { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+label.inline select, label.inline input { padding: 6px 8px; }
+.queue-now { font-size: 22px; margin: 4px 0 10px; }
+.queue-now b { color: var(--teal-dark); }
+.pieces { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.piece { border-radius: 8px; padding: 4px 9px; font-weight: 600; font-size: 13px; background: #eceff1; }
+.piece.note { background: #e8f5e9; border: 1px solid #a5d6a7; }
+.piece.coin { background: #fff8e1; border: 1px solid #ffe082; border-radius: 999px; }
+.stickers { font-size: 26px; margin-top: 6px; letter-spacing: 2px; }
+tr.alert-row td { background: #fff3e0; }
+.colors { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.color { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #dde5e3; border-radius: 999px; padding: 4px 10px 4px 4px; cursor: pointer; font-size: 14px; }
+.color input { display: none; }
+.color span { width: 22px; height: 22px; border-radius: 50%; display: inline-block; }
+.color:has(input:checked) { border-color: #263238; box-shadow: 0 0 0 2px #263238 inset; font-weight: 700; }
+.label-like { font-weight: 600; margin-top: 6px; }
+.brand-preview .preview-bar { display: flex; align-items: center; gap: 10px; color: #fff; border-radius: 12px; padding: 10px 14px; margin: 6px 0; }
+.brand-preview .preview-logo { font-size: 26px; display: inline-flex; }
+.brand-preview .preview-logo img { width: 34px; height: 34px; object-fit: cover; border-radius: 8px; }
+.brand-preview small { margin-left: auto; opacity: .8; }
+ol.steps { margin: 6px 0 12px 18px; padding: 0; color: #37474f; }
+ol.steps li { margin: 3px 0; }
+ol.steps code, p code { background: #eceff1; border-radius: 4px; padding: 0 4px; }
+#sheetsScript { background: #263238; color: #e0f2f1; padding: 12px; border-radius: 10px; font-size: 12px; overflow: auto; max-height: 320px; white-space: pre; user-select: all; }
+/* Przełączniki i kolory wewnątrz formularzy (reguły .form label są mocniejsze) */
+.form label.switch-row { display: flex; align-items: center; gap: 12px; font-weight: 600; margin-bottom: 0; }
+.form label.switch-row input[type=checkbox] { display: inline-block; width: 22px; height: 22px; margin: 0; flex: none; }
+.form label.color { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 500; }
+.form label.color input[type=radio] { display: none; }
+.form label.color:has(input:checked) { font-weight: 700; }

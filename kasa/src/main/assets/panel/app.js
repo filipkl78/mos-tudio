@@ -210,6 +210,7 @@
       case 'promotions': S.promos = m; renderPromos(); break;
       case 'customers': S.customers = m; renderCustomers(); break;
       case 'orders': S.orders = m; renderOrders(); break;
+      case 'extras': S.extras = m; renderExtras(); break;
       case 'report': S.report = m; renderReport(); break;
       case 'sale': if (m.purpose === 'invoice') openInvoiceModal(m); else openReturnModal(m); break;
       case 'labelsCreated': closeModal(); showShortDateLabels(m.labels); break;
@@ -274,6 +275,7 @@
       case 'Welcome': return '⏸ Kasa czeka na klienta';
       case 'Finished': return '✅ Zakończono — paragon na ekranie';
       case 'Inventory': return `📋 Inwentaryzacja w toku (${s.inventory ? s.inventory.by : ''}, policzono ${s.inventory ? s.inventory.count : 0})`;
+      case 'Teach': return '🍎 Obsługa uczy kasę rozpoznawać owoce i warzywa';
       case 'Shopping':
         if (s.tab === 'Deposit') return '♻️ Klient oddaje opakowania';
         if (s.tab === 'MyCard') return '💚 Klient w zakładce Moja karta';
@@ -284,6 +286,8 @@
           ChooseMethod: '💳 Wybór formy płatności', WaitingForCard: `💳 Czeka na kartę (${p.method})`,
           EnterBlik: '📱 Wpisywanie kodu BLIK', Processing: '⏳ Autoryzacja płatności…',
           Approved: '✅ Płatność zaakceptowana', Declined: '❌ Płatność odrzucona',
+          InsertCash: `💵 Klient wrzuca gotówkę (wrzucono ${p.cashInserted || '0,00 zł'})`,
+          CashChange: `🪙 Kasa wydaje resztę: ${p.cashChange || '0,00 zł'}`,
         })[p.state] || '💳 Płatność';
       }
     }
@@ -303,6 +307,7 @@
       s.loyalty ? `<span class="tag green">💚 karta · ${s.points ? s.points.available : 0} pkt</span>` : '',
       s.stillHere != null ? `<span class="tag warn">⏳ klient nieaktywny — anulowanie za ${s.stillHere} s</span>` : '',
       s.voice ? '' : '<span class="tag">🔇 bez głosu</span>',
+      s.kids ? `<span class="tag ${s.kids.done ? 'green' : 'warn'}" title="${esc(s.kids.task)}">🧸 zadanie ${s.kids.done ? 'wykonane ✓' : s.kids.current + '/' + s.kids.target}</span>` : '',
     ].join(' ');
     $('count').textContent = s.count ? `(${s.count} szt.)` : '';
 
@@ -431,6 +436,7 @@
   function renderSettings() {
     const st = S.settings;
     if (!st) return;
+    renderMoreSettings(st);
     $('setDemo').checked = st.demoMode;
     $('setVoice').checked = st.voiceEnabled;
     $('setOut').checked = st.outOfOrder;
@@ -1303,6 +1309,290 @@
     $('soundBtn').textContent = S.sound ? '🔔 Dźwięk' : '🔕 Dźwięk';
     if (S.sound) beep();
   };
+
+
+  // ================================================================== NOWOŚCI: numerki, gotówka, dzieci, owoce,
+  // powiadomienia, arkusz, wygląd sklepu i wszystkie kasy
+  function fillForm(f, values) {
+    if (f.contains(document.activeElement)) return;
+    Object.entries(values).forEach(([k, v]) => {
+      const el = f.elements[k];
+      if (!el) return;
+      if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
+    });
+  }
+
+  function renderMoreSettings(st) {
+    fillForm($('brandForm'), { storeName: st.storeName, storeAddress: st.storeAddress, storeLogo: st.storeLogo });
+    if (!$('brandForm').contains(document.activeElement)) {
+      $('colorChoices').innerHTML = (st.colors || []).map((c) => `
+        <label class="color" title="${esc(c.label)}"><input type="radio" name="storeColor" value="${esc(c.key)}" ${c.key === st.storeColor ? 'checked' : ''}>
+        <span style="background:${esc(c.main)}"></span>${esc(c.label)}</label>`).join('');
+    }
+    updateBrandPreview();
+    fillForm($('featuresForm'), {
+      cashEnabled: st.cashEnabled, kidsMode: st.kidsMode, produceCamera: st.produceCamera, mobileEnabled: st.mobileEnabled,
+      queueEnabled: st.queueEnabled, queuePrefix: st.queuePrefix, expressLimit: st.expressLimit,
+    });
+    $('mobileLink').innerHTML = st.mobileEnabled
+      ? `Strona dla telefonów: <a href="/m" target="_blank">${esc(location.origin)}/m</a> — na kasie jest do niej kod QR.` : '';
+    fillForm($('notifyForm'), {
+      notifyService: st.notifyService, ntfyTopic: st.ntfyTopic,
+      notifyHelp: st.notifyHelp, notifyLowStock: st.notifyLowStock, notifyDaily: st.notifyDaily,
+    });
+    const nf = $('notifyForm');
+    if (!nf.contains(document.activeElement)) nf.telegramToken.value = '';
+    nf.telegramToken.placeholder = st.telegramTokenSet ? `zapisany (${st.telegramTokenHint}) — wpisz nowy, aby zmienić` : '123456789:AA…';
+    $('tgChat').textContent = st.telegramChatId ? `Czat: ${st.telegramChatId}` : 'Czat jeszcze nie połączony';
+    showNotifyBoxes();
+    fillForm($('sheetsForm'), { sheetsUrl: st.sheetsUrl, reportHour: st.reportHour });
+    const brand = (st.colors || []).find((c) => c.key === st.storeColor);
+    if (brand) {
+      document.documentElement.style.setProperty('--teal', brand.main);
+      document.documentElement.style.setProperty('--teal-dark', brand.dark);
+    }
+    if (st.storeName) { S.store = st.storeName; document.title = `Panel · ${st.storeName}`; }
+  }
+
+  function updateBrandPreview() {
+    const f = $('brandForm');
+    const st = S.settings || {};
+    const key = (f.querySelector('input[name=storeColor]:checked') || {}).value || st.storeColor;
+    const color = (st.colors || []).find((c) => c.key === key);
+    const logo = st.logoVersion > 0 ? `<img src="/img/sklepLogo.jpg?v=${st.logoVersion}" alt="">` : esc(f.storeLogo.value || '🛒');
+    $('brandPreview').innerHTML = `<div class="preview-bar" style="background:${esc(color ? color.main : '#00796b')}">
+      <span class="preview-logo">${logo}</span><b>${esc(f.storeName.value || 'Sklep')}</b><small>${esc(st.kioskName || '')}</small></div>`;
+  }
+  $('brandForm').addEventListener('input', updateBrandPreview);
+  $('brandForm').addEventListener('change', updateBrandPreview);
+  $('brandForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const color = (f.querySelector('input[name=storeColor]:checked') || {}).value;
+    send({ type: 'setSettings', storeName: f.storeName.value.trim(), storeAddress: f.storeAddress.value.trim(),
+      storeLogo: f.storeLogo.value.trim(), storeColor: color || (S.settings && S.settings.storeColor) });
+  });
+  $('logoFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try { send({ type: 'setLogo', data: await resizeImage(file, 256) }); } catch (err) { toast('Nie udało się wczytać obrazka', false); }
+  });
+  $('logoRemoveBtn').onclick = () => send({ type: 'setLogo', data: '' });
+
+  async function resizeImage(file, max) {
+    const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = URL.createObjectURL(file); });
+    const scale = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.88);
+  }
+
+  $('featuresForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const express = Number(f.expressLimit.value || 0);
+    if (!Number.isInteger(express) || express < 0) { toast('Kasa ekspresowa: wpisz liczbę produktów (0 = wyłączona)', false); return; }
+    send({ type: 'setSettings', cashEnabled: f.cashEnabled.checked, kidsMode: f.kidsMode.checked, produceCamera: f.produceCamera.checked,
+      mobileEnabled: f.mobileEnabled.checked, queueEnabled: f.queueEnabled.checked, queuePrefix: f.queuePrefix.value.trim().toUpperCase(),
+      expressLimit: express });
+  });
+
+  function showNotifyBoxes() {
+    const v = $('notifyForm').notifyService.value;
+    $('tgBox').hidden = v !== 'telegram';
+    $('ntfyBox').hidden = v !== 'ntfy';
+  }
+  $('notifyForm').notifyService.addEventListener('change', showNotifyBoxes);
+  $('ntfyRandomBtn').onclick = () => {
+    const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let t = 'kasa-';
+    const r = new Uint32Array(10); crypto.getRandomValues(r);
+    r.forEach((x) => { t += abc[x % abc.length]; });
+    $('notifyForm').ntfyTopic.value = t;
+  };
+  $('notifyForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const msg = { type: 'setSettings', notifyService: f.notifyService.value, ntfyTopic: f.ntfyTopic.value.trim(),
+      notifyHelp: f.notifyHelp.checked, notifyLowStock: f.notifyLowStock.checked, notifyDaily: f.notifyDaily.checked };
+    if (f.telegramToken.value.trim()) msg.telegramToken = f.telegramToken.value.trim();
+    send(msg);
+  });
+  $('tgFindBtn').onclick = () => send({ type: 'findTelegramChat', token: $('notifyForm').telegramToken.value.trim() });
+  $('testPhoneBtn').onclick = () => send({ type: 'testPhone' });
+
+  const SHEETS_SCRIPT = `// Raport dnia z kasy samoobsługowej (sklep do zabawy) → arkusz „Raport kasy”.
+// Ten sam dzień i ta sama kasa nadpisują swój wiersz (nie ma duplikatów).
+function doPost(e) {
+  var d = JSON.parse(e.postData.contents);
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName('Raport kasy') || ss.insertSheet('Raport kasy');
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(['Data', 'Sklep', 'Kasa', 'Transakcje', 'Utarg (zł)', 'Średni koszyk', 'Gotówka', 'Karta', 'BLIK',
+      'Zwroty', 'Kaucja', 'Rabaty', 'Zbiórka', 'Najlepszy produkt', 'Ocena', 'Wysłano']);
+    sh.setFrozenRows(1);
+    sh.getRange('A:A').setNumberFormat('@');
+  }
+  var row = [d.date, d.store, d.kiosk, d.transactions, d.revenue, d.average, d.cash, d.card, d.blik,
+    d.returns, d.deposits, d.discounts, d.donations, d.topProduct, d.rating, new Date()];
+  var rows = sh.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === d.date && String(rows[i][2]) === d.kiosk) {
+      sh.getRange(i + 1, 1, 1, row.length).setValues([row]);
+      return ContentService.createTextOutput('{"ok":true,"updated":true}').setMimeType(ContentService.MimeType.JSON);
+    }
+  }
+  sh.appendRow(row);
+  return ContentService.createTextOutput('{"ok":true}').setMimeType(ContentService.MimeType.JSON);
+}
+`;
+  $('sheetsScript').textContent = SHEETS_SCRIPT;
+  $('copyScriptBtn').onclick = async () => {
+    try { await navigator.clipboard.writeText(SHEETS_SCRIPT); toast('Skopiowano skrypt — wklej go w Apps Script', true); }
+    catch (e) { $('sheetsScript').hidden = false; toast('Zaznacz skrypt poniżej i skopiuj (Ctrl+C)', null); }
+  };
+  $('sheetsForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const hour = Number(f.reportHour.value);
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23) { toast('Godzina raportu: od 0 do 23', false); return; }
+    send({ type: 'setSettings', sheetsUrl: f.sheetsUrl.value.trim(), reportHour: hour });
+  });
+  $('sendReportBtn').onclick = () => send({ type: 'sendReport', day: dayStr(new Date()), sheets: true, phone: !!(S.extras && S.extras.outbox.phoneReady) });
+
+  // ---- numerki, kaseta, dzieci, owoce
+  function renderExtras() {
+    const x = S.extras;
+    if (!x) return;
+    const q = x.queue;
+    $('queueCard').hidden = !q.enabled;
+    $('queueLast').textContent = q.last ? `${q.last.label} → stanowisko ${q.last.counter}` : '—';
+    $('queueInfo').textContent = `wydano dziś: ${q.issued}`;
+    $('queueWaiting').innerHTML = q.waiting.length
+      ? 'Czekają: ' + q.waiting.map((t) => `<span class="pill">${esc(t.label)} <small>${esc(t.time)}</small></span>`).join(' ')
+      : 'Nikt nie czeka.';
+    $('cashTotal').textContent = x.cash.total;
+    $('cashPieces').innerHTML = x.cash.pieces.map((p) => `<span class="piece ${p.note ? 'note' : 'coin'}">${esc(p.label)} × ${p.count}</span>`).join('') || '<span class="muted">Kaseta jest pusta</span>';
+    const k = x.kids;
+    $('kidsCard').hidden = !k.enabled;
+    $('kidsInfo').innerHTML = `<div>👛 Portfel: <b>${esc(k.wallet)}</b> · zadania wykonane: <b>${k.done}</b> z ${k.tried}</div>
+      <div>🎯 ${esc(k.task || '—')}</div><div class="stickers">${k.stickers.map(esc).join(' ') || '<span class="muted">Album jest pusty</span>'}</div>`;
+    if (document.activeElement !== $('kidsWalletInput')) $('kidsWalletInput').value = zlInput(k.walletValue);
+    $('produceRows').innerHTML = x.produce.map((p) => `<tr>
+      <td>${esc(p.emoji)} ${esc(p.name)}</td>
+      <td>${p.taught > 0 ? `✅ pokazany (${p.taught} wzorców)` : ''}${p.builtIn ? (p.taught ? ' + ' : '') + 'zna od razu' : ''}${!p.taught && !p.builtIn ? '<span class="muted">jeszcze nie — pokaż na kasie</span>' : ''}</td>
+      <td class="r">${p.taught > 0 ? `<button class="small ghost mgr" data-forget="${esc(p.code)}">Usuń wzorce</button>` : ''}</td></tr>`).join('');
+    $('outboxLast').textContent = x.outbox.last ? 'Ostatnia wysyłka: ' + x.outbox.last : '';
+  }
+  $('produceRows').addEventListener('click', (e) => {
+    const code = e.target.dataset.forget;
+    if (code && confirm('Usunąć zapamiętany wygląd tego produktu?')) send({ type: 'produceForget', code });
+  });
+  $('queueCallBtn').onclick = () => send({ type: 'queueCall', counter: Number($('queueCounter').value) });
+  $('queueRecallBtn').onclick = () => send({ type: 'queueRecall' });
+  $('queueClearBtn').onclick = () => { if (confirm('Wyczyścić kolejkę numerków?')) send({ type: 'queueClear' }); };
+  $('cashCollectBtn').onclick = () => { if (confirm('Odebrać utarg? W kasecie zostanie pogotowie kasowe.')) send({ type: 'cashCollect' }); };
+  $('cashRefillBtn').onclick = () => send({ type: 'cashRefill' });
+  $('kidsWalletBtn').onclick = () => {
+    const v = parseZl($('kidsWalletInput').value);
+    if (v === null || Number.isNaN(v) || v < 0) { toast('Wpisz kwotę, np. 50', false); return; }
+    send({ type: 'kidsWallet', amount: v });
+  };
+  $('kidsTaskBtn').onclick = () => send({ type: 'kidsNewTask' });
+  $('kidsAlbumBtn').onclick = () => { if (confirm('Wyczyścić album naklejek?')) send({ type: 'kidsClearAlbum' }); };
+
+  // ---- Wszystkie kasy w sieci: ta i inne (wykryte same albo dodane po adresie)
+  const KIOSKS_KEY = 'kasaPeers';
+  S.kiosks = new Map();
+  function manualKiosks() { try { return JSON.parse(localStorage.getItem(KIOSKS_KEY)) || []; } catch (e) { return []; } }
+  function normAddress(a) {
+    a = String(a || '').trim().replace(/\/+$/, '');
+    if (!a) return '';
+    if (!/^https?:\/\//.test(a)) a = 'http://' + a;
+    if (!/:\d+$/.test(a)) a += ':8080';
+    return a;
+  }
+  function kioskList() {
+    const list = [location.origin, ...manualKiosks(), ...(S.peers || [])].map(normAddress).filter(Boolean);
+    return [...new Set(list)];
+  }
+  async function pollKiosk(address) {
+    const k = S.kiosks.get(address) || { address };
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 2500);
+      const r = await fetch(address + '/api/stan', { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(t);
+      k.status = await r.json(); k.ok = true; k.at = Date.now();
+    } catch (e) { k.ok = false; }
+    S.kiosks.set(address, k);
+  }
+  function kioskNow(st) {
+    if (st.outOfOrder) return '🚧 nieczynna';
+    if (st.locked) return '🔒 wstrzymana';
+    if (st.help) return '🙋 woła obsługę';
+    switch (st.screen) {
+      case 'Shopping': return `🛒 zakupy: ${st.items} szt., ${st.toPay}`;
+      case 'Payment': return `💳 płatność: ${st.toPay}`;
+      case 'Finished': return '✅ kończy';
+      case 'Inventory': return '📋 inwentaryzacja';
+      case 'Teach': return '🍎 nauka owoców';
+      default: return '⏸ czeka';
+    }
+  }
+  function renderKiosks() {
+    const list = kioskList();
+    let sum = 0; let count = 0; let online = 0;
+    $('kiosksRows').innerHTML = list.map((a) => {
+      const k = S.kiosks.get(a);
+      const self = a === normAddress(location.origin);
+      const manual = manualKiosks().map(normAddress).includes(a);
+      if (!k || !k.status) return `<tr><td>${esc(a.replace(/^https?:\/\//, ''))}</td><td class="muted">${k && !k.ok ? '⚠️ brak połączenia' : 'łączę…'}</td><td></td>
+        <td class="r">${manual ? `<button class="small ghost" data-unpeer="${esc(a)}">Usuń</button>` : ''}</td></tr>`;
+      const st = k.status;
+      if (k.ok) { online++; sum += st.todayRevenue; count += st.todayCount; }
+      return `<tr class="${st.help || st.locked ? 'alert-row' : ''}">
+        <td><b>${esc(st.kiosk)}</b>${self ? ' <span class="pill">ta kasa</span>' : ''}<br><small class="muted">${esc(a.replace(/^https?:\/\//, ''))}${st.kidsMode ? ' · 🧸' : ''}${st.demo ? ' · 🧪' : ''}</small></td>
+        <td>${k.ok ? kioskNow(st) : '⚠️ brak połączenia'}</td>
+        <td class="r">${esc(st.todayRevenueText)}<br><small class="muted">${st.todayCount} trans.</small></td>
+        <td class="r">${self ? '' : `<a class="btn small" href="${esc(a)}/" target="_blank">Otwórz ↗</a>`}${manual ? ` <button class="small ghost" data-unpeer="${esc(a)}">Usuń</button>` : ''}</td></tr>`;
+    }).join('');
+    $('kiosksSum').textContent = list.length > 1 ? `razem dziś: ${zl(sum)} · ${count} trans. · online ${online}/${list.length}` : '';
+  }
+  async function pollKiosks() {
+    if (!S.me) return;
+    await Promise.all(kioskList().map(pollKiosk));
+    renderKiosks();
+  }
+  async function loadPeers() {
+    try {
+      const r = await fetch('/api/kasy', { cache: 'no-store' });
+      const j = await r.json();
+      S.peers = (j.peers || []).map((p) => p.address);
+    } catch (e) { /* bez wykrywania */ }
+  }
+  $('kioskAddForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const a = normAddress($('kioskAddInput').value);
+    if (!a) return;
+    const list = manualKiosks();
+    if (!list.includes(a)) list.push(a);
+    localStorage.setItem(KIOSKS_KEY, JSON.stringify(list));
+    $('kioskAddInput').value = '';
+    pollKiosks();
+  });
+  $('kiosksRows').addEventListener('click', (e) => {
+    const a = e.target.dataset.unpeer;
+    if (!a) return;
+    localStorage.setItem(KIOSKS_KEY, JSON.stringify(manualKiosks().filter((x) => normAddress(x) !== a)));
+    S.kiosks.delete(a);
+    renderKiosks();
+  });
+  loadPeers();
+  setInterval(loadPeers, 15000);
+  setInterval(pollKiosks, 3000);
 
   connect();
 })();

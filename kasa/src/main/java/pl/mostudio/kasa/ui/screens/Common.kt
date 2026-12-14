@@ -205,6 +205,8 @@ fun PaymentMethod.label(lang: Lang): String = when (this) {
     PaymentMethod.Card -> S.MethodCard.get(lang)
     PaymentMethod.Blik -> S.MethodBlik.get(lang)
     PaymentMethod.Phone -> S.MethodPhone.get(lang)
+    PaymentMethod.Cash -> S.MethodCash.get(lang)
+    PaymentMethod.Wallet -> S.MethodWallet.get(lang)
     PaymentMethod.Demo -> S.MethodDemo.get(lang)
     PaymentMethod.VoucherOnly -> label
 }

@@ -70,6 +70,8 @@ fun PaymentScreen(vm: KasaViewModel) {
                 PaymentState.ChooseMethod -> ChooseMethod(vm)
                 PaymentState.WaitingForCard -> WaitingForCard(vm)
                 PaymentState.EnterBlik -> BlikEntry(vm)
+                PaymentState.InsertCash -> CashPad(vm)
+                PaymentState.CashChange -> ChangeView(vm)
                 PaymentState.Processing -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(Modifier.size(90.dp), strokeWidth = 8.dp)
                     Text(vm.paymentMessage?.t() ?: "", style = MaterialTheme.typography.headlineSmall,
@@ -118,11 +120,13 @@ fun PaymentScreen(vm: KasaViewModel) {
                 if (vm.loyaltyActive) Text(S.CardActiveLine.t() + "  ·  +" + S.PointsShort.t(vm.pointsToEarn), style = MaterialTheme.typography.titleMedium)
                 vm.buyerNip?.let { Text(S.NipOnReceipt.t(formatNip(it)), style = MaterialTheme.typography.titleMedium) }
                 if (vm.settings.demoMode) Text(S.DemoLine.t(), color = Amber, style = MaterialTheme.typography.titleMedium)
+                if (vm.settings.kidsMode) Text(S.KidsWallet.t(formatPrice(vm.shop.kids.wallet)), style = MaterialTheme.typography.titleMedium)
                 if (t.donation > 0) Text("❤️ +${formatPrice(t.donation)} — ${vm.settings.charityName}", style = MaterialTheme.typography.titleMedium)
                 Text(S.ToPay.t(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
                 Text(formatPrice(t.toPay), style = MaterialTheme.typography.displayMedium)
                 val canGoBack = vm.paymentState in setOf(
                     PaymentState.ChooseMethod, PaymentState.EnterBlik, PaymentState.WaitingForCard, PaymentState.Declined,
+                    PaymentState.InsertCash,
                 )
                 OutlinedButton(
                     onClick = vm::backToShopping,
@@ -139,8 +143,7 @@ fun PaymentScreen(vm: KasaViewModel) {
 @Composable
 private fun ChooseMethod(vm: KasaViewModel) {
     val lang = LocalLang.current
-    val methods = PaymentMethod.entries.filter { it.selectable } +
-        if (vm.settings.demoMode) listOf(PaymentMethod.Demo) else emptyList()
+    val methods = vm.paymentMethods
     BoxWithConstraints {
         val tile = ((maxWidth - 20.dp * (methods.size - 1)) / methods.size).coerceIn(130.dp, 200.dp)
         Column(
@@ -168,12 +171,17 @@ private fun ChooseMethod(vm: KasaViewModel) {
                         ) {
                             Text(m.emoji, fontSize = 52.sp)
                             Text(m.label(lang), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                            if (m == PaymentMethod.Wallet) {
+                                Text(formatPrice(vm.shop.kids.wallet), style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary)
+                            }
                         }
                     }
                 }
             }
-            // Zaokrąglenie na cel charytatywny
-            if (vm.settings.charityEnabled) {
+            vm.paymentNote?.let { Text(it, color = SaleRed, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center) }
+            // Zaokrąglenie na cel charytatywny (nie w trybie dla dzieci)
+            if (vm.settings.charityEnabled && !vm.settings.kidsMode) {
                 val add = if (vm.roundUp) vm.totals.donation else roundUpDonation(vm.totals.beforeDonation)
                 Surface(
                     shape = RoundedCornerShape(20.dp),

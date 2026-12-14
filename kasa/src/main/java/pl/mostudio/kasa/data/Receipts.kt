@@ -30,8 +30,8 @@ object ReceiptContent {
         else "  ${formatAmount(i.amount, false).removeSuffix(" szt.")} × ${formatPrice(i.unitPrice)}"
 
     fun forSale(s: SaleRecord): List<ReceiptRow> = buildList {
-        add(ReceiptRow(DefaultCatalog.STORE_NAME, center = true, bold = true, big = true))
-        add(ReceiptRow(DefaultCatalog.STORE_ADDRESS, center = true))
+        add(ReceiptRow(s.store.ifBlank { DefaultCatalog.STORE_NAME }, center = true, bold = true, big = true))
+        add(ReceiptRow(if (s.store.isBlank()) DefaultCatalog.STORE_ADDRESS else s.storeAddress, center = true))
         add(ReceiptRow(""))
         add(ReceiptRow("WYDRUK NIEFISKALNY", center = true, bold = true))
         add(ReceiptRow("(sklep do zabawy — dokument demonstracyjny)", center = true))
@@ -61,6 +61,11 @@ object ReceiptContent {
         add(ReceiptRow(""))
         add(ReceiptRow("SUMA PLN", formatPrice(s.toPay), bold = true, big = true))
         add(ReceiptRow("Płatność: ${s.method}", formatPrice(s.toPay)))
+        if (s.cashGiven > 0) {
+            add(ReceiptRow("Gotówka (na niby)", formatPrice(s.cashGiven)))
+            add(ReceiptRow("Reszta", formatPrice(s.change)))
+        }
+        s.mobileBasket?.let { add(ReceiptRow("Skanuj i kupuj: koszyk $it")) }
         if (s.newVoucherCode != null) add(ReceiptRow("Reszta na nowym bonie", formatPrice(s.newVoucherAmount)))
         if (s.discount > 0) add(ReceiptRow("Twoja oszczędność", formatPrice(s.discount), bold = true))
         if (s.loyalty) {
@@ -72,13 +77,20 @@ object ReceiptContent {
         }
         add(ReceiptRow("Czas zakupów", formatDuration(s.durationMs)))
         s.approvals.forEach { add(ReceiptRow(it)) }
+        if (s.kids) {
+            add(ReceiptRow(""))
+            add(ReceiptRow("TRYB DLA DZIECI", center = true, bold = true))
+            if (s.kidsTask.isNotBlank()) add(ReceiptRow("Zadanie: ${s.kidsTask}"))
+            add(ReceiptRow(if (s.kidsTaskDone) "Zadanie wykonane! Naklejka: ${s.sticker}" else "Zadanie: spróbuj jeszcze raz"))
+        }
         add(ReceiptRow(""))
         add(ReceiptRow("Dziękujemy, zapraszamy ponownie!", center = true))
     }
 
     fun forReturn(r: ReturnRecord, sale: SaleRecord?): List<ReceiptRow> = buildList {
-        add(ReceiptRow(DefaultCatalog.STORE_NAME, center = true, bold = true, big = true))
-        add(ReceiptRow(DefaultCatalog.STORE_ADDRESS, center = true))
+        val store = sale?.store.orEmpty()
+        add(ReceiptRow(store.ifBlank { DefaultCatalog.STORE_NAME }, center = true, bold = true, big = true))
+        add(ReceiptRow(if (store.isBlank()) DefaultCatalog.STORE_ADDRESS else sale?.storeAddress.orEmpty(), center = true))
         add(ReceiptRow(""))
         add(ReceiptRow("ZWROT TOWARU / KOREKTA", center = true, bold = true))
         add(ReceiptRow("WYDRUK NIEFISKALNY", center = true))
@@ -214,10 +226,10 @@ object InvoicePdf {
             text("SPRZEDAWCA", M, 8f, true, Color.GRAY)
             text("NABYWCA", 330f, 8f, true, Color.GRAY)
             p.y += 14f
-            text(DefaultCatalog.STORE_NAME, M, 10f, true, max = 260f)
+            text(sale.store.ifBlank { DefaultCatalog.STORE_NAME }, M, 10f, true, max = 260f)
             text(invoice.company, 330f, 10f, true, max = 230f)
             p.y += 13f
-            text(DefaultCatalog.STORE_ADDRESS, M, max = 260f)
+            text(if (sale.store.isBlank()) DefaultCatalog.STORE_ADDRESS else sale.storeAddress, M, max = 260f)
             text(invoice.address, 330f, max = 230f)
             p.y += 13f
             text("NIP: (sklep wymyślony)", M)

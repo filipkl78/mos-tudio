@@ -1,5 +1,12 @@
 package pl.mostudio.kasa.ui.screens
 
+import android.os.SystemClock
+import com.google.mlkit.common.model.LocalModel
+import com.google.mlkit.vision.label.ImageLabeling
+import com.google.mlkit.vision.label.custom.CustomImageLabelerOptions
+import pl.mostudio.kasa.data.ProduceModel
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Handler
@@ -65,17 +72,30 @@ fun CameraScanner(
     onCode: (String) -> Unit,
     onNoCamera: () -> Unit,
     modifier: Modifier = Modifier,
+    onScores: ((FloatArray) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnCode by rememberUpdatedState(onCode)
     val currentOnNoCamera by rememberUpdatedState(onNoCamera)
+    val currentOnScores by rememberUpdatedState(onScores)
+    val produceMode = onScores != null
     val previewView = remember {
         PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
     }
 
-    DisposableEffect(useFrontCamera, lifecycleOwner) {
+    DisposableEffect(useFrontCamera, lifecycleOwner, produceMode) {
         var disposed = false
+        var lastLabel = 0L
+        // Rozpoznawanie owoców i warzyw: model z assets, wszystkie 1000 wyników naraz (porównujemy je sami)
+        val labeler = if (!produceMode) null else runCatching {
+            ImageLabeling.getClient(
+                CustomImageLabelerOptions.Builder(LocalModel.Builder().setAssetFilePath(ProduceModel.ASSET).build())
+                    .setConfidenceThreshold(0f)
+                    .setMaxResultCount(ProduceModel.CLASSES)
+                    .build()
+            )
+        }.getOrNull()
         val mainHandler = Handler(Looper.getMainLooper())
         val executor = Executors.newSingleThreadExecutor()
         val scanner = BarcodeScanning.getClient(
@@ -105,6 +125,22 @@ fun CameraScanner(
                     return@setAnalyzer
                 }
                 val input = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
+                if (produceMode) {
+                    val now = SystemClock.uptimeMillis()
+                    if (labeler == null || now - lastLabel < 300) {
+                        proxy.close()
+                        return@setAnalyzer
+                    }
+                    lastLabel = now
+                    labeler.process(input)
+                        .addOnSuccessListener { labels ->
+                            val scores = FloatArray(ProduceModel.CLASSES)
+                            labels.forEach { l -> if (l.index in scores.indices) scores[l.index] = l.confidence }
+                            if (!disposed) mainHandler.post { currentOnScores?.invoke(scores) }
+                        }
+                        .addOnCompleteListener { proxy.close() }
+                    return@setAnalyzer
+                }
                 scanner.process(input)
                     .addOnSuccessListener { codes ->
                         val value = codes.firstNotNullOfOrNull { it.rawValue }
@@ -132,6 +168,7 @@ fun CameraScanner(
             disposed = true
             provider?.unbindAll()
             scanner.close()
+            labeler?.close()
             executor.shutdown()
         }
     }
@@ -150,6 +187,7 @@ fun CameraBox(
     useFrontCamera: Boolean,
     onToggleCamera: () -> Unit,
     modifier: Modifier = Modifier,
+    onScores: ((FloatArray) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var hasPermission by remember {
@@ -178,12 +216,13 @@ fun CameraBox(
                     onCode = onCode,
                     onNoCamera = { noCamera = true },
                     modifier = Modifier.fillMaxSize(),
+                    onScores = onScores,
                 )
-                // Ramka celownika
+                // Ramka celownika: wąska na kod kreskowy, kwadratowa na owoc lub warzywo
                 Box(
-                    Modifier
-                        .fillMaxWidth(0.75f)
-                        .height(120.dp)
+                    if (onScores != null) Modifier.fillMaxHeight(0.7f).aspectRatio(1f)
+                        .border(3.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(24.dp))
+                    else Modifier.fillMaxWidth(0.75f).height(120.dp)
                         .border(3.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
                 )
                 Text(

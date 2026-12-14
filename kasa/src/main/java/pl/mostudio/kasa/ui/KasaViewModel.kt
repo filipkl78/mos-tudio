@@ -17,6 +17,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.mostudio.kasa.data.Amount
+import pl.mostudio.kasa.data.Dates
+import pl.mostudio.kasa.data.Denomination
+import pl.mostudio.kasa.data.KidsProgress
+import pl.mostudio.kasa.data.KidsTask
+import pl.mostudio.kasa.data.MobileBasket
+import pl.mostudio.kasa.data.Outbox
+import pl.mostudio.kasa.data.ProduceTracker
+import pl.mostudio.kasa.data.QueueTicket
+import pl.mostudio.kasa.data.cashTotal
+import pl.mostudio.kasa.data.progress
+import pl.mostudio.kasa.data.withCash
 import pl.mostudio.kasa.data.Coupon
 import pl.mostudio.kasa.data.Customer
 import pl.mostudio.kasa.data.DefaultCatalog
@@ -47,18 +58,19 @@ import pl.mostudio.kasa.data.paidShares
 import pl.mostudio.kasa.server.PanelAsset
 import pl.mostudio.kasa.server.PanelBridge
 import pl.mostudio.kasa.server.PanelServer
+import pl.mostudio.kasa.server.PeerDiscovery
 import pl.mostudio.kasa.ui.i18n.Lang
 import pl.mostudio.kasa.ui.i18n.S
 import java.io.File
 import kotlin.random.Random
 
-enum class Screen { Welcome, Shopping, Payment, Finished, Inventory }
+enum class Screen { Welcome, Shopping, Payment, Finished, Inventory, Teach }
 
 enum class ShopTab(val label: S) {
     Scan(S.TabScan), NoCode(S.TabNoCode), Search(S.TabSearch), MyCard(S.TabMyCard), Deposit(S.TabDeposit),
 }
 
-enum class PaymentState { ChooseMethod, WaitingForCard, EnterBlik, Processing, Approved, Declined }
+enum class PaymentState { ChooseMethod, WaitingForCard, EnterBlik, InsertCash, CashChange, Processing, Approved, Declined }
 
 sealed interface StaffAction {
     data class RemoveLine(val lineId: Long) : StaffAction
@@ -82,6 +94,20 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     /** Dane sklepu zapisane na tablecie: produkty, magazyn, sprzedaż, bony, klienci, pracownicy, ustawienia. */
     val shop = ShopData(app.filesDir)
     val settings: Settings get() = shop.settings.value
+
+    /** Powiadomienia na telefon kierownika i raport dnia do Arkuszy Google. */
+    val outbox = Outbox(shop, viewModelScope)
+
+    /** Zmienia się, gdy w panelu wgrano albo usunięto logo sklepu. */
+    var logoVersion by mutableIntStateOf(if (shop.logoFile.exists()) 1 else 0)
+        private set
+
+    /** Logo sklepu (JPEG z panelu) albo null — powrót do emoji. */
+    fun setStoreLogo(jpeg: ByteArray?, who: Employee) {
+        if (jpeg == null) shop.logoFile.delete() else shop.logoFile.writeBytes(jpeg)
+        logoVersion = if (jpeg == null) 0 else logoVersion + 1
+        shop.audit.add(who.name, if (jpeg == null) "Usunięto logo sklepu" else "Zmieniono logo sklepu", "panel")
+    }
 
     var screen by mutableStateOf(Screen.Welcome)
         private set
@@ -152,9 +178,12 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     private fun tickSecond() {
         val now = System.currentTimeMillis()
         val minute = (now / 60_000).toInt()
-        if (minute != minuteTick) minuteTick = minute
+        if (minute != minuteTick) {
+            minuteTick = minute
+            outbox.onMinute(now)
+        }
         val shopping = screen == Screen.Shopping ||
-            (screen == Screen.Payment && paymentState in setOf(PaymentState.ChooseMethod, PaymentState.EnterBlik, PaymentState.Declined))
+            (screen == Screen.Payment && paymentState in setOf(PaymentState.ChooseMethod, PaymentState.EnterBlik, PaymentState.Declined, PaymentState.InsertCash))
         val waitingForCustomer = shopping && !locked && pendingStaffAction == null && !showStaffPanel &&
             !settings.outOfOrder && settings.inactivitySeconds > 0
         if (!waitingForCustomer) {
@@ -255,7 +284,119 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         startedAt = System.currentTimeMillis()
         randomCheckDone = false
         activity()
-        say(tr(S.SayWelcome))
+        val task = if (settings.kidsMode) ensureKidsTask() else null
+        say(tr(S.SayWelcome) + (task?.let { " " + tr(S.SayKidsTask, it.describe(lang)) } ?: ""))
+    }
+
+    // ---------- Tryb dla dzieci ----------
+    /** Produkty, które mają teraz rabat dla każdego (do zadań „kup w promocji”). */
+    private fun promoCodes(): Set<String> {
+        val now = System.currentTimeMillis()
+        val running = shop.promotions.all.filter { it.isRunning(now) && !it.loyaltyOnly }
+        return shop.products.all.filter { p -> p.promo != null || running.any { it.appliesTo(p) } }.map { it.code }.toSet()
+    }
+
+    fun ensureKidsTask(): KidsTask = shop.kids.currentTask(shop.products.all, promoCodes())
+
+    fun kidsNewTask() {
+        activity()
+        val t = shop.kids.newTask(shop.products.all, promoCodes())
+        say(tr(S.SayKidsTask, t.describe(lang)))
+    }
+
+    /** Jak idzie zadanie w bieżących zakupach. */
+    val kidsProgress: KidsProgress? by derivedStateOf {
+        val task = shop.kids.task
+        if (!settings.kidsMode || task == null) null
+        else task.progress(lines, totals.toPay, lines.count { priceContext.discounts(it).isNotEmpty() })
+    }
+
+    var showAlbum by mutableStateOf(false)
+        private set
+
+    fun openAlbum() { showAlbum = true; activity() }
+    fun closeAlbum() { showAlbum = false; activity() }
+
+    // ---------- Samouczek ----------
+    /** Krok samouczka (0–4) albo null, gdy schowany. */
+    var tutorialStep by mutableStateOf<Int?>(null)
+        private set
+
+    fun openTutorial() = showTutorialStep(0)
+
+    fun showTutorialStep(step: Int) {
+        activity()
+        tutorialStep = step.coerceIn(0, TUTORIAL_STEPS.lastIndex)
+        val (title, body) = TUTORIAL_STEPS[tutorialStep!!]
+        say(tr(title) + ". " + tr(body))
+    }
+
+    fun closeTutorial(startShopping: Boolean = false) {
+        tutorialStep = null
+        if (startShopping) start() else activity()
+    }
+
+    // ---------- Numerki (kolejka do stanowiska) ----------
+    /** Numerek właśnie wydany klientowi (okienko na ekranie). */
+    var ticket by mutableStateOf<QueueTicket?>(null)
+        private set
+
+    /** Numerek właśnie wezwany z panelu (duży napis na kasie przez kilka sekund). */
+    var calledTicket by mutableStateOf<QueueTicket?>(null)
+        private set
+    private var ticketJob: Job? = null
+    private var callJob: Job? = null
+
+    fun ticketLabel(t: QueueTicket): String = t.label(settings.queuePrefix)
+
+    private fun ticketSpeech(t: QueueTicket): String = settings.queuePrefix + " " + t.number
+
+    fun takeTicket() {
+        if (!settings.queueEnabled || settings.outOfOrder) return
+        val t = shop.queue.take(System.currentTimeMillis())
+        ticket = t
+        say(tr(S.SayTicket, ticketSpeech(t)))
+        ticketJob?.cancel()
+        ticketJob = viewModelScope.launch {
+            delay(12_000)
+            ticket = null
+        }
+    }
+
+    fun closeTicket() {
+        ticketJob?.cancel()
+        ticket = null
+    }
+
+    /** Panel wzywa następny numerek do stanowiska [counter]. */
+    fun callNextTicket(counter: Int, who: Employee): String {
+        val t = shop.queue.callNext(counter, System.currentTimeMillis()) ?: return "Nikt nie czeka w kolejce"
+        announceTicket(t)
+        shop.audit.add(who.name, "Wezwano numerek ${ticketLabel(t)} do stanowiska $counter", "panel")
+        return "Wezwano ${ticketLabel(t)}"
+    }
+
+    fun recallTicket(who: Employee): String {
+        val t = shop.queue.lastCalled ?: return "Jeszcze nikogo nie wezwano"
+        announceTicket(t)
+        return "Ponownie wezwano ${ticketLabel(t)}"
+    }
+
+    fun clearQueue(who: Employee): String {
+        shop.queue.clear(System.currentTimeMillis())
+        shop.audit.add(who.name, "Wyczyszczono kolejkę numerków", "panel")
+        return "Kolejka wyczyszczona"
+    }
+
+    private fun announceTicket(t: QueueTicket) {
+        calledTicket = t
+        val text = S.CallTicket.get(Lang.PL, ticketSpeech(t), t.counter)
+        if (settings.voiceEnabled) speech = Speech(text, Lang.PL)
+        callJob?.cancel()
+        callJob = viewModelScope.launch {
+            delay(9_000)
+            calledTicket = null
+        }
     }
 
     // ---------- Koszyk ----------
@@ -328,6 +469,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         showNipDialog = false
         shop.audit.add(who, "Wstrzymano transakcję: $reason", source)
         say(tr(if (key == S.LockRandomCheck) S.SayRandomCheck else S.SayLocked))
+        if (source == "kasa") outbox.staffCall("${settings.kioskName}: kasa wstrzymana — $reason")
     }
 
     private fun unlock(who: Employee, source: String) {
@@ -396,6 +538,14 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         shop.giftCards.find(code)?.let { return applyGiftCard(it) }
         shop.labels.find(code)?.let { return applyShortDate(it) }
         DefaultCatalog.coupons.firstOrNull { it.code == code }?.let { return applyCoupon(it) }
+        if (code.length == 13 && code.startsWith("25")) {
+            val basket = shop.mobileBaskets.find(code)
+            if (basket != null) return importMobileBasket(basket)
+            if (shop.mobileBaskets.all.any { it.code == code }) {
+                error(tr(S.NoticeMobileMissing))
+                return false
+            }
+        }
         val product = shop.products.find(code)
         if (product == null) {
             unknownCode(code)
@@ -403,6 +553,31 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         }
         unknownStreak = 0
         selectProduct(product)
+        return true
+    }
+
+    // ---------- Skanuj i kupuj telefonem ----------
+    /** Koszyki z telefonu dodane w tych zakupach (oznaczane jako opłacone po płatności). */
+    private val mobileBaskets = mutableListOf<String>()
+
+    private fun importMobileBasket(b: MobileBasket): Boolean {
+        if (b.code in mobileBaskets) {
+            info(tr(S.NoticeMobileAlready))
+            return false
+        }
+        val products = b.lines.mapNotNull { (code, qty) -> shop.products.find(code)?.let { it to qty } }
+        val limit = settings.expressLimit
+        if (limit > 0 && expressCount + products.filter { !it.first.isBag }.sumOf { it.second } > limit) {
+            error(tr(S.ExpressFull, limit))
+            say(tr(S.SayExpressFull))
+            return false
+        }
+        unknownStreak = 0
+        mobileBaskets += b.code
+        products.forEach { (p, qty) -> addPiece(p, qty) }
+        info(tr(S.NoticeMobileAdded, products.sumOf { it.second }))
+        say(tr(S.SayMobileAdded))
+        shop.audit.add("Klient", "Koszyk z telefonu ${b.code}: ${b.itemCount} szt.", "kasa")
         return true
     }
 
@@ -508,14 +683,29 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    // ---------- Kasa ekspresowa ----------
+    /** Ile produktów liczy się do limitu kasy ekspresowej (torby nie). */
+    val expressCount: Int by derivedStateOf { itemCount(lines.filter { !it.product.isBag }) }
+
+    /** True, gdy dodanie [adding] sztuk przekroczy limit kasy ekspresowej (i pokazuje komunikat). */
+    private fun expressBlocked(product: Product, adding: Int): Boolean {
+        val limit = settings.expressLimit
+        if (limit <= 0 || product.isBag || expressCount + adding <= limit) return false
+        error(tr(S.ExpressFull, limit))
+        say(tr(S.SayExpressFull))
+        return true
+    }
+
     /** Wybór produktu z listy albo po zeskanowaniu. */
     fun selectProduct(product: Product) {
         activity()
         if (locked) return
+        if (expressBlocked(product, 1)) return
         if (product.isWeighed) weighingProduct = product else addPiece(product)
     }
 
     private fun addPiece(product: Product, quantity: Int = 1) {
+        if (expressBlocked(product, quantity)) return
         val index = lines.indexOfFirst { it.product.code == product.code && !it.isWeighed && !it.isSpecial }
         val line = if (index >= 0) {
             lines[index].copy(quantity = lines[index].quantity + quantity).also { lines[index] = it }
@@ -546,6 +736,106 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         lines.removeAll { it.id == line.id }
         activity()
     }
+
+    // ---------- Rozpoznawanie owoców i warzyw kamerą ----------
+    /** Kamera włączona w zakładce „Bez kodu”. */
+    var produceCamera by mutableStateOf(false)
+        private set
+
+    /** Podpowiedzi „Czy to…?” (najpewniejsza pierwsza). */
+    var produceSuggestions by mutableStateOf<List<Product>>(emptyList())
+        private set
+
+    /** Kamera działa od kilku sekund i nic nie rozpoznała. */
+    var produceNothing by mutableStateOf(false)
+        private set
+    private val produceTracker = ProduceTracker()
+    private var produceSince = 0L
+
+    private val produceCandidates: List<String> get() = shop.products.all.filter { !it.hasBarcode && !it.isBag }.map { it.code }
+
+    fun toggleProduceCamera() {
+        activity()
+        produceCamera = !produceCamera
+        produceTracker.reset()
+        produceSuggestions = emptyList()
+        produceNothing = false
+        produceSince = System.currentTimeMillis()
+    }
+
+    fun onProduceScores(scores: FloatArray) {
+        if (!produceCamera || inputBlocked || tab != ShopTab.NoCode) return
+        val codes = produceTracker.update(shop.produce.score(scores, produceCandidates))
+        val products = codes.mapNotNull { shop.products.find(it) }
+        if (products.map { it.code } != produceSuggestions.map { it.code }) produceSuggestions = products
+        produceNothing = products.isEmpty() && System.currentTimeMillis() - produceSince > 6000
+    }
+
+    /** Klient wybrał podpowiedź — kamera się zamyka, a produkt idzie na wagę. */
+    fun pickSuggestion(p: Product) {
+        produceCamera = false
+        produceSuggestions = emptyList()
+        produceTracker.reset()
+        selectProduct(p)
+    }
+
+    // ---------- Nauka rozpoznawania (obsługa) ----------
+    var teachBy by mutableStateOf<Employee?>(null)
+        private set
+
+    /** Produkt, którego wygląd kasa właśnie zapamiętuje. */
+    var teachProduct by mutableStateOf<Product?>(null)
+        private set
+    var teachFrames by mutableIntStateOf(0)
+        private set
+    var teachMessage by mutableStateOf<String?>(null)
+        private set
+
+    /** Co kasa widzi teraz (podgląd dla obsługi): produkt i pewność 0–1. */
+    var teachPreview by mutableStateOf<List<Pair<Product, Float>>>(emptyList())
+        private set
+    private val teachBuffer = mutableListOf<FloatArray>()
+    private val teachTracker = ProduceTracker()
+
+    fun startTeaching(who: Employee) {
+        resetAll()
+        teachBy = who
+        screen = Screen.Teach
+        shop.audit.add(who.name, "Otwarto naukę rozpoznawania owoców i warzyw", "kasa")
+    }
+
+    fun teachPick(p: Product) {
+        teachProduct = p
+        teachBuffer.clear()
+        teachFrames = 0
+        teachMessage = null
+    }
+
+    fun onTeachScores(scores: FloatArray) {
+        if (screen != Screen.Teach) return
+        val ranked = teachTracker.update(shop.produce.score(scores, produceCandidates))
+        val frame = shop.produce.score(scores, produceCandidates)
+        teachPreview = ranked.mapNotNull { c -> shop.products.find(c)?.let { it to (frame[c] ?: 0f) } }
+        val p = teachProduct ?: return
+        teachBuffer += scores
+        teachFrames = teachBuffer.size
+        if (teachBuffer.size >= TEACH_FRAMES) {
+            shop.produce.teach(p.code, teachBuffer.toList())
+            teachBuffer.clear()
+            teachProduct = null
+            teachMessage = "Zapamiętano: ${p.emoji} ${p.name} (wzorców: ${shop.produce.count(p.code)}). Pokaż jeszcze raz z innej strony, żeby kasa rozpoznawała lepiej."
+            shop.audit.add(teachBy?.name ?: "Obsługa", "Kasa nauczyła się rozpoznawać: ${p.name}", "kasa")
+            scanBeep++
+        }
+    }
+
+    fun teachForget(p: Product) {
+        shop.produce.forget(p.code)
+        teachMessage = "Usunięto wzorce: ${p.name}"
+        shop.audit.add(teachBy?.name ?: "Obsługa", "Usunięto naukę rozpoznawania: ${p.name}", "kasa")
+    }
+
+    fun finishTeaching() = resetAll()
 
     // ---------- Ważenie ----------
     var weighingProduct by mutableStateOf<Product?>(null)
@@ -632,6 +922,15 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         staffRequestId++
         pendingStaffAction = action
         if (action == StaffAction.Help) say(tr(S.SayHelp))
+        val what = when (action) {
+            StaffAction.Help -> "prośba o pomoc"
+            StaffAction.VerifyAge -> "potrzebna weryfikacja wieku"
+            is StaffAction.RemoveLine -> "prośba o usunięcie produktu z koszyka"
+            StaffAction.CancelTransaction -> "prośba o anulowanie zakupów"
+            StaffAction.Unlock -> "prośba o odblokowanie"
+            StaffAction.EndOutOfOrder -> null
+        }
+        what?.let { outbox.staffCall("${settings.kioskName}: $it") }
     }
 
     fun cancelStaff() {
@@ -774,9 +1073,23 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         if (on) say(tr(S.SayVoiceOn))
     }
 
+    fun setKidsMode(on: Boolean, who: Employee, source: String) {
+        shop.settings.update { it.copy(kidsMode = on) }
+        shop.audit.add(who.name, if (on) "Włączono tryb dla dzieci" else "Wyłączono tryb dla dzieci", source)
+        if (on) ensureKidsTask()
+    }
+
+    fun kidsSetWallet(amount: Grosze, who: Employee, source: String) {
+        shop.kids.fillWallet(amount)
+        shop.audit.add(who.name, "Portfel w trybie dla dzieci: ${formatPrice(shop.kids.wallet)}", source)
+    }
+
+    fun kidsAddMoney(amount: Grosze, who: Employee, source: String) = kidsSetWallet(shop.kids.wallet + amount, who, source)
+
     fun updateSettings(who: Employee, change: String, transform: (Settings) -> Settings) {
         shop.settings.update(transform)
         shop.audit.add(who.name, change, "panel")
+        if (settings.kidsMode) ensureKidsTask()
     }
 
     // ---------- Torby, NIP, darowizna i przejście do płatności ----------
@@ -867,6 +1180,8 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
 
     fun backToShopping() {
         paymentJob?.cancel()
+        returnCash()
+        paymentNote = null
         screen = Screen.Shopping
         activity()
     }
@@ -882,11 +1197,122 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private var paymentJob: Job? = null
 
+    /** Dodatkowa informacja na ekranie płatności (np. „brak reszty”, „za mało w portfelu”). */
+    var paymentNote by mutableStateOf<String?>(null)
+        private set
+
+    /** Gotówka na niby: wrzucone sztuki i wyliczona reszta. */
+    var cashInserted by mutableStateOf<Map<Denomination, Int>>(emptyMap())
+        private set
+    var cashChange by mutableStateOf<Map<Denomination, Int>>(emptyMap())
+        private set
+
+    /** Metody płatności do wyboru (tryb dla dzieci: portfel i gotówka). */
+    val paymentMethods: List<PaymentMethod>
+        get() = buildList {
+            if (settings.kidsMode) {
+                add(PaymentMethod.Wallet)
+                if (settings.cashEnabled) add(PaymentMethod.Cash)
+            } else {
+                addAll(PaymentMethod.entries.filter { it.selectable })
+                if (settings.cashEnabled) add(PaymentMethod.Cash)
+            }
+            if (settings.demoMode) add(PaymentMethod.Demo)
+        }
+
+    fun insertCash(d: Denomination) {
+        if (paymentState != PaymentState.InsertCash) return
+        activity()
+        if (!d.accepted) {
+            paymentNote = tr(S.CashNotAccepted, d.label)
+            errorBeep++
+            return
+        }
+        val toPay = totals.toPay
+        val after = cashInserted.withCash(mapOf(d to 1))
+        val given = after.cashTotal()
+        if (given < toPay) {
+            cashInserted = after
+            paymentNote = null
+            scanBeep++
+            return
+        }
+        val change = shop.cash.changeFor(given - toPay, after)
+        if (change == null) {
+            paymentNote = tr(S.CashNoChange, d.label)
+            errorBeep++
+            return
+        }
+        cashInserted = after
+        cashChange = change
+        paymentNote = null
+        paymentState = PaymentState.CashChange
+        scanBeep++
+        say(tr(if (given > toPay) S.SayTakeChange else S.SayApproved))
+        paymentJob?.cancel()
+        paymentJob = viewModelScope.launch {
+            delay(10_000)
+            takeChange()
+        }
+    }
+
+    /** Klient zabrał resztę — koniec płatności gotówką. */
+    fun takeChange() {
+        if (paymentState != PaymentState.CashChange) return
+        paymentJob?.cancel()
+        paymentState = PaymentState.Approved
+        finishTransaction()
+    }
+
+    /** Zwrot wrzuconej gotówki (anulowanie albo powrót do skanowania). [notice] — komunikat na ekranie zakupów. */
+    private fun returnCash(notice: Boolean = true): Grosze {
+        val back = cashInserted.cashTotal()
+        cashInserted = emptyMap()
+        cashChange = emptyMap()
+        if (back > 0 && notice) info(tr(S.CashReturned, formatPrice(back)))
+        return back
+    }
+
+    fun cancelCash() {
+        activity()
+        val back = returnCash(notice = false)
+        paymentNote = if (back > 0) tr(S.CashReturned, formatPrice(back)) else null
+        paymentJob?.cancel()
+        paymentState = PaymentState.ChooseMethod
+        paymentMethod = null
+    }
+
     fun choosePayment(method: PaymentMethod) {
         activity()
+        paymentNote = null
         paymentMethod = method
         paymentJob?.cancel()
         when (method) {
+            PaymentMethod.Cash -> {
+                cashInserted = emptyMap()
+                cashChange = emptyMap()
+                paymentState = PaymentState.InsertCash
+                say(tr(S.SayInsertCash))
+            }
+            PaymentMethod.Wallet -> {
+                val wallet = shop.kids.wallet
+                if (wallet < totals.toPay) {
+                    paymentMethod = null
+                    paymentNote = tr(S.KidsNotEnough, formatPrice(wallet))
+                    errorBeep++
+                    say(paymentNote!!)
+                } else {
+                    paymentJob = viewModelScope.launch {
+                        paymentMessage = S.Authorizing
+                        paymentState = PaymentState.Processing
+                        delay(1200)
+                        paymentState = PaymentState.Approved
+                        say(tr(S.SayWalletPaid))
+                        delay(1200)
+                        finishTransaction()
+                    }
+                }
+            }
             PaymentMethod.Blik -> {
                 paymentState = PaymentState.EnterBlik
                 say(tr(S.SayBlik))
@@ -944,6 +1370,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         paymentJob?.cancel()
         paymentState = PaymentState.ChooseMethod
         paymentMethod = null
+        paymentNote = null
         activity()
     }
 
@@ -978,6 +1405,20 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
                 paid = shares[i], deposit = l.depositTotal, vat = l.product.vat,
             )
         }
+        val method = paymentMethod ?: PaymentMethod.Card
+        val cashGiven = if (method == PaymentMethod.Cash) cashInserted.cashTotal() else 0
+        val changeGiven = if (method == PaymentMethod.Cash) cashChange.cashTotal() else 0
+        var kidsDone = false
+        var kidsTaskText = ""
+        var sticker: String? = null
+        if (settings.kidsMode) {
+            kidsDone = kidsProgress?.done == true
+            kidsTaskText = shop.kids.task?.describe(Lang.PL).orEmpty()
+            if (!demo && method == PaymentMethod.Wallet) shop.kids.pay(t.toPay)
+            sticker = shop.kids.finishShopping(kidsDone, shop.products.all, promoCodes(), now)
+        }
+        if (!demo && method == PaymentMethod.Cash) shop.cash.settle(cashInserted, cashChange)
+        mobileBaskets.forEach { shop.mobileBaskets.markUsed(it, number) }
         var newVoucher: Voucher? = null
         var pointsEarned = 0
         var pointsUsed = 0
@@ -999,17 +1440,22 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
             items = items, regular = t.regular, lineDiscount = t.lineDiscount,
             coupons = t.coupons.filter { it.value > 0 }, deposits = t.deposits,
             vouchers = t.vouchers.filter { it.value > 0 }, toPay = t.toPay,
-            method = (paymentMethod ?: PaymentMethod.Card).label, loyalty = loyalty, demo = demo, vat = t.vat,
+            method = method.label, loyalty = loyalty, demo = demo, vat = t.vat,
             receiptKey = randomKey(), newVoucherCode = newVoucher?.code, newVoucherAmount = newVoucher?.amount ?: 0,
             bundles = t.bundles.filter { it.value > 0 }, rewards = t.rewards.filter { it.value > 0 },
             giftCards = t.giftCards.filter { it.value > 0 }, donation = t.donation,
             charity = if (t.donation > 0) settings.charityName else "", buyerNip = buyerNip,
             customer = if (loyalty) loyaltyPhone else null, pointsEarned = pointsEarned, pointsUsed = pointsUsed,
             pointsBalance = balance, kiosk = settings.kioskName,
+            cashGiven = cashGiven, change = changeGiven,
+            kids = settings.kidsMode, kidsTask = kidsTaskText, kidsTaskDone = kidsDone, sticker = sticker.orEmpty(),
+            mobileBasket = mobileBaskets.joinToString(",").ifBlank { null },
+            store = settings.storeName, storeAddress = settings.storeAddress,
         )
         shop.sales.add(record)
         if (!demo) {
             shop.products.adjustStocks(lines.groupBy { it.product.code }.mapValues { (_, ls) -> -ls.sumOf { it.amount } })
+            outbox.checkLowStock(lines.map { it.product.code }.toSet())
         }
         // E-paragon PDF zapisujemy w tle
         val file = shop.receiptFile(number)
@@ -1020,7 +1466,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         completedVoucher = newVoucher
         rating = null
         screen = Screen.Finished
-        say(tr(S.SayThanks))
+        say(if (sticker != null) tr(S.SayKidsDone) + " " + tr(S.SayThanks) else tr(S.SayThanks))
         resetJob?.cancel()
         resetJob = viewModelScope.launch {
             secondsToReset = 45
@@ -1074,6 +1520,23 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         paymentMethod = null
         paymentState = PaymentState.ChooseMethod
         paymentMessage = null
+        paymentNote = null
+        cashInserted = emptyMap()
+        cashChange = emptyMap()
+        mobileBaskets.clear()
+        produceCamera = false
+        produceSuggestions = emptyList()
+        produceNothing = false
+        produceTracker.reset()
+        teachBy = null
+        teachProduct = null
+        teachFrames = 0
+        teachMessage = null
+        teachPreview = emptyList()
+        teachBuffer.clear()
+        teachTracker.reset()
+        showAlbum = false
+        tutorialStep = null
         completed = null
         completedVoucher = null
         rating = null
@@ -1185,11 +1648,16 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     var panelsConnected by mutableIntStateOf(0)
         private set
 
+    /** Inne kasy w tej samej sieci Wi-Fi (panel pokazuje je razem). */
+    private val peerDiscovery = PeerDiscovery(app, PanelBridge.PORT)
+
     // Musi być na końcu klasy: most do panelu czyta pola zadeklarowane wyżej.
-    private val bridge = PanelBridge(this, shop, viewModelScope, loadPanelAssets(app))
+    private val bridge = PanelBridge(this, shop, viewModelScope, loadPanelAssets(app)) { peerDiscovery.peers }
 
     init {
+        if (settings.kidsMode) ensureKidsTask()
         bridge.start { panelError = it }
+        peerDiscovery.start(settings.kioskName)
         // Adres IP może się zmienić (inne Wi-Fi) — odświeżamy co kilka sekund.
         viewModelScope.launch {
             while (true) {
@@ -1208,6 +1676,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        peerDiscovery.stop()
         bridge.stop()
         super.onCleared()
     }
@@ -1216,15 +1685,32 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         /** Ile sekund trwa odliczanie „Czy nadal tu jesteś?” przed anulowaniem zakupów. */
         const val STILL_HERE_SECONDS = 20
 
+        /** Z ilu klatek (ok. 3 sekundy) kasa zapamiętuje wygląd produktu. */
+        const val TEACH_FRAMES = 10
+
+        /** Kroki samouczka: tytuł i opis. */
+        val TUTORIAL_STEPS = listOf(
+            S.TutScanTitle to S.TutScanBody,
+            S.TutProduceTitle to S.TutProduceBody,
+            S.TutBagTitle to S.TutBagBody,
+            S.TutPayTitle to S.TutPayBody,
+            S.TutReceiptTitle to S.TutReceiptBody,
+        )
+
         private fun loadPanelAssets(app: Application): Map<String, PanelAsset> {
             val types = mapOf(
                 "index.html" to ContentType.Text.Html,
                 "app.js" to ContentType.Application.JavaScript,
                 "style.css" to ContentType.Text.CSS,
             )
-            return types.mapNotNull { (name, type) ->
+            // Panel sklepu (laptop) i strona „Skanuj i kupuj” (telefon klienta, pod /m)
+            val panel = types.mapNotNull { (name, type) ->
                 runCatching { name to PanelAsset(type, app.assets.open("panel/$name").use { it.readBytes() }) }.getOrNull()
-            }.toMap()
+            }
+            val mobile = types.mapNotNull { (name, type) ->
+                runCatching { "m/$name" to PanelAsset(type, app.assets.open("mobile/$name").use { it.readBytes() }) }.getOrNull()
+            }
+            return (panel + mobile).toMap()
         }
     }
 }

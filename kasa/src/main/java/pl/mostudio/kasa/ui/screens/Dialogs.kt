@@ -267,7 +267,20 @@ private fun StaffPanel(vm: KasaViewModel) {
         }
         SettingSwitch("🧪 Tryb demonstracyjny", "Zakupy bez płatności, nie liczą się do utargu", s.demoMode) { vm.setDemoMode(it, who, "kasa") }
         SettingSwitch("🔊 Komunikaty głosowe", "Kasa mówi, co robić na kolejnych etapach", s.voiceEnabled) { vm.setVoice(it, who, "kasa") }
+        SettingSwitch("🧸 Tryb dla dzieci", "Zadania zakupowe, portfel z kieszonkowym i naklejki", s.kidsMode) { vm.setKidsMode(it, who, "kasa") }
+        if (s.kidsMode) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("👛 Portfel: ${formatPrice(vm.shop.kids.wallet)}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = { vm.kidsAddMoney(1000, who, "kasa") }) { Text("+10 zł") }
+                OutlinedButton(onClick = { vm.kidsSetWallet(5000, who, "kasa") }) { Text("Ustaw 50 zł") }
+            }
+        }
         HorizontalDivider()
+        OutlinedButton(
+            onClick = { vm.startTeaching(who) },
+            enabled = vm.lines.isEmpty() && vm.screen != Screen.Payment,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+        ) { Text("🍎 Naucz kasę rozpoznawać owoce i warzywa") }
         OutlinedButton(
             onClick = vm::startInventory,
             enabled = vm.lines.isEmpty() && vm.screen != Screen.Payment,

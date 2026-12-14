@@ -8,6 +8,7 @@ import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.request.receive
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.header
 import io.ktor.server.response.respondBytes
@@ -31,6 +32,9 @@ class PanelAsset(val contentType: ContentType, val bytes: ByteArray)
 
 class Download(val bytes: ByteArray, val contentType: String, val fileName: String, val inline: Boolean)
 
+/** Odpowiedź publicznego API (telefony klientów, inne kasy). [cors] — można czytać z panelu innej kasy. */
+class ApiReply(val status: Int, val json: String, val cors: Boolean = false)
+
 /** Jedno otwarte okno panelu w przeglądarce. */
 class PanelSession(val ws: DefaultWebSocketServerSession) {
     @Volatile var employeeId: String? = null
@@ -49,6 +53,9 @@ interface PanelBackend {
 
     /** Wysłanie pliku z przeglądarki (przywracanie kopii zapasowej). Zwraca JSON z wynikiem. */
     suspend fun upload(path: String, query: Map<String, String>, body: String): String
+
+    /** Publiczne API bez logowania: /api/katalog, /api/koszyk, /api/zdjecie (telefon klienta), /api/stan (inne kasy). */
+    suspend fun api(method: String, name: String, query: Map<String, String>, body: ByteArray): ApiReply
 }
 
 /**
@@ -73,6 +80,20 @@ class PanelServer(
             }
             routing {
                 get("/") { serveAsset(call, "index.html") }
+                // Strona „Skanuj i kupuj” na telefon klienta
+                get("/m") { serveAsset(call, "m/index.html") }
+                get("/m/") { serveAsset(call, "m/index.html") }
+                get("/m/app.js") { serveAsset(call, "m/app.js") }
+                get("/m/style.css") { serveAsset(call, "m/style.css") }
+                get("/api/{name}") { serveApi(call, "GET", ByteArray(0)) }
+                post("/api/{name}") {
+                    val length = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: 0L
+                    if (length > MAX_UPLOAD) {
+                        call.respondText("{\"ok\":false,\"message\":\"Plik jest za duży\"}", ContentType.Application.Json, HttpStatusCode.PayloadTooLarge)
+                        return@post
+                    }
+                    serveApi(call, "POST", call.receive<ByteArray>())
+                }
                 get("/app.js") { serveAsset(call, "app.js") }
                 get("/style.css") { serveAsset(call, "style.css") }
                 get("/paragon/{file}") { serveDownload(call, "paragon/" + call.parameters["file"]) }
@@ -125,6 +146,16 @@ class PanelServer(
         call.respondBytes(asset.bytes, asset.contentType)
     }
 
+    private suspend fun serveApi(call: ApplicationCall, method: String, body: ByteArray) {
+        val query = call.request.queryParameters.entries().associate { it.key to (it.value.firstOrNull() ?: "") }
+        val reply = runCatching { backend.api(method, call.parameters["name"].orEmpty(), query, body) }.getOrElse {
+            ApiReply(500, JSONObject().put("ok", false).put("message", "Błąd: ${it.message}").toString())
+        }
+        if (reply.cors) call.response.header("Access-Control-Allow-Origin", "*")
+        call.response.header(HttpHeaders.CacheControl, "no-store")
+        call.respondText(reply.json, ContentType.Application.Json, HttpStatusCode.fromValue(reply.status))
+    }
+
     private suspend fun serveDownload(call: ApplicationCall, path: String) {
         val query = call.request.queryParameters.entries().associate { it.key to (it.value.firstOrNull() ?: "") }
         val d = runCatching { backend.download(path, query) }.getOrNull()
@@ -155,6 +186,9 @@ class PanelServer(
     }
 
     companion object {
+        /** Największe zdjęcie z telefonu (telefon i tak je zmniejsza przed wysłaniem). */
+        const val MAX_UPLOAD = 4L * 1024 * 1024
+
         /** Adres IP tabletu w sieci lokalnej (Wi-Fi), np. 192.168.1.25. */
         fun localIpAddress(): String? = runCatching {
             NetworkInterface.getNetworkInterfaces().toList()

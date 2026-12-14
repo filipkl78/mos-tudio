@@ -62,6 +62,19 @@ data class SaleRecord(
     val pointsUsed: Int = 0,
     val pointsBalance: Int? = null,
     val kiosk: String = "",
+    /** Gotówka na niby: ile klient wrzucił i ile dostał reszty. */
+    val cashGiven: Grosze = 0,
+    val change: Grosze = 0,
+    /** Tryb dla dzieci: treść zadania, czy się udało i jaka naklejka. */
+    val kids: Boolean = false,
+    val kidsTask: String = "",
+    val kidsTaskDone: Boolean = false,
+    val sticker: String = "",
+    /** Kod koszyka zeskanowanego telefonem („Skanuj i kupuj”). */
+    val mobileBasket: String? = null,
+    /** Nazwa i adres sklepu w chwili sprzedaży (na paragon). */
+    val store: String = "",
+    val storeAddress: String = "",
 ) {
     val discount: Grosze get() = lineDiscount + coupons.sumOf { it.value } + bundles.sumOf { it.value } + rewards.sumOf { it.value }
     val productsTotal: Grosze get() = regular - discount
@@ -311,6 +324,10 @@ class SalesStore(dir: File) {
             put("buyerNip", s.buyerNip ?: JSONObject.NULL); put("customer", s.customer ?: JSONObject.NULL)
             put("pointsEarned", s.pointsEarned); put("pointsUsed", s.pointsUsed)
             put("pointsBalance", s.pointsBalance ?: JSONObject.NULL); put("kiosk", s.kiosk)
+            if (s.cashGiven > 0) { put("cashGiven", s.cashGiven); put("change", s.change) }
+            if (s.kids) { put("kids", true); put("kidsTask", s.kidsTask); put("kidsTaskDone", s.kidsTaskDone); put("sticker", s.sticker) }
+            s.mobileBasket?.let { put("mobileBasket", it) }
+            put("store", s.store); put("storeAddress", s.storeAddress)
         }
 
         fun saleFromJson(o: JSONObject): SaleRecord {
@@ -359,6 +376,15 @@ class SalesStore(dir: File) {
                 pointsUsed = o.optInt("pointsUsed"),
                 pointsBalance = o.intOrNull("pointsBalance"),
                 kiosk = o.optString("kiosk"),
+                cashGiven = o.optInt("cashGiven"),
+                change = o.optInt("change"),
+                kids = o.optBoolean("kids"),
+                kidsTask = o.optString("kidsTask"),
+                kidsTaskDone = o.optBoolean("kidsTaskDone"),
+                sticker = o.optString("sticker"),
+                mobileBasket = o.stringOrNull("mobileBasket"),
+                store = o.optString("store"),
+                storeAddress = o.optString("storeAddress"),
             )
         }
 

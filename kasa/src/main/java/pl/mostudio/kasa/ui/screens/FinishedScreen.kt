@@ -1,5 +1,10 @@
 package pl.mostudio.kasa.ui.screens
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.clickable
@@ -40,6 +45,8 @@ import pl.mostudio.kasa.data.ReceiptPdf
 import pl.mostudio.kasa.data.ReceiptRow
 import pl.mostudio.kasa.data.SaleRecord
 import pl.mostudio.kasa.data.formatDuration
+import androidx.compose.ui.draw.scale
+import androidx.compose.runtime.getValue
 import pl.mostudio.kasa.data.formatPrice
 import pl.mostudio.kasa.ui.KasaViewModel
 import pl.mostudio.kasa.ui.i18n.S
@@ -69,6 +76,10 @@ fun FinishedScreen(vm: KasaViewModel) {
             Text("🎉", fontSize = 60.sp)
             Text(S.Thanks.t(), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
             Text(S.TakeItems.t(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            if (sale.kids) KidsResult(vm, sale)
+            if (sale.change > 0) {
+                Text(S.CashChangeTitle.t(formatPrice(sale.change)), style = MaterialTheme.typography.headlineSmall, color = OkGreen)
+            }
             if (sale.discount > 0) {
                 Text(S.SavedToday.t(formatPrice(sale.discount)), style = MaterialTheme.typography.headlineSmall, color = OkGreen)
             }
@@ -185,6 +196,32 @@ fun ReceiptView(rows: List<ReceiptRow>) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** Tryb dla dzieci: naklejka za wykonane zadanie (podskakuje) albo zachęta do kolejnej próby. */
+@Composable
+private fun KidsResult(vm: KasaViewModel, sale: SaleRecord) {
+    val bounce by rememberInfiniteTransition(label = "sticker").animateFloat(
+        initialValue = 0.85f, targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(tween(500), RepeatMode.Reverse),
+        label = "bounce",
+    )
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = if (sale.kidsTaskDone) Color(0xFFFFF8E1) else MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (sale.kidsTaskDone) {
+                Text(S.KidsWellDone.t(), style = MaterialTheme.typography.headlineSmall, color = OkGreen)
+                Text(S.KidsNewSticker.t(), style = MaterialTheme.typography.titleMedium)
+                Text(sale.sticker, fontSize = 96.sp, modifier = Modifier.scale(bounce))
+            } else {
+                Text("💪 " + S.KidsTryAgain.t(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            }
+            Text(S.KidsWallet.t(formatPrice(vm.shop.kids.wallet)), style = MaterialTheme.typography.titleMedium)
+            OutlinedButton(onClick = vm::openAlbum) { Text(S.KidsAlbum.t(vm.shop.kids.stickers.map { it.emoji }.toSet().size)) }
         }
     }
 }

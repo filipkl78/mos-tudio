@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,8 +83,6 @@ import pl.mostudio.kasa.ui.i18n.t
 import pl.mostudio.kasa.ui.theme.Amber
 import pl.mostudio.kasa.ui.theme.OkGreen
 import pl.mostudio.kasa.ui.theme.SaleRed
-import pl.mostudio.kasa.ui.theme.Teal
-import pl.mostudio.kasa.ui.theme.TealDark
 
 @Composable
 fun ShoppingScreen(vm: KasaViewModel) {
@@ -96,6 +95,8 @@ fun ShoppingScreen(vm: KasaViewModel) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Header(vm)
+            ExpressBanner(vm)
+            if (vm.settings.kidsMode) KidsTaskBar(vm)
             NoticeBar(vm)
             if (vm.needsAgeCheck) AgeBanner(onCall = { vm.requestStaff(StaffAction.VerifyAge) })
             TabBar(vm)
@@ -106,7 +107,7 @@ fun ShoppingScreen(vm: KasaViewModel) {
             ) {
                 when (vm.tab) {
                     ShopTab.Scan -> ScanPanel(vm)
-                    ShopTab.NoCode -> ProductGrid(vm.shop.products.all.filter { !it.hasBarcode }, vm.priceContext, onPick = vm::selectProduct)
+                    ShopTab.NoCode -> NoCodePanel(vm)
                     ShopTab.Search -> SearchPanel(vm.shop.products.all, onPick = vm::selectProduct)
                     ShopTab.MyCard -> MyCardPanel(vm)
                     ShopTab.Deposit -> DepositPanel(vm)
@@ -152,7 +153,7 @@ private fun Header(vm: KasaViewModel) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(S.KioskSubtitle.t(DefaultCatalog.STORE_NAME + " · " + vm.settings.kioskName),
+            Text(S.KioskSubtitle.t(vm.settings.storeName + " · " + vm.settings.kioskName),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         LanguageSwitch(vm)
@@ -305,6 +306,77 @@ private fun ScanPanel(vm: KasaViewModel) {
 
 // ------------------------------------------------------------------ Bez kodu / Szukaj
 
+/** Produkty bez kodu: kamera rozpoznaje owoce i warzywa („Czy to…?”) albo wybór z listy. */
+@Composable
+private fun NoCodePanel(vm: KasaViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (vm.settings.produceCamera) {
+            if (vm.produceCamera) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(240.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CameraBox(
+                        onCode = {},
+                        hint = S.ProduceLooking.t(),
+                        useFrontCamera = vm.useFrontCamera,
+                        onToggleCamera = { vm.useFrontCamera = !vm.useFrontCamera },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        onScores = vm::onProduceScores,
+                    )
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(S.ProduceIsIt.t(), style = MaterialTheme.typography.titleLarge)
+                        if (vm.produceSuggestions.isEmpty()) {
+                            Text(
+                                if (vm.produceNothing) S.ProduceNone.t() else S.ProduceLooking.t(),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        vm.produceSuggestions.forEach { p ->
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { vm.pickSuggestion(p) },
+                            ) {
+                                Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    ProductVisual(p, size = 44.dp, emojiSize = 32.sp)
+                                    Text(p.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis)
+                                    Text("✓", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = vm::toggleProduceCamera) { Text(S.ProduceClose.t()) }
+                    }
+                }
+            } else {
+                OutlinedButton(
+                    onClick = vm::toggleProduceCamera,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                ) { Text(S.ProduceCamera.t(), fontSize = 20.sp) }
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            ProductGrid(vm.shop.products.all.filter { !it.hasBarcode }, vm.priceContext, onPick = vm::selectProduct)
+        }
+    }
+}
+
 @Composable
 private fun ProductGrid(products: List<Product>, ctx: PriceContext, onPick: (Product) -> Unit) {
     val lang = LocalLang.current
@@ -411,7 +483,7 @@ private fun MyCardPanel(vm: KasaViewModel) {
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                LoyaltyCard(phone = null, points = null)
+                LoyaltyCard(phone = null, points = null, store = vm.settings.storeName)
                 Text(S.CardAdd.t(), style = MaterialTheme.typography.titleLarge)
                 Benefit("💰", S.Benefit1.t())
                 Benefit("⭐", S.Benefit2.t(vm.settings.pointsPerZloty))
@@ -462,7 +534,7 @@ private fun MyCardPanel(vm: KasaViewModel) {
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                LoyaltyCard(phone = vm.loyaltyPhone, points = vm.availablePoints)
+                LoyaltyCard(phone = vm.loyaltyPhone, points = vm.availablePoints, store = vm.settings.storeName)
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Text(S.Savings.t(), style = MaterialTheme.typography.titleMedium)
@@ -508,14 +580,14 @@ private fun MyCardPanel(vm: KasaViewModel) {
 }
 
 @Composable
-private fun LoyaltyCard(phone: String?, points: Int?) {
+private fun LoyaltyCard(phone: String?, points: Int?, store: String) {
     Box(
         Modifier
             .widthIn(max = 400.dp)
             .fillMaxWidth()
             .aspectRatio(1.75f)
             .clip(RoundedCornerShape(20.dp))
-            .background(Brush.linearGradient(listOf(Teal, TealDark)))
+            .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimaryContainer)))
             .padding(20.dp)
     ) {
         Text(S.CardTitle.t(), color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart))
@@ -534,7 +606,7 @@ private fun LoyaltyCard(phone: String?, points: Int?) {
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.align(Alignment.BottomStart),
         )
-        Text(DefaultCatalog.STORE_NAME, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.align(Alignment.BottomEnd))
+        Text(store, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.align(Alignment.BottomEnd))
     }
 }
 

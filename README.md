@@ -28,6 +28,14 @@ wyraźnie oznaczone jako dokumenty demonstracyjne, a płatności są symulowane.
 - **Bezpieczeństwo:** **losowa kontrola zakupów**, blokada po kilku nierozpoznanych kodach, **„Czy nadal tu jesteś?”** i automatyczne anulowanie porzuconych zakupów, tryb awarii.
 - **Płatność (symulowana):** karta, BLIK (`000000` = odrzucenie), telefon/zegarek, bon/karta podarunkowa; **zaokrąglenie na cel charytatywny**; **paragon z NIP**; tryb demo bez płatności.
 - **Koniec zakupów:** **ocena buźkami**, punkty, e-paragon PDF (kod QR do pobrania w tej samej sieci Wi-Fi albo „Udostępnij PDF”), licznik czasu zakupów.
+- **Gotówka na niby:** banknoty i monety rysowane na ekranie (bez wzorów prawdziwych banknotów, z napisem „NA NIBY”). Kasa wydaje resztę z **kasety** (pogotowie kasowe 627,60 zł). Gdy w kasecie brakuje drobnych, odrzuca za duży banknot. Nie przyjmuje banknotów 500 zł.
+- **Tryb dla dzieci:** zadania zakupowe (np. „Kup 3 szt. z działu Nabiał”, „wydaj od 10 do 15 zł”), pasek postępu w trakcie zakupów, **portfel z kieszonkowym** (płatność „Portfel”), **album 30 naklejek** za wykonane zadania.
+- **Samouczek „Jak to działa?”:** 5 animowanych kroków (skanowanie, owoce na wadze, torba, płatność, paragon), czytanych na głos w wybranym języku.
+- **Kasa ekspresowa:** limit produktów (torby się nie liczą) z paskiem „7 / 10” i komunikatem po przekroczeniu.
+- **Numerki do kolejki:** „Weź numerek” na ekranie startowym. Panel wzywa kolejne numery do stanowisk, a kasa pokazuje i ogłasza wezwanie.
+- **Rozpoznawanie owoców i warzyw kamerą** (zakładka „Bez kodu” → „Pokaż kamerze”, podpowiedzi „Czy to…?”). Model EfficientNet-Lite0 (ImageNet, int8, 5,4 MB) działa na tablecie bez internetu. Banany, jabłka, cytryny, ogórki i chleb kasa zna od razu. Inne produkty obsługa **pokazuje kasie**: panel obsługi → „Naucz kasę rozpoznawać owoce i warzywa”, ok. 3 sekundy na produkt. Kasa zapamiętuje wtedy wzorce.
+- **Skanuj i kupuj telefonem:** na ekranie startowym jest kod QR do strony `http://<adres kasy>:8080/m`. Klient robi telefonem zdjęcie kodu kreskowego (kasa je odczytuje), wpisuje kod albo szuka produktu. Na końcu dostaje kod `25…`, który skanuje na kasie, i produkty trafiają do koszyka.
+- **Własny sklep:** nazwa, adres na paragonie, logo (emoji albo obrazek) i kolor kasy (8 kolorów) ustawiane w panelu.
 
 ## Panel sklepu na laptopie
 
@@ -45,6 +53,27 @@ Kasa uruchamia na tablecie serwer (port 8080). Na laptopie w tej samej sieci Wi-
 | Pracownicy | własny PIN dla każdego (kierownik / kasjer) |
 | Ustawienia | nazwa kasy, kaucja, czas bezczynności, losowa kontrola, punkty, cel charytatywny, **kopia zapasowa** (pobierz / przywróć), czyszczenie historii |
 | Dziennik | kto, co i kiedy zatwierdził lub zmienił |
+
+Dodatkowo na zakładce **Na żywo**:
+- **Wszystkie kasy**: kasy w tej samej sieci Wi-Fi pojawiają się same (Android NSD). Można też dodać kasę po adresie. Dla każdej kasy widać, co się teraz dzieje, utarg dziś i sumę wszystkich kas.
+- **Numerki**: wezwanie następnego do stanowiska, ponowne wezwanie, lista czekających.
+- **Gotówka w kasecie**: banknoty i monety, odbiór utargu, uzupełnienie drobnych.
+- **Tryb dla dzieci**: portfel, nowe zadanie, album naklejek.
+
+W **Ustawieniach** są też: wygląd sklepu, funkcje kasy (gotówka, tryb dla dzieci, rozpoznawanie owoców, Skanuj i kupuj, numerki, kasa ekspresowa), powiadomienia na telefon, raport do Arkuszy Google i lista nauczonych owoców.
+
+### Powiadomienia na telefon
+
+- **Telegram:** w Telegramie napisz do `@BotFather` `/newbot`, wklej token w panelu, napisz coś do bota i kliknij „Połącz”. Kasa sama znajdzie czat.
+- **ntfy:** zainstaluj aplikację ntfy, w panelu kliknij „Losuj” przy temacie i zasubskrybuj ten temat w aplikacji.
+
+Kasa wysyła powiadomienia o wezwaniu obsługi, wstrzymaniu kasy, kończącym się towarze (raz dziennie na produkt) i podsumowaniu dnia. Token bota zostaje na tablecie; panel pokazuje tylko jego początek i koniec.
+
+### Raport dnia do Arkuszy Google
+
+W arkuszu wybierz **Rozszerzenia → Apps Script** i wklej skrypt z panelu (przycisk „Kopiuj skrypt”). Potem **Wdróż → Aplikacja internetowa** z ustawieniami „Wykonaj jako: ja” i „Dostęp: każdy”. Adres `https://script.google.com/…/exec` wklej w panelu.
+
+Kasa codziennie o wybranej godzinie dopisuje do arkusza wiersz: data, sklep, kasa, transakcje, utarg, gotówka, karta, BLIK, zwroty, kaucja, rabaty, zbiórka, najlepszy produkt i ocena. Ten sam dzień nadpisuje swój wiersz. Jeśli tablet był wieczorem wyłączony, kasa wyśle rano zaległy raport z poprzedniego dnia.
 
 Dane (produkty, zdjęcia, magazyn, sprzedaż, bony, karty podarunkowe, klienci, promocje, zamówienia, pracownicy, dziennik) są zapisywane na tablecie.
 
@@ -64,11 +93,20 @@ Dane (produkty, zdjęcia, magazyn, sprzedaż, bony, karty podarunkowe, klienci, 
 Karty podarunkowe i etykiety „krótka data” tworzy się w panelu (mają własne kody do wydruku lub pokazania kamerze).
 Pełna lista produktów: zakładka „Szukaj” na kasie albo „Produkty → Kody do testów” w panelu.
 
+## Licencje modelu
+
+`kasa/src/main/assets/produce/efficientnet_lite0_int8.tflite` to model EfficientNet-Lite0 (int8) z przykładów TensorFlow Lite
+(`download.tensorflow.org/models/tflite/task_library/image_classification/android/efficientnet_lite0_int8_2.tflite`), licencja Apache 2.0.
+Dane testowe `kasa/src/test/resources/produce_scores.json` to tylko wyniki tego modelu dla wycinków zdjęć z Open Images (bez samych zdjęć).
+
 ## Testy
 
 - `./gradlew :kasa:testDebugUnitTest --tests 'pl.mostudio.kasa.data.*'` — bez emulatora i bez Robolectric (zwykły JUnit):
   - `PricingTest`: ceny, promocje, zestawy, kupony, nagrody, bony, karty podarunkowe, zaokrąglenie, VAT i NIP;
-  - `BackOfficeTest`: zamówienia z braków, inwentaryzacja, karty podarunkowe, etykiety „krótka data”, punkty, walidacja promocji, kopia zapasowa i uzupełnianie kategorii w produktach z poprzedniej wersji.
+  - `BackOfficeTest`: zamówienia z braków, inwentaryzacja, karty podarunkowe, etykiety „krótka data”, punkty, walidacja promocji, kopia zapasowa i uzupełnianie kategorii w produktach z poprzedniej wersji;
+  - `ExtrasTest`: reszta z kasety (także gdy brakuje monet), odbiór utargu, zadania i portfel trybu dla dzieci, album naklejek, numerki, koszyk z telefonu, ustawienia ze starszych wersji, powiadomienia Telegram/ntfy i raport do arkusza (przez udawany serwer, z przekierowaniem jak w Google Apps Script);
+  - `ProduceTest`: rozpoznawanie owoców na prawdziwych wynikach modelu (wycinki zdjęć z Open Images: banany 7/8, cytryny 8/8, jabłka 5/8, ogórki 5/8, chleb 7/8; gdy kasa nie jest pewna, nic nie podpowiada), nauka nowych produktów i wygładzanie podpowiedzi.
+- `./gradlew :kasa:testDebugUnitTest --tests 'pl.mostudio.kasa.server.*'` — odczyt kodu kreskowego ze „zdjęcia” z telefonu (rozmyte, nierówno oświetlone, obrócone).
 - `./gradlew :kasa:testDebugUnitTest` — dodatkowo logika kasy w Robolectric (kaucja i bony, blokada, 18+, tryb demo, awaria, zwroty).
 
 ---

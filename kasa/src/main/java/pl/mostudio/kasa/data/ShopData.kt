@@ -23,6 +23,14 @@ class ShopData(private val dir: File) {
     val inventories = InventoryStore(File(dir, "inventories.json"))
     val invoices = InvoiceStore(File(dir, "invoices.json"))
     val ratings = RatingStore(File(dir, "ratings.json"))
+    val cash = CashDrawer(File(dir, "cash.json"))
+    val kids = KidsStore(File(dir, "kids.json"))
+    val queue = QueueStore(File(dir, "queue.json"))
+    val mobileBaskets = MobileBasketStore(File(dir, "mobile.json"))
+    val produce = ProduceStore(File(dir, "produce.json"))
+
+    /** Plik w katalogu danych kasy (np. stan wysyłek raportów). */
+    fun file(name: String) = File(dir, name)
 
     private val receiptsDir = File(dir, "receipts").apply { mkdirs() }
     private val imagesDir = File(dir, "images").apply { mkdirs() }
@@ -31,6 +39,9 @@ class ShopData(private val dir: File) {
     fun returnFile(id: Int) = File(receiptsDir, "zwrot-$id.pdf")
     fun invoiceFile(id: Int) = File(receiptsDir, "faktura-$id.pdf")
     fun imageFile(code: String) = File(imagesDir, code.filter { it.isLetterOrDigit() } + ".jpg")
+
+    /** Logo sklepu wgrane w panelu (zamiast emoji). */
+    val logoFile: File get() = File(imagesDir, "sklepLogo.jpg")
 
     // ------------------------------------------------------------ Produkty
 
@@ -211,6 +222,7 @@ class ShopData(private val dir: File) {
         "products.json", "vouchers.json", "vouchers.next", "employees.json", "settings.json", "audit.jsonl",
         "sales.jsonl", "returns.jsonl", "promotions.json", "customers.json", "giftcards.json", "labels.json",
         "labels.next", "orders.json", "inventories.json", "invoices.json", "ratings.json",
+        "cash.json", "kids.json", "queue.json", "mobile.json", "outbox.json", "produce.json",
     )
 
     /** Cała pamięć kasy w jednym pliku JSON (ze zdjęciami produktów). */
@@ -253,6 +265,7 @@ class ShopData(private val dir: File) {
         products.load(); vouchers.load(); employees.load(); settings.load(); audit.load(); sales.load()
         promotions.load(); customers.load(); giftCards.load(); labels.load(); orders.load()
         inventories.load(); invoices.load(); ratings.load()
+        cash.load(); kids.load(); queue.load(); mobileBaskets.load(); produce.load()
     }
 
     companion object {

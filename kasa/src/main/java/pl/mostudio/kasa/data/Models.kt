@@ -267,6 +267,10 @@ enum class PaymentMethod(val label: String, val emoji: String, val selectable: B
     Card("Karta płatnicza", "💳"),
     Blik("BLIK", "📱"),
     Phone("Telefon / zegarek", "⌚"),
+    /** Gotówka na niby: banknoty i monety na ekranie, kasa wydaje resztę. */
+    Cash("Gotówka", "💵", selectable = false),
+    /** Portfel z kieszonkowym w trybie dla dzieci. */
+    Wallet("Portfel", "👛", selectable = false),
     Demo("Bez płatności (demo)", "🧪", selectable = false),
     VoucherOnly("Bon / karta podarunkowa", "🎫", selectable = false),
 }
@@ -294,7 +298,93 @@ data class Settings(
     val charityName: String = "Schronisko dla zwierząt",
     val pointsPerZloty: Int = 1,
     val kioskName: String = "Kasa 1",
+    // ---- Własny sklep: nazwa, adres na paragonie, logo i kolor
+    val storeName: String = DefaultCatalog.STORE_NAME,
+    val storeAddress: String = DefaultCatalog.STORE_ADDRESS,
+    val storeLogo: String = "🛒",
+    val storeColor: String = "teal",
+    // ---- Płatności i tryby kasy
+    /** Gotówka na niby (banknoty i monety na ekranie). */
+    val cashEnabled: Boolean = true,
+    /** Kasa ekspresowa: najwyżej tyle produktów (0 = zwykła kasa). */
+    val expressLimit: Int = 0,
+    /** Numerki do kolejki na ekranie powitalnym. */
+    val queueEnabled: Boolean = false,
+    val queuePrefix: String = "A",
+    /** Tryb dla dzieci: zadania, portfel i naklejki. */
+    val kidsMode: Boolean = false,
+    /** Rozpoznawanie owoców i warzyw kamerą w zakładce „Bez kodu”. */
+    val produceCamera: Boolean = true,
+    /** „Skanuj i kupuj” telefonem klienta. */
+    val mobileEnabled: Boolean = true,
+    // ---- Powiadomienia na telefon i raport do Arkuszy Google
+    /** "" (wyłączone), "telegram" albo "ntfy". */
+    val notifyService: String = "",
+    val telegramToken: String = "",
+    val telegramChatId: String = "",
+    val ntfyTopic: String = "",
+    val notifyHelp: Boolean = true,
+    val notifyLowStock: Boolean = true,
+    val notifyDaily: Boolean = true,
+    /** Adres aplikacji internetowej Google Apps Script podpiętej do arkusza. */
+    val sheetsUrl: String = "",
+    /** O której godzinie wysłać raport dnia. */
+    val reportHour: Int = 21,
 )
+
+/** Ustawienia w pliku JSON — brakujące pola biorą wartości domyślne (starsze wersje kasy). */
+fun Settings.toJson(): org.json.JSONObject = org.json.JSONObject().apply {
+    put("demoMode", demoMode); put("voiceEnabled", voiceEnabled); put("outOfOrder", outOfOrder)
+    put("outOfOrderMessage", outOfOrderMessage); put("depositRate", depositRate)
+    put("lockAfterUnknown", lockAfterUnknown); put("inactivitySeconds", inactivitySeconds)
+    put("randomCheckEvery", randomCheckEvery); put("charityEnabled", charityEnabled)
+    put("charityName", charityName); put("pointsPerZloty", pointsPerZloty); put("kioskName", kioskName)
+    put("storeName", storeName); put("storeAddress", storeAddress); put("storeLogo", storeLogo); put("storeColor", storeColor)
+    put("cashEnabled", cashEnabled); put("expressLimit", expressLimit); put("queueEnabled", queueEnabled)
+    put("queuePrefix", queuePrefix); put("kidsMode", kidsMode); put("produceCamera", produceCamera)
+    put("mobileEnabled", mobileEnabled); put("notifyService", notifyService); put("telegramToken", telegramToken)
+    put("telegramChatId", telegramChatId); put("ntfyTopic", ntfyTopic); put("notifyHelp", notifyHelp)
+    put("notifyLowStock", notifyLowStock); put("notifyDaily", notifyDaily); put("sheetsUrl", sheetsUrl)
+    put("reportHour", reportHour)
+}
+
+fun settingsFromJson(o: org.json.JSONObject): Settings {
+    val d = Settings()
+    return Settings(
+        demoMode = o.optBoolean("demoMode", d.demoMode),
+        voiceEnabled = o.optBoolean("voiceEnabled", d.voiceEnabled),
+        outOfOrder = o.optBoolean("outOfOrder", d.outOfOrder),
+        outOfOrderMessage = o.optString("outOfOrderMessage", d.outOfOrderMessage),
+        depositRate = o.optInt("depositRate", d.depositRate),
+        lockAfterUnknown = o.optInt("lockAfterUnknown", d.lockAfterUnknown),
+        inactivitySeconds = o.optInt("inactivitySeconds", d.inactivitySeconds),
+        randomCheckEvery = o.optInt("randomCheckEvery", d.randomCheckEvery),
+        charityEnabled = o.optBoolean("charityEnabled", d.charityEnabled),
+        charityName = o.optString("charityName", d.charityName),
+        pointsPerZloty = o.optInt("pointsPerZloty", d.pointsPerZloty),
+        kioskName = o.optString("kioskName", d.kioskName),
+        storeName = o.optString("storeName", d.storeName).ifBlank { d.storeName },
+        storeAddress = o.optString("storeAddress", d.storeAddress),
+        storeLogo = o.optString("storeLogo", d.storeLogo).ifBlank { d.storeLogo },
+        storeColor = o.optString("storeColor", d.storeColor),
+        cashEnabled = o.optBoolean("cashEnabled", d.cashEnabled),
+        expressLimit = o.optInt("expressLimit", d.expressLimit),
+        queueEnabled = o.optBoolean("queueEnabled", d.queueEnabled),
+        queuePrefix = o.optString("queuePrefix", d.queuePrefix).ifBlank { d.queuePrefix },
+        kidsMode = o.optBoolean("kidsMode", d.kidsMode),
+        produceCamera = o.optBoolean("produceCamera", d.produceCamera),
+        mobileEnabled = o.optBoolean("mobileEnabled", d.mobileEnabled),
+        notifyService = o.optString("notifyService", d.notifyService),
+        telegramToken = o.optString("telegramToken", d.telegramToken),
+        telegramChatId = o.optString("telegramChatId", d.telegramChatId),
+        ntfyTopic = o.optString("ntfyTopic", d.ntfyTopic),
+        notifyHelp = o.optBoolean("notifyHelp", d.notifyHelp),
+        notifyLowStock = o.optBoolean("notifyLowStock", d.notifyLowStock),
+        notifyDaily = o.optBoolean("notifyDaily", d.notifyDaily),
+        sheetsUrl = o.optString("sheetsUrl", d.sheetsUrl),
+        reportHour = o.optInt("reportHour", d.reportHour),
+    )
+}
 
 enum class OrderStatus(val label: String) { Draft("Szkic"), Ordered("Zamówione"), Received("Przyjęte") }
 

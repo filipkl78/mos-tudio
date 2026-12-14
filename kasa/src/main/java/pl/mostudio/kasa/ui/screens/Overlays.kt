@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import pl.mostudio.kasa.data.DefaultCatalog
 import pl.mostudio.kasa.ui.KasaViewModel
 import pl.mostudio.kasa.ui.StaffAction
 import pl.mostudio.kasa.ui.i18n.S
@@ -78,7 +77,7 @@ fun OutOfOrderScreen(vm: KasaViewModel) {
             Text(S.OutOther.t(), style = MaterialTheme.typography.titleLarge, color = Color.White, textAlign = TextAlign.Center)
         }
         Text(
-            DefaultCatalog.STORE_NAME + " · " + vm.settings.kioskName,
+            vm.settings.storeName + " · " + vm.settings.kioskName,
             color = Color.White.copy(alpha = 0.6f),
             modifier = Modifier
                 .align(Alignment.BottomCenter)

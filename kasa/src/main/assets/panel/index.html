@@ -79,9 +79,51 @@
             <label class="switch-row"><span><b>🚧 Tryb awarii</b><small>Kasa pokazuje „chwilowo nieczynna”.</small></span><input type="checkbox" id="setOut"></label>
             <input id="outMsg" placeholder="Komunikat dla klientów przy awarii (opcjonalnie)" style="width:100%;margin-top:6px">
           </section>
+
+          <section class="card" id="queueCard" hidden>
+            <h3>🎫 Numerki <span class="muted" id="queueInfo" style="font-weight:400"></span></h3>
+            <div class="queue-now">Teraz: <b id="queueLast">—</b></div>
+            <div class="controls">
+              <label class="inline">Stanowisko <select id="queueCounter"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+              <button class="primary" id="queueCallBtn">📣 Wezwij następny</button>
+              <button class="ghost" id="queueRecallBtn">🔁 Wezwij ponownie</button>
+              <button class="ghost mgr" id="queueClearBtn">Wyczyść</button>
+            </div>
+            <div id="queueWaiting" class="muted"></div>
+          </section>
+
+          <section class="card">
+            <h3>💵 Gotówka w kasecie <span id="cashTotal" class="pill"></span></h3>
+            <p class="muted" style="margin-top:-6px">Pieniądze na niby: klient wrzuca banknoty i monety na ekranie, kasa wydaje resztę z kasety.</p>
+            <div id="cashPieces" class="pieces"></div>
+            <div class="controls mgr">
+              <button class="ghost" id="cashCollectBtn">📤 Odbierz utarg</button>
+              <button class="ghost" id="cashRefillBtn">🪙 Uzupełnij drobne</button>
+            </div>
+          </section>
+
+          <section class="card" id="kidsCard" hidden>
+            <h3>🧸 Tryb dla dzieci</h3>
+            <div id="kidsInfo"></div>
+            <div class="controls">
+              <label class="inline">Portfel (zł) <input id="kidsWalletInput" inputmode="decimal" style="width:90px"></label>
+              <button class="primary" id="kidsWalletBtn">Ustaw</button>
+              <button class="ghost" id="kidsTaskBtn">🔄 Nowe zadanie</button>
+              <button class="ghost mgr" id="kidsAlbumBtn">Wyczyść album</button>
+            </div>
+          </section>
         </div>
 
         <div class="stack">
+          <section class="card" id="kiosksCard">
+            <h3>🖥 Wszystkie kasy <span class="muted" id="kiosksSum" style="font-weight:400"></span></h3>
+            <table><thead><tr><th>Kasa</th><th>Teraz</th><th class="r">Dziś</th><th></th></tr></thead><tbody id="kiosksRows"></tbody></table>
+            <form id="kioskAddForm" class="controls" style="margin-top:8px">
+              <input id="kioskAddInput" placeholder="Adres innej kasy, np. 192.168.1.31" style="flex:1">
+              <button class="ghost">➕ Dodaj kasę</button>
+            </form>
+            <p class="muted small">Kasy w tej samej sieci Wi-Fi pojawiają się same. Jeśli router je blokuje, wpisz adres z ekranu startowego tamtej kasy.</p>
+          </section>
           <div class="kpis">
             <div class="kpi main"><div class="k">Utarg dziś</div><div class="v" id="kRevenue">–</div><small id="kNet"></small></div>
             <div class="kpi"><div class="k">Transakcje dziś</div><div class="v" id="kCount">–</div><small id="kDemo"></small></div>
@@ -291,6 +333,100 @@
           <h2 style="margin-top:24px">Historia</h2>
           <p class="muted" style="margin-top:-6px">Po testach możesz wyczyścić sprzedaż, zwroty, bony, faktury i oceny. Produkty, stany, klienci i promocje zostają.</p>
           <button class="ghost mgr" id="clearSalesBtn">🗑 Wyczyść historię sprzedaży</button>
+        </section>
+      </div>
+
+      <div class="grid2" style="margin-top:18px">
+        <section class="card">
+          <h2>🏪 Wygląd sklepu</h2>
+          <form class="form" id="brandForm">
+            <div class="grid2">
+              <label>Nazwa sklepu<input name="storeName" maxlength="40"></label>
+              <label>Logo (emoji)<input name="storeLogo" maxlength="8" placeholder="🛒"></label>
+            </div>
+            <label>Adres na paragonie<input name="storeAddress" maxlength="80"></label>
+            <div class="label-like">Kolor kasy</div>
+            <div id="colorChoices" class="colors"></div>
+            <div class="brand-preview" id="brandPreview"></div>
+            <div class="actions"><button class="primary mgr">Zapisz wygląd</button></div>
+          </form>
+          <div class="toolbar mgr" style="margin-top:10px">
+            <label class="btn" style="cursor:pointer">🖼 Wgraj logo (obrazek)<input type="file" id="logoFile" accept="image/*" hidden></label>
+            <button class="ghost" id="logoRemoveBtn">Usuń obrazek</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>⚙️ Funkcje kasy</h2>
+          <form class="form" id="featuresForm">
+            <label class="switch-row"><span><b>💵 Gotówka na niby</b><small>Banknoty i monety na ekranie, kasa wydaje resztę.</small></span><input type="checkbox" name="cashEnabled"></label>
+            <label class="switch-row"><span><b>🧸 Tryb dla dzieci</b><small>Zadania zakupowe, portfel z kieszonkowym i album naklejek.</small></span><input type="checkbox" name="kidsMode"></label>
+            <label class="switch-row"><span><b>🍎 Rozpoznawanie owoców kamerą</b><small>W zakładce „Bez kodu” kasa podpowiada „Czy to…?”.</small></span><input type="checkbox" name="produceCamera"></label>
+            <label class="switch-row"><span><b>📱 Skanuj i kupuj telefonem</b><small>Klient skanuje kod QR z ekranu startowego i zbiera produkty w telefonie.</small></span><input type="checkbox" name="mobileEnabled"></label>
+            <label class="switch-row"><span><b>🎫 Numerki do kolejki</b><small>Przycisk „Weź numerek” na kasie, wzywanie z panelu.</small></span><input type="checkbox" name="queueEnabled"></label>
+            <div class="grid2">
+              <label>Litera numerków<input name="queuePrefix" maxlength="3" placeholder="A"></label>
+              <label>Kasa ekspresowa: do ilu produktów (0 = wył.)<input name="expressLimit" inputmode="numeric"></label>
+            </div>
+            <div class="actions"><button class="primary mgr">Zapisz funkcje</button></div>
+          </form>
+          <p class="muted small" id="mobileLink"></p>
+        </section>
+
+        <section class="card">
+          <h2>📲 Powiadomienia na telefon</h2>
+          <p class="muted" style="margin-top:-6px">Kasa napisze do Ciebie, gdy klient woła obsługę, kończy się towar albo po zamknięciu dnia.</p>
+          <form class="form" id="notifyForm">
+            <label>Sposób<select name="notifyService">
+              <option value="">Wyłączone</option>
+              <option value="telegram">Telegram (bot)</option>
+              <option value="ntfy">ntfy (aplikacja na telefon, bez konta)</option>
+            </select></label>
+            <div id="tgBox">
+              <ol class="steps">
+                <li>W Telegramie napisz do <b>@BotFather</b>: <code>/newbot</code>, nadaj nazwę i skopiuj <b>token</b>.</li>
+                <li>Wklej token poniżej, potem napisz cokolwiek do swojego nowego bota.</li>
+                <li>Kliknij „Połącz” — kasa sama znajdzie czat.</li>
+              </ol>
+              <label>Token bota<input name="telegramToken" type="password" autocomplete="off" placeholder="123456789:AA…"></label>
+              <div class="controls"><button type="button" class="ghost mgr" id="tgFindBtn">🔗 Połącz (znajdź czat)</button><span class="muted" id="tgChat"></span></div>
+            </div>
+            <div id="ntfyBox">
+              <ol class="steps">
+                <li>Zainstaluj na telefonie darmową aplikację <b>ntfy</b>.</li>
+                <li>Dodaj w niej subskrypcję tematu wpisanego poniżej (temat działa jak hasło — nie udostępniaj go).</li>
+              </ol>
+              <div class="controls"><input name="ntfyTopic" placeholder="np. kasa-7f3k9q" style="flex:1"><button type="button" class="ghost" id="ntfyRandomBtn">🎲 Losuj</button></div>
+            </div>
+            <label class="check"><input type="checkbox" name="notifyHelp"> Wezwanie obsługi i blokada kasy</label>
+            <label class="check"><input type="checkbox" name="notifyLowStock"> Kończy się towar</label>
+            <label class="check"><input type="checkbox" name="notifyDaily"> Podsumowanie dnia</label>
+            <div class="actions"><button class="primary mgr">Zapisz</button><button type="button" class="ghost" id="testPhoneBtn">📨 Wyślij test</button></div>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>📊 Raport dnia do Arkuszy Google</h2>
+          <p class="muted" style="margin-top:-6px">Codziennie o wybranej godzinie kasa dopisze do arkusza wiersz: data, transakcje, utarg, gotówka, karta, BLIK, zwroty, najlepszy produkt.</p>
+          <ol class="steps">
+            <li>Otwórz arkusz w Google, wybierz <b>Rozszerzenia → Apps Script</b>.</li>
+            <li>Wklej skrypt <button type="button" class="small" id="copyScriptBtn">📋 Kopiuj skrypt</button> i zapisz.</li>
+            <li><b>Wdróż → Nowe wdrożenie → Aplikacja internetowa</b>: „Wykonaj jako: ja”, „Dostęp: każdy”. Skopiuj adres <code>https://script.google.com/…/exec</code>.</li>
+            <li>Wklej adres poniżej. Tablet musi mieć internet.</li>
+          </ol>
+          <form class="form" id="sheetsForm">
+            <label>Adres aplikacji Apps Script<input name="sheetsUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
+            <label>Godzina raportu (0–23)<input name="reportHour" inputmode="numeric" style="max-width:120px"></label>
+            <div class="actions"><button class="primary mgr">Zapisz</button><button type="button" class="ghost" id="sendReportBtn">📤 Wyślij raport z dziś</button></div>
+          </form>
+          <p class="muted small" id="outboxLast"></p>
+          <pre id="sheetsScript" hidden></pre>
+        </section>
+
+        <section class="card">
+          <h2>🍎 Rozpoznawanie owoców i warzyw</h2>
+          <p class="muted" style="margin-top:-6px">Banany, jabłka, cytryny, ogórki i chleb kasa zna od razu. Pozostałe produkty pokaż jej: na kasie <b>Wezwij obsługę → PIN → Naucz kasę rozpoznawać owoce i warzywa</b>.</p>
+          <table><thead><tr><th>Produkt</th><th>Jak rozpoznaje</th><th></th></tr></thead><tbody id="produceRows"></tbody></table>
         </section>
       </div>
     </section>
