@@ -110,6 +110,68 @@ Dane (produkty, zdjęcia, magazyn, sprzedaż, bony, karty podarunkowe, klienci, 
 Karty podarunkowe i etykiety „krótka data” tworzy się w panelu (mają własne kody do wydruku lub pokazania kamerze).
 Pełna lista produktów: zakładka „Szukaj” na kasie albo „Produkty → Kody do testów” w panelu.
 
+## Nowy wygląd
+
+Płaski wygląd jak w prawdziwych kasach: jednolite kolory, bez gradientów, cienkie ikony liniowe zamiast emoji w przyciskach,
+czcionka IBM Plex Sans (ceny cyframi o stałej szerokości) i IBM Plex Mono na paragonie. Emoji zostały tam, gdzie pasują:
+tryb dla dzieci (naklejki, żarty), świąteczne powitania, przepisy i wiadomości Telegram. Panel ma też tryb ciemny i wyszukiwarkę (Ctrl+K).
+
+## Funkcje dodane w tej wersji
+
+Większość da się włączyć, wyłączyć albo ustawić w panelu: **Ustawienia → Więcej ustawień** (grupy Zakupy, Ekran, Płatności,
+Kasa pracownika, Lojalność, Powiadomienia, Panel, Dzieci).
+
+**Zakupy na kasie**
+- sprawdzanie ceny i salda karty podarunkowej bez zaczynania zakupów; cena za kg / l / szt. przy produktach;
+- karta produktu: alergeny, miejsce na półce, stan, stawka VAT, tańszy zamiennik w przeliczeniu na kg/l, „Inna cena na półce?” (zadanie dla obsługi i powiadomienie);
+- „Moje alergeny” na karcie klienta i ostrzeżenie przy skanowaniu; budżet zakupów z ostrzeżeniem; cofnięcie ostatniego produktu (15 s);
+- ostrzeżenie o podwójnym zeskanowaniu; szybkie kafelki popularnych produktów bez kodu; listy zakupów z telefonu odhaczane na kasie;
+- przywrócenie przerwanego koszyka (do 2 godzin); podpowiedzi: „Weź jeszcze 2 — 3 za 2”, brakujący produkt zestawu, „Brakuje X zł do rabatu”;
+- pomysł na danie z koszyka (🥞 naleśniki, 🥪 kanapki…); „Mam swoją torbę 🌱” z punktami; torba gratis od ustalonej kwoty;
+- przypomnienie o karcie klienta przed płatnością; ostrzeżenie „Zamykamy za 15 min”.
+
+**Płatność i paragon**
+- płatność dzielona (część kartą, część gotówką itd.), PIN przy kwocie ponad limit zbliżeniowy, płatność kodem QR z telefonu (symulowana);
+- sprzedaż kart podarunkowych na kasie, bon na resztę zamiast drobnych, wybór: paragon papierowy / e-paragon / bez wydruku;
+- kod kreskowy paragonu (szybki zwrot), podgląd paragonu przed zapłatą, przelicznik na euro dla turystów.
+
+**Klienci i lojalność**
+- poziomy karty Brąz / Srebro / Złoto z mnożnikiem punktów; podwójne punkty w wybrane dni; rabat urodzinowy;
+- pieczątki (co 10. kawa gratis), kody rabatowe do wpisania (np. LATO10), kupony imienne z panelu;
+- zdrapka i losy na loterię przy większych zakupach; nagroda 🎉 dla co N-tego klienta;
+- historia ostatnich zakupów z przyciskiem „Dodaj ponownie”, ulubione produkty, „W tym roku zaoszczędziłeś…”.
+
+**Ekran i dostępność**
+- wygaszacz z promocjami, przygaszenie i ekran „Zamknięte” poza godzinami otwarcia, pasek z komunikatami, produkt tygodnia;
+- duży tekst, wysoki kontrast, tryb „nisko” (dla wózka i dzieci), wolniejszy głos, „Powtórz”, cisza nocna bez komunikatów głosowych;
+- wiadomość z panelu na ekranie kasy, wyświetlacz klienta (`/ekran`), tryb czyszczenia ekranu, blokada aplikacji na tablecie (PIN ekranu);
+- świąteczne powitania (🎄 grudzień, 🎃 Halloween, 🎒 wrzesień…).
+
+**Kasa pracownika**
+- zmiana ceny i rabat na pozycję lub cały paragon (z zatwierdzeniem kierownika powyżej limitu), tryb szkoleniowy;
+- zawieszenie i przywołanie paragonu, wpłaty i wypłaty KP/KW, otwarcie i zamknięcie zmiany z liczeniem gotówki, raport zmiany;
+- kopia ostatniego paragonu, unieważnienie paragonu, alarm przy wielu stornach, skróty klawiszowe czytnika/klawiatury.
+
+**Dzieci**
+- ceny zaokrąglone do pełnych złotych, gry („ile reszty?”, „co jest tańsze?”), kieszonkowe co tydzień, żart na koniec zakupów 😄.
+
+**Panel na laptopie**
+- **Magazyn**: daty ważności partii, odpisy strat, karta magazynowa produktu, plan zmian cen na dzień, zmiana cen wielu produktów naraz, kopiowanie produktu;
+- **Analizy**: tydzień do tygodnia, godziny szczytu, działy, średni koszyk, marża, kasjerzy, straty, ABC, produkty bez ruchu, prognoza;
+- **Biuro**: cel dnia, zadania (także automatyczne od kasy), zeszyt zmiany, diagnostyka tabletu, dziennik błędów, kopie zapasowe co dzień, podgląd ekranu kasy,
+  grafik pracy z drukiem, dostawcy z telefonem i e-mailem, urodziny klientów w tym tygodniu;
+- **Promocje**: próg kwotowy, kody rabatowe, kupony imienne, losowanie loterii, gazetka, pieniądze do zabawy, dyplom i lista obrazkowa do druku;
+- logowanie z blokadą po 5 błędnych PIN-ach, automatyczne wylogowanie.
+
+**Telegram** (bot kierownika): `/cena`, `/zmien`, `/stan`, `/blokuj`, `/odblokuj`, `/kasa`, `/tydzien`, `/grafik`, `/zadania`, `/notatka`,
+`/terminy`, `/dostawcy`, `/top`, `/klienci`; powiadomienia o dużych zakupach, wielu stornach, kończących się datach, słabej baterii,
+celu dnia, niskiej ocenie zakupów i długiej kolejce.
+
+## Licencje
+
+- Ikony: [Lucide](https://lucide.dev) (licencja ISC), część piktogramów produktów narysowana do tej aplikacji.
+- Czcionki: IBM Plex Sans i IBM Plex Mono (SIL Open Font License 1.1, plik `kasa/src/main/assets/fonts/OFL-IBM-Plex.txt`).
+
 ## Licencje modelu
 
 `kasa/src/main/assets/produce/efficientnet_lite0_int8.tflite` to model EfficientNet-Lite0 (int8) z przykładów TensorFlow Lite
@@ -123,6 +185,7 @@ Dane testowe `kasa/src/test/resources/produce_scores.json` to tylko wyniki tego 
   - `BackOfficeTest`: zamówienia z braków, inwentaryzacja, karty podarunkowe, etykiety „krótka data”, punkty, walidacja promocji, kopia zapasowa i uzupełnianie kategorii w produktach z poprzedniej wersji;
   - `ExtrasTest` (także Telegram: przycisk „Zamów towar”, polecenia, obcy czat i stare wiadomości): reszta z kasety (także gdy brakuje monet), odbiór utargu, zadania i portfel trybu dla dzieci, album naklejek, numerki, koszyk z telefonu, ustawienia ze starszych wersji, powiadomienia Telegram/ntfy i raport do arkusza (przez udawany serwer, z przekierowaniem jak w Google Apps Script);
   - `CashierTest`: kasa pracownika — ilość i kwota z klawiatury, banknoty do kasety i reszta, cashback, numer i nazwisko kasjera, raport dobowy, zapis kasjera i cashbacku na paragonie, tryb kasy w ustawieniach;
+  - `FeaturesTest`, `SuggestionsTest`, `FunTest`: ustawienia, ceny za kg, alergeny, progi, poziomy karty, urodziny, pieczątki, kupony, loteria, magazyn i daty ważności, plan cen, biuro, kasa pracownika (zmiana, KP/KW, zawieszone paragony), listy zakupów, gry dla dzieci, podpowiedzi, cisza nocna, grafik, dostawcy, przelicznik euro, przepisy, święta, godzina zamknięcia i polecenia Telegrama;
   - `ProduceTest`: rozpoznawanie owoców na prawdziwych wynikach modelu (wycinki zdjęć z Open Images: banany 7/8, cytryny 8/8, jabłka 5/8, ogórki 5/8, chleb 7/8; gdy kasa nie jest pewna, nic nie podpowiada), nauka nowych produktów i wygładzanie podpowiedzi.
 - `./gradlew :kasa:testDebugUnitTest --tests 'pl.mostudio.kasa.server.*'` — odczyt kodu kreskowego ze „zdjęcia” z telefonu (rozmyte, nierówno oświetlone, obrócone).
 - `./gradlew :kasa:testDebugUnitTest` — dodatkowo logika kasy w Robolectric (kaucja i bony, blokada, 18+, tryb demo, awaria, zwroty).
