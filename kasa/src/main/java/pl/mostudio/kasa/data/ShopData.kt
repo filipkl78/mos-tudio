@@ -29,6 +29,29 @@ class ShopData(private val dir: File) {
     val mobileBaskets = MobileBasketStore(File(dir, "mobile.json"))
     val produce = ProduceStore(File(dir, "produce.json"))
 
+    // ---- Nowe funkcje: kupony z kasy, loteria, magazyn, biuro, kasa pracownika, listy zakupów
+    val issuedCoupons = CouponStore(File(dir, "coupons.json"))
+    val lottery = LotteryStore(File(dir, "lottery.json"))
+    val batches = BatchStore(File(dir, "batches.json"))
+    val moves = StockMoveLog(File(dir, "moves.jsonl"))
+    val priceLog = PriceLog(File(dir, "prices.jsonl"))
+    val writeOffs = WriteOffStore(File(dir, "writeoffs.json"))
+    val scheduledPrices = ScheduledPriceStore(File(dir, "scheduled-prices.json"))
+    val notes = NoteStore(File(dir, "notes.json"))
+    val tasks = TaskStore(File(dir, "tasks.json"))
+    val parked = ParkedStore(File(dir, "parked.json"))
+    val cashMoves = CashMoveStore(File(dir, "cash-moves.json"))
+    val shifts = ShiftStore(File(dir, "shifts.json"))
+    val voids = VoidLog(File(dir, "voids.jsonl"))
+    val shoppingLists = ShoppingListStore(File(dir, "lists.json"))
+    val crashLog = CrashLog(File(dir, "crash.log"))
+
+    /** Bieżący koszyk (przywracany po ponownym uruchomieniu kasy). */
+    val basketFile: File get() = File(dir, "current-basket.json")
+
+    /** Automatyczne kopie zapasowe (7 ostatnich dni). */
+    val backupsDir: File get() = File(dir, "backups")
+
     /** Plik w katalogu danych kasy (np. stan wysyłek raportów). */
     fun file(name: String) = File(dir, name)
 
@@ -65,13 +88,86 @@ class ShopData(private val dir: File) {
         if (oldCode != newCode && f.exists()) f.renameTo(imageFile(newCode))
     }
 
-    fun receiveDelivery(code: String, amount: Double, note: String, who: Employee): String? {
+    fun receiveDelivery(code: String, amount: Double, note: String, who: Employee, expiry: String? = null): String? {
         val p = products.find(code) ?: return "Nie ma produktu o kodzie $code"
         if (amount <= 0) return "Podaj ilość większą od zera"
+        val exp = expiry?.trim()?.takeIf { it.isNotEmpty() }
+        if (exp != null && Dates.parseDay(exp) == null) return "Nieprawidłowa data ważności"
+        val now = System.currentTimeMillis()
         products.adjustStocks(mapOf(p.code to amount))
+        if (exp != null) batches.add(p.code, amount, exp, now)
+        moves.add(StockMove(now, p.code, amount, "Dostawa", listOfNotNull(note.takeIf { it.isNotBlank() }, exp?.let { "ważne do $it" }).joinToString(", "), who.name))
         audit.add(who.name, "Przyjęto dostawę: ${p.name} +${formatAmount(amount, p.isWeighed)}" +
-            (if (note.isNotBlank()) " ($note)" else ""), "panel")
+            (if (note.isNotBlank()) " ($note)" else "") + (exp?.let { ", ważne do $it" } ?: ""), "panel")
         return null
+    }
+
+    // ------------------------------------------------------------ Straty, ceny, kopie produktów
+
+    /** Odpis straty: towar schodzi ze stanu, a strata (po cenie zakupu albo sprzedaży) trafia do raportu. */
+    fun writeOff(code: String, amount: Double, reason: String, who: Employee): Result<WriteOff> {
+        val p = products.find(code) ?: return Result.failure(IllegalArgumentException("Nie ma produktu o kodzie $code"))
+        if (amount <= 0 || (!p.isWeighed && amount != Math.floor(amount))) {
+            return Result.failure(IllegalArgumentException(if (p.isWeighed) "Podaj wagę w kg" else "Podaj liczbę sztuk"))
+        }
+        val r = reason.trim().ifBlank { "Inny" }
+        val now = System.currentTimeMillis()
+        val value = ((p.purchasePrice ?: p.price) * amount).roundToInt()
+        products.adjustStocks(mapOf(p.code to -amount))
+        val w = writeOffs.add(WriteOff(0, now, p.code, p.name, round3(amount), p.isWeighed, r, value, who.name))
+        moves.add(StockMove(now, p.code, -amount, "Odpis", r, who.name))
+        audit.add(who.name, "Odpis straty: ${p.name} −${formatAmount(amount, p.isWeighed)} ($r, ${formatPrice(value)})", "panel")
+        return Result.success(w)
+    }
+
+    /** Zmiana ceny z zapisem w historii cen. Zwraca błąd albo null. */
+    fun setPrice(code: String, price: Grosze, who: String, source: String): String? {
+        val p = products.find(code) ?: return "Nie ma produktu o kodzie $code"
+        if (price !in 1..10_000_000) return "Nieprawidłowa cena"
+        if (p.price == price) return null
+        val loyalty = p.loyaltyPrice?.takeIf { it < price }
+        products.upsert(p.copy(price = price, loyaltyPrice = loyalty), p.code)?.let { return it }
+        priceLog.add(PriceChange(System.currentTimeMillis(), p.code, p.price, price, who, source))
+        audit.add(who, "Zmiana ceny: ${p.name} ${formatPrice(p.price)} → ${formatPrice(price)}", source)
+        return null
+    }
+
+    /** Zaplanowane zmiany cen, których dzień już nadszedł. Zwraca opisy wprowadzonych zmian. */
+    fun applyScheduledPrices(now: Long): List<String> {
+        val done = mutableListOf<String>()
+        scheduledPrices.due(Dates.dayKey(now)).forEach { s ->
+            val p = products.find(s.code)
+            if (p != null && setPrice(p.code, s.price, s.createdBy.ifBlank { "Kasa" }, "plan") == null) {
+                done += "${p.name}: ${formatPrice(s.price)}"
+            }
+            scheduledPrices.markApplied(s.id, now)
+        }
+        return done
+    }
+
+    /** Masowa zmiana cen w kategorii o [percent] %. Zwraca liczbę zmienionych produktów albo błąd. */
+    fun bulkPrice(category: String, percent: Int, nines: Boolean, who: Employee): Result<Int> {
+        if (percent == 0 || percent !in -90..200) return Result.failure(IllegalArgumentException("Zmiana: od −90% do +200% (bez zera)"))
+        val list = products.all.filter { category.isBlank() || it.category == category }
+        if (list.isEmpty()) return Result.failure(IllegalArgumentException("W tej kategorii nie ma produktów"))
+        var changed = 0
+        list.forEach { p ->
+            val np = Warehouse.changedPrice(p.price, percent, nines)
+            if (np != p.price && setPrice(p.code, np, who.name, "panel") == null) changed++
+        }
+        audit.add(who.name, "Masowa zmiana cen ${if (percent > 0) "+" else ""}$percent%: ${category.ifBlank { "wszystkie" }} ($changed produktów)", "panel")
+        return Result.success(changed)
+    }
+
+    /** Kopia produktu pod nowym kodem (bez stanu i zdjęcia). */
+    fun duplicateProduct(code: String, newCode: String, who: Employee): Result<Product> {
+        val p = products.find(code) ?: return Result.failure(IllegalArgumentException("Nie ma produktu o kodzie $code"))
+        val c = newCode.trim()
+        if (c.isEmpty()) return Result.failure(IllegalArgumentException("Podaj kod nowego produktu"))
+        val copy = p.copy(code = c, name = p.name + " (kopia)", stock = 0.0, imageVersion = 0)
+        products.upsert(copy, null)?.let { return Result.failure(IllegalArgumentException(it)) }
+        audit.add(who.name, "Skopiowano produkt: ${p.name} → kod $c", "panel")
+        return Result.success(copy)
     }
 
     // ------------------------------------------------------------ Zwroty i faktury
@@ -180,7 +276,9 @@ class ShopData(private val dir: File) {
         val o = orders.find(id) ?: return "Nie ma zamówienia nr $id"
         if (o.status == OrderStatus.Received) return "To zamówienie zostało już przyjęte"
         products.adjustStocks(o.lines.groupBy { it.code }.mapValues { (_, l) -> l.sumOf { it.quantity } })
-        orders.put(o.copy(status = OrderStatus.Received, receivedAt = System.currentTimeMillis()))
+        val now = System.currentTimeMillis()
+        o.lines.forEach { moves.add(StockMove(now, it.code, it.quantity, "Dostawa", "zamówienie nr $id (${o.supplier})", who.name)) }
+        orders.put(o.copy(status = OrderStatus.Received, receivedAt = now))
         audit.add(who.name, "Przyjęto dostawę z zamówienia nr $id (${o.supplier}): ${o.lines.size} pozycji", "panel")
         return null
     }
@@ -202,6 +300,10 @@ class ShopData(private val dir: File) {
         }.sortedBy { it.name }
         products.setStocks(lines.associate { it.code to it.counted })
         val record = inventories.add(who.name, lines)
+        val now = System.currentTimeMillis()
+        lines.filter { abs(it.counted - it.before) > 1e-9 }.forEach {
+            moves.add(StockMove(now, it.code, round3(it.counted - it.before), "Inwentaryzacja", "nr ${record.id}", who.name))
+        }
         val diffs = lines.count { abs(it.counted - it.before) > 1e-9 }
         audit.add(who.name, "Inwentaryzacja nr ${record.id}: ${lines.size} produktów, różnice: $diffs", "kasa")
         return record
@@ -223,6 +325,9 @@ class ShopData(private val dir: File) {
         "sales.jsonl", "returns.jsonl", "promotions.json", "customers.json", "giftcards.json", "labels.json",
         "labels.next", "orders.json", "inventories.json", "invoices.json", "ratings.json",
         "cash.json", "kids.json", "queue.json", "mobile.json", "outbox.json", "produce.json",
+        "coupons.json", "lottery.json", "batches.json", "moves.jsonl", "prices.jsonl", "writeoffs.json",
+        "scheduled-prices.json", "notes.json", "tasks.json", "parked.json", "cash-moves.json", "shifts.json",
+        "voids.jsonl", "lists.json",
     )
 
     /** Cała pamięć kasy w jednym pliku JSON (ze zdjęciami produktów). */
@@ -266,6 +371,9 @@ class ShopData(private val dir: File) {
         promotions.load(); customers.load(); giftCards.load(); labels.load(); orders.load()
         inventories.load(); invoices.load(); ratings.load()
         cash.load(); kids.load(); queue.load(); mobileBaskets.load(); produce.load()
+        issuedCoupons.load(); lottery.load(); batches.load(); moves.load(); priceLog.load(); writeOffs.load()
+        scheduledPrices.load(); notes.load(); tasks.load(); parked.load(); cashMoves.load(); shifts.load()
+        voids.load(); shoppingLists.load()
     }
 
     companion object {

@@ -86,4 +86,43 @@ object CashierMath {
             }
         }
     }
+
+    /** Raport zmiany kasjera (niefiskalny) — do PDF przy zamknięciu zmiany. */
+    fun shiftRows(r: ShiftReport.Data, settings: Settings): List<ReceiptRow> = buildList {
+        val sh = r.shift
+        add(ReceiptRow(settings.storeName, center = true, bold = true, big = true))
+        add(ReceiptRow(settings.storeAddress, center = true))
+        add(ReceiptRow(""))
+        add(ReceiptRow("RAPORT ZMIANY", center = true, bold = true))
+        add(ReceiptRow("WYDRUK NIEFISKALNY — sklep do zabawy", center = true))
+        add(ReceiptRow(""))
+        add(ReceiptRow("Kasjer", sh.cashier))
+        add(ReceiptRow("Kasa", settings.kioskName))
+        add(ReceiptRow("Otwarcie", Dates.dateTime(sh.openedAt)))
+        sh.closedAt?.let { add(ReceiptRow("Zamknięcie", Dates.dateTime(it))) }
+        add(ReceiptRow("----------------------------------------"))
+        add(ReceiptRow("Paragony", "${r.receipts}"))
+        add(ReceiptRow("Sprzedaż", formatPrice(r.revenue), bold = true))
+        add(ReceiptRow("  gotówka", formatPrice(r.cash)))
+        add(ReceiptRow("  karta", formatPrice(r.card)))
+        if (r.other > 0) add(ReceiptRow("  inne", formatPrice(r.other)))
+        if (r.cashback > 0) add(ReceiptRow("Wypłaty z karty (cashback)", formatPrice(-r.cashback)))
+        if (r.payIns > 0) add(ReceiptRow("Wpłaty do kasety (KP)", formatPrice(r.payIns)))
+        if (r.payOuts > 0) add(ReceiptRow("Wypłaty z kasety (KW)", formatPrice(-r.payOuts)))
+        add(ReceiptRow("Storna i anulowania", "${r.voids}"))
+        add(ReceiptRow("----------------------------------------"))
+        add(ReceiptRow("Pogotowie na początku", formatPrice(sh.openingCash)))
+        add(ReceiptRow("Powinno być w kasecie", formatPrice(sh.expected.takeIf { sh.closedAt != null } ?: r.expectedCash), bold = true))
+        if (sh.closedAt != null) {
+            add(ReceiptRow("Policzono", formatPrice(sh.counted), bold = true))
+            Denomination.entries.forEach { d -> sh.countedPieces[d]?.let { n -> add(ReceiptRow("  ${d.label} × $n", formatPrice(d.value * n))) } }
+            add(ReceiptRow(when {
+                sh.difference == 0 -> "Kaseta się zgadza"
+                sh.difference > 0 -> "Nadwyżka"
+                else -> "Niedobór"
+            }, formatPrice(sh.difference), bold = true, big = sh.difference != 0))
+        }
+        add(ReceiptRow(""))
+        add(ReceiptRow("Podpis kasjera: ......................", ""))
+    }
 }

@@ -59,41 +59,17 @@ import pl.mostudio.kasa.data.formatPrice
 import pl.mostudio.kasa.data.formatWeight
 import pl.mostudio.kasa.ui.i18n.Lang
 import pl.mostudio.kasa.ui.i18n.S
+import pl.mostudio.kasa.ui.theme.K
 
-/** Klawiatura numeryczna jak na terminalu: 1–9, C, 0, ⌫. */
+/** Klawiatura numeryczna jak na terminalu: 1–9, C, 0, cofnij (w nowym wyglądzie). */
 @Composable
 fun NumericKeypad(
     onDigit: (Char) -> Unit,
     onBackspace: () -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
-    keyHeight: Dp = 64.dp,
-) {
-    val rows = listOf("123", "456", "789", "C0<")
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { key ->
-                    FilledTonalButton(
-                        onClick = {
-                            when (key) {
-                                'C' -> onClear()
-                                '<' -> onBackspace()
-                                else -> onDigit(key)
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(keyHeight),
-                    ) {
-                        Text(if (key == '<') "⌫" else key.toString(), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-    }
-}
+    keyHeight: Dp = 60.dp,
+) = Keypad(onDigit, onBackspace, onClear, modifier, keyHeight)
 
 /** Wysokość klawisza dopasowana do miejsca na ekranie ([reserved] = reszta kolumny). */
 fun keyHeightFor(available: Dp, reserved: Dp): Dp = ((available - reserved) / 4).coerceIn(40.dp, 64.dp)
@@ -104,34 +80,15 @@ fun CodeDisplay(
     text: String,
     placeholder: String,
     modifier: Modifier = Modifier,
-    fontSize: Int = 30,
-    height: Dp = 64.dp,
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height),
-    ) {
-        Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-            if (text.isEmpty()) {
-                Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp)
-            } else {
-                Text(text, fontFamily = FontFamily.Monospace, fontSize = fontSize.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
-        }
-    }
-}
+    fontSize: Int = 28,
+    height: Dp = 60.dp,
+) = Display(text, placeholder, modifier, height, fontSize.sp)
 
-/** Mała etykieta w nagłówku (licznik czasu, tryb demo, karta klienta). */
+/** Mała etykieta w nagłówku. */
 @Composable
-fun Chip(text: String, color: Color = MaterialTheme.colorScheme.secondaryContainer, contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer) {
-    Surface(shape = RoundedCornerShape(50), color = color, contentColor = contentColor) {
-        Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-    }
+fun Chip(text: String, color: Color = K.p.field, contentColor: Color = K.p.ink) {
+    Text(text, color = contentColor, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(K.radiusSmall)).background(color).padding(horizontal = 10.dp, vertical = 6.dp))
 }
 
 /** Kod kreskowy EAN narysowany dokładnie w rozdzielczości ekranu (ostre kreski — łatwo go sfotografować i zeskanować). */
@@ -208,6 +165,7 @@ fun PaymentMethod.label(lang: Lang): String = when (this) {
     PaymentMethod.Cash -> S.MethodCash.get(lang)
     PaymentMethod.Wallet -> S.MethodWallet.get(lang)
     PaymentMethod.Demo -> S.MethodDemo.get(lang)
+    PaymentMethod.Qr -> S.MethodQr.get(lang)
     PaymentMethod.VoucherOnly -> label
 }
 
@@ -227,34 +185,7 @@ fun Modifier.trackActivity(onActivity: () -> Unit): Modifier = pointerInput(Unit
     }
 }
 
-private object ImageCache {
-    private val map = object : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 80
-    }
-
-    @Synchronized fun get(key: String): ImageBitmap? = map[key]
-    @Synchronized fun put(key: String, value: ImageBitmap) { map[key] = value }
-}
-
-/** Zdjęcie produktu (jeśli dodano je w panelu) albo jego emoji. */
+/** Zdjęcie produktu albo jego piktogram (dawniej emoji). */
 @Composable
-fun ProductVisual(product: Product, size: Dp, emojiSize: TextUnit, modifier: Modifier = Modifier) {
-    val fileFor = LocalProductImages.current
-    val key = "${product.code}:${product.imageVersion}"
-    val bitmap by produceState(initialValue = if (product.imageVersion > 0) ImageCache.get(key) else null, key) {
-        if (product.imageVersion > 0 && value == null) {
-            value = withContext(Dispatchers.IO) {
-                runCatching {
-                    fileFor(product.code)?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
-                }.getOrNull()
-            }?.also { ImageCache.put(key, it) }
-        }
-    }
-    val b = bitmap
-    if (b != null) {
-        Image(b, contentDescription = product.name, contentScale = ContentScale.Crop,
-            modifier = modifier.size(size).clip(RoundedCornerShape(12.dp)))
-    } else {
-        Box(modifier.size(size), contentAlignment = Alignment.Center) { Text(product.emoji, fontSize = emojiSize) }
-    }
-}
+fun ProductVisual(product: Product, size: Dp, @Suppress("UNUSED_PARAMETER") emojiSize: TextUnit = 0.sp, modifier: Modifier = Modifier) =
+    ProductPicture(product, size, modifier)

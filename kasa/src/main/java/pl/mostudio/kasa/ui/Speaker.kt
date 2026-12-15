@@ -15,21 +15,22 @@ class Speaker(context: Context) : TextToSpeech.OnInitListener {
     private var initialized = false
     private var currentLang: Lang? = null
     private var currentOk = false
-    private var pending: Pair<String, Lang>? = null
+    private var pending: Triple<String, Lang, Boolean>? = null
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
         initialized = true
-        pending?.let { (text, lang) -> say(text, lang) }
+        pending?.let { (text, lang, slow) -> say(text, lang, slow) }
         pending = null
     }
 
-    /** Mówi w języku klienta; jeśli tablet nie ma głosu w tym języku — milczy. */
-    fun say(text: String, lang: Lang) {
+    /** Mówi w języku klienta ([slow] — wolniej); jeśli tablet nie ma głosu w tym języku — milczy. */
+    fun say(text: String, lang: Lang, slow: Boolean = false) {
         if (!initialized) {
-            pending = text to lang
+            pending = Triple(text, lang, slow)
             return
         }
+        runCatching { tts.setSpeechRate(if (slow) 0.75f else 1.0f) }
         if (currentLang != lang) {
             val result = runCatching { tts.setLanguage(Locale.forLanguageTag(lang.tag)) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
             currentOk = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED

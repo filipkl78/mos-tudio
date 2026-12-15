@@ -134,7 +134,7 @@ private fun CashierLogin(vm: KasaViewModel) {
                 }
             }
             TextButton(onClick = { vm.requestStaff(pl.mostudio.kasa.ui.StaffAction.Help) }) {
-                Text("🔧 Panel obsługi (zmiana na kasę samoobsługową)", color = Color.White)
+                Text("Panel obsługi (zmiana na kasę samoobsługową)", color = Color.White)
             }
         }
     }
@@ -182,8 +182,9 @@ private fun CashierScreen(vm: KasaViewModel) {
         CashierDialog.Cashback -> CashbackDialog(vm)
         CashierDialog.Report -> ReportDialog(vm)
         CashierDialog.EReceipt -> EReceiptDialog(vm)
-        null -> Unit
+        else -> Unit
     }
+    CashierExtraDialogs(vm)
 }
 
 @Composable
@@ -249,7 +250,8 @@ private fun ItemsTable(vm: KasaViewModel, modifier: Modifier) {
                         TableRow(
                             listOf(
                                 (i + 1).toString(),
-                                line.product.name + if (line.product.ageRestricted) " 🔞" else "",
+                                line.product.name + (if (line.product.ageRestricted) " (18+)" else "") +
+                                    (line.overriddenFrom?.let { " — cena zmieniona" } ?: ""),
                                 if (line.isWeighed) formatAmount(line.amount, true) else "${line.quantity} szt",
                                 formatPrice(line.product.price).removeSuffix(" zł"),
                                 formatPrice(line.regularTotal).removeSuffix(" zł"),
@@ -278,8 +280,8 @@ private fun ItemsTable(vm: KasaViewModel, modifier: Modifier) {
             ) {
                 totals.vat.forEach { r -> Text("${r.vat.letter} ${r.vat.percent}%: ${formatPrice(r.gross).removeSuffix(" zł")}", fontSize = 16.sp) }
                 Spacer(Modifier.weight(1f))
-                Text("Pozycji: ${vm.lines.size} · Karta lojalnościowa: ${if (vm.loyaltyActive) "✔" else "—"}" +
-                    (vm.buyerNip?.let { " · NIP ✔" } ?: ""), fontSize = 16.sp)
+                Text("Pozycji: ${vm.lines.size} · Karta lojalnościowa: ${if (vm.loyaltyActive) "tak" else "—"}" +
+                    (vm.buyerNip?.let { " · NIP: tak" } ?: "") + (vm.shop.parked.all.size.takeIf { it > 0 }?.let { " · odłożone: $it" } ?: ""), fontSize = 16.sp)
             }
         }
     }
@@ -358,7 +360,7 @@ private fun ScanInfo(vm: KasaViewModel) {
                         color = if (vm.cashierInput.isNotEmpty()) Color.Black else Color(0xFF455A64),
                     )
                     if (vm.cashierInput.isNotEmpty() || vm.cashierQty != null) {
-                        TextButton(onClick = vm::cashierBackspace) { Text("⌫", fontSize = 24.sp) }
+                        TextButton(onClick = vm::cashierBackspace) { KIcon(pl.mostudio.kasa.ui.icons.Ic.arrowLeft, size = 24.dp, tint = Navy) }
                         TextButton(onClick = vm::cashierClear) { Text("C", fontSize = 22.sp) }
                     }
                 }
@@ -426,8 +428,8 @@ private fun FunctionKeys(vm: KasaViewModel) {
         "Faktura (NIP)" to vm::openNip,
         "E-paragon" to { vm.cashierOpen(CashierDialog.EReceipt) },
         "Wypłata gotówki\n(cashback)" to { vm.cashierOpen(CashierDialog.Cashback) },
-        "Przerwa / zamknij kasę" to vm::cashierLogout,
-        "Raport dobowy" to { vm.cashierOpen(CashierDialog.Report) },
+        "Rabat" to { vm.cashierOpen(CashierDialog.LineDiscount) },
+        "MENU" to { vm.cashierOpen(CashierDialog.Menu) },
     )
     Row(
         Modifier
@@ -456,7 +458,7 @@ private fun PosDialog(onDismiss: () -> Unit, width: Dp = 620.dp, content: @Compo
 @Composable
 private fun AgeConfirm(vm: KasaViewModel) {
     PosDialog(onDismiss = {}) {
-        Text("🔞 Produkt dla pełnoletnich", style = MaterialTheme.typography.headlineSmall)
+        Text("Produkt dla pełnoletnich (18+)", style = MaterialTheme.typography.headlineSmall)
         Text("Sprawdź dokument klienta. Czy klient ma ukończone 18 lat?", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { vm.cashierAge(true) }, colors = ButtonDefaults.buttonColors(containerColor = KeyGreen),
@@ -471,7 +473,7 @@ private fun AgeConfirm(vm: KasaViewModel) {
 private fun CardTerminal(vm: KasaViewModel) {
     PosDialog(onDismiss = {}, width = 460.dp) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("💳", fontSize = 64.sp)
+            KIcon(pl.mostudio.kasa.ui.icons.Ic.card, size = 64.dp, tint = Navy)
             Text("Terminal: klient przykłada kartę…", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Text(formatPrice(vm.totals.toPay + vm.cashback), fontSize = 40.sp, fontWeight = FontWeight.Black)
             if (vm.cashback > 0) Text("w tym wypłata gotówki ${formatPrice(vm.cashback)}", color = Color(0xFF8D6E00))
@@ -487,7 +489,7 @@ private fun FinishedOverlay(vm: KasaViewModel, sale: SaleRecord) {
     PosDialog(onDismiss = vm::resetAll, width = 860.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("✅ Paragon nr ${sale.number}", style = MaterialTheme.typography.headlineMedium)
+                Text("Paragon nr ${sale.number} zapisany", style = MaterialTheme.typography.headlineMedium)
                 Text("${sale.method}: ${formatPrice(sale.toPay)}", style = MaterialTheme.typography.titleLarge)
                 if (sale.change > 0) {
                     Text("RESZTA DLA KLIENTA", style = MaterialTheme.typography.titleMedium, color = KeyGreen)
@@ -613,8 +615,9 @@ private fun EReceiptDialog(vm: KasaViewModel) {
 /** Zwrot towaru: numer paragonu → co klient oddaje → gotówką albo na kartę. */
 @Composable
 private fun ReturnDialog(vm: KasaViewModel) {
-    var number by remember { mutableStateOf("") }
-    var sale by remember { mutableStateOf<SaleRecord?>(null) }
+    var number by remember { mutableStateOf(vm.returnPrefill?.toString() ?: "") }
+    // Zeskanowany kod z paragonu od razu otwiera ten paragon
+    var sale by remember { mutableStateOf<SaleRecord?>(vm.returnPrefill?.let { vm.shop.sales.find(it) }) }
     var message by remember { mutableStateOf<String?>(null) }
     val amounts = remember { mutableStateMapOf<Int, Double>() }
     var reason by remember { mutableStateOf("Zwrot klienta") }
@@ -658,7 +661,7 @@ private fun ReturnDialog(vm: KasaViewModel) {
                         if (left <= 1e-9) {
                             Text("zwrócone", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else if (item.isWeighed) {
-                            OutlinedButton(onClick = { amounts[i] = if (chosen > 0) 0.0 else left }) { Text(if (chosen > 0) "✔ całość" else "zwróć całość") }
+                            OutlinedButton(onClick = { amounts[i] = if (chosen > 0) 0.0 else left }) { Text(if (chosen > 0) "całość (zaznaczone)" else "zwróć całość") }
                         } else {
                             OutlinedButton(onClick = { amounts[i] = (chosen - 1).coerceAtLeast(0.0) }) { Text("−") }
                             Text(formatAmount(chosen, false).removeSuffix(" szt."), style = MaterialTheme.typography.titleLarge)
@@ -672,13 +675,13 @@ private fun ReturnDialog(vm: KasaViewModel) {
                     OutlinedButton(onClick = { reason = r }, border = BorderStroke(if (reason == r) 3.dp else 1.dp, Navy)) { Text(r) }
                 }
             }
-            message?.let { Text(it, color = if (it.startsWith("✅")) KeyGreen else SaleRed, style = MaterialTheme.typography.titleMedium) }
+            message?.let { Text(it, color = if (it.startsWith("Zwrot nr")) KeyGreen else SaleRed, style = MaterialTheme.typography.titleMedium) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("Gotówka", "Karta").forEach { method ->
                     Button(onClick = {
                         vm.cashierReturn(s.number, amounts.toMap(), method, reason).fold(
                             onSuccess = { r ->
-                                message = "✅ Zwrot nr ${r.id}: oddaj klientowi ${formatPrice(r.total)} (${method.lowercase()})"
+                                message = "Zwrot nr ${r.id}: oddaj klientowi ${formatPrice(r.total)} (${method.lowercase()})"
                                 amounts.clear()
                                 sale = vm.shop.sales.find(s.number)
                             },

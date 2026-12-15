@@ -55,7 +55,9 @@ fun formatNip(nip: String): String {
 fun maskPhone(phone: String): String = "••• ••• " + phone.takeLast(3)
 
 enum class Vat(val letter: Char, val percent: Int) {
-    A('A', 23), B('B', 8), C('C', 5);
+    A('A', 23), B('B', 8), C('C', 5),
+    /** Poza VAT — np. sprzedaż karty podarunkowej (bon wielokrotnego przeznaczenia). */
+    Z('Z', 0);
 }
 
 enum class SaleUnit(val label: String) { Piece("szt."), Kilogram("kg") }
@@ -91,9 +93,22 @@ data class Product(
     val supplier: String = "",
     /** 0 = brak zdjęcia; inaczej znacznik czasu zdjęcia (do odświeżania podglądu). */
     val imageVersion: Long = 0,
+    /** Alergeny (pokazywane w karcie produktu i w ostrzeżeniach „Moje alergeny”). */
+    val allergens: Set<Allergen> = emptySet(),
+    /** Gdzie leży w sklepie, np. „Alejka 3, regał B”. */
+    val location: String = "",
+    /** Cena zakupu od dostawcy (brutto) — do marży. */
+    val purchasePrice: Grosze? = null,
+    /** Wycofany ze sprzedaży: nie ma go na liście, a skan pokazuje komunikat. */
+    val withdrawn: Boolean = false,
+    /** Zawartość opakowania, np. „500 g” (puste = odczyt z nazwy) — do ceny za kg / l. */
+    val content: String = "",
 ) {
     val isWeighed: Boolean get() = unit == SaleUnit.Kilogram
     val isLowStock: Boolean get() = stock <= minStock
+
+    /** Marża w procentach ceny sprzedaży (null, gdy nie znamy ceny zakupu). */
+    val marginPercent: Double? get() = purchasePrice?.takeIf { price > 0 }?.let { (price - it) * 100.0 / price }
 }
 
 /** Etykieta „krótka data” — naklejana na produkt, obniża cenę jednej sztuki. */
@@ -115,6 +130,12 @@ data class Line(
     val shortDate: ShortDateLabel? = null,
     /** Produkt odebrany za punkty (gratis). */
     val rewardId: String? = null,
+    /** Kasa pracownika: cena zmieniona ręcznie (cena przed zmianą). */
+    val overriddenFrom: Grosze? = null,
+    /** Kasa pracownika: rabat ręczny na pozycję (% albo kwota) i jego powód. */
+    val manualPercent: Int = 0,
+    val manualAmount: Grosze = 0,
+    val manualReason: String = "",
 ) {
     val isWeighed: Boolean get() = product.isWeighed
     val amount: Double get() = if (isWeighed) grams / 1000.0 else quantity.toDouble()
@@ -198,6 +219,14 @@ data class Customer(
     val spent: Grosze,
     val joinedAt: Long,
     val lastVisit: Long,
+    /** „Moje alergeny” zapisane na karcie. */
+    val allergens: Set<Allergen> = emptySet(),
+    /** Urodziny „MM-dd” (bez roku) — kupon urodzinowy. */
+    val birthday: String? = null,
+    /** W którym roku wykorzystano już rabat urodzinowy. */
+    val birthdayUsedYear: Int = 0,
+    /** Pieczątki na karcie (co N-ty produkt z kategorii gratis). */
+    val stamps: Int = 0,
 )
 
 enum class PromoKind(val label: String) {
@@ -205,6 +234,8 @@ enum class PromoKind(val label: String) {
     MultiBuy("Kup X, zapłać za Y"),
     SecondHalf("Drugi 50% taniej"),
     Bundle("Zestaw taniej"),
+    /** Próg: „−10 zł przy zakupach od 100 zł” — liczony od całego koszyka. */
+    Threshold("Próg kwotowy"),
 }
 
 /** Promocja ze sklepu: na produkty lub kategorię, opcjonalnie w dniach od–do i w godzinach (happy hours). */
@@ -217,8 +248,10 @@ data class Promotion(
     val percent: Int = 0,
     val buy: Int = 3,
     val pay: Int = 2,
-    /** Dla zestawu: o ile taniej za komplet. */
+    /** Dla zestawu: o ile taniej za komplet. Dla progu: o ile taniej cały koszyk. */
     val bundleDiscount: Grosze = 0,
+    /** Dla progu: od jakiej kwoty koszyka. */
+    val minBasket: Grosze = 0,
     val loyaltyOnly: Boolean = false,
     /** "rrrr-mm-dd" albo null = bez ograniczenia. */
     val validFrom: String? = null,
@@ -228,8 +261,8 @@ data class Promotion(
     val hourTo: Int? = null,
     val active: Boolean = true,
 ) {
-    fun appliesTo(p: Product): Boolean =
-        (productCodes.isNotEmpty() && p.code in productCodes) || (category.isNotBlank() && p.category == category)
+    fun appliesTo(p: Product): Boolean = kind != PromoKind.Threshold &&
+        ((productCodes.isNotEmpty() && p.code in productCodes) || (category.isNotBlank() && p.category == category))
 
     /** Czy promocja obowiązuje teraz (bez sprawdzania karty klienta). */
     fun isRunning(now: Long): Boolean {
@@ -253,6 +286,7 @@ data class Promotion(
             PromoKind.MultiBuy -> "$buy za $pay"
             PromoKind.SecondHalf -> "drugi −50%"
             PromoKind.Bundle -> "zestaw −${formatPrice(bundleDiscount)}"
+            PromoKind.Threshold -> "−${formatPrice(bundleDiscount)} od ${formatPrice(minBasket)}"
         }
 
     val whenText: String
@@ -272,6 +306,8 @@ enum class PaymentMethod(val label: String, val emoji: String, val selectable: B
     /** Portfel z kieszonkowym w trybie dla dzieci. */
     Wallet("Portfel", "👛", selectable = false),
     Demo("Bez płatności (demo)", "🧪", selectable = false),
+    /** Kod QR na ekranie — klient płaci telefonem w tej samej sieci Wi-Fi (na niby). */
+    Qr("Kod QR (telefon)", "📲", selectable = false),
     VoucherOnly("Bon / karta podarunkowa", "🎫", selectable = false),
 }
 
@@ -334,6 +370,8 @@ data class Settings(
     val sheetsUrl: String = "",
     /** O której godzinie wysłać raport dnia. */
     val reportHour: Int = 21,
+    /** Ustawienia nowych funkcji (patrz [Opt]). */
+    val opts: Map<String, Any> = emptyMap(),
 )
 
 /** Ustawienia w pliku JSON — brakujące pola biorą wartości domyślne (starsze wersje kasy). */
@@ -352,6 +390,7 @@ fun Settings.toJson(): org.json.JSONObject = org.json.JSONObject().apply {
     put("telegramChatId", telegramChatId); put("ntfyTopic", ntfyTopic); put("notifyHelp", notifyHelp)
     put("notifyLowStock", notifyLowStock); put("notifyDaily", notifyDaily); put("sheetsUrl", sheetsUrl)
     put("reportHour", reportHour)
+    put("opts", optsToJson(opts))
 }
 
 fun settingsFromJson(o: org.json.JSONObject): Settings {
@@ -391,6 +430,7 @@ fun settingsFromJson(o: org.json.JSONObject): Settings {
         notifyDaily = o.optBoolean("notifyDaily", d.notifyDaily),
         sheetsUrl = o.optString("sheetsUrl", d.sheetsUrl),
         reportHour = o.optInt("reportHour", d.reportHour),
+        opts = optsFromJson(o.optJSONObject("opts")),
     )
 }
 

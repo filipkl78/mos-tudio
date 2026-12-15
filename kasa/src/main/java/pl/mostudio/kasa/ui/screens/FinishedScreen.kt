@@ -1,17 +1,16 @@
 package pl.mostudio.kasa.ui.screens
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import android.content.Context
-import android.content.Intent
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,135 +22,201 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.core.content.FileProvider
+import android.content.Context
+import android.content.Intent
 import pl.mostudio.kasa.data.ReceiptContent
 import pl.mostudio.kasa.data.ReceiptPdf
 import pl.mostudio.kasa.data.ReceiptRow
 import pl.mostudio.kasa.data.SaleRecord
 import pl.mostudio.kasa.data.formatDuration
-import androidx.compose.ui.draw.scale
-import androidx.compose.runtime.getValue
 import pl.mostudio.kasa.data.formatPrice
 import pl.mostudio.kasa.ui.KasaViewModel
 import pl.mostudio.kasa.ui.i18n.S
 import pl.mostudio.kasa.ui.i18n.t
-import pl.mostudio.kasa.ui.theme.OkGreen
+import pl.mostudio.kasa.ui.icons.Ic
+import pl.mostudio.kasa.ui.theme.K
+import pl.mostudio.kasa.ui.theme.PlexMono
 import java.io.File
 
 @Composable
 fun FinishedScreen(vm: KasaViewModel) {
     val sale = vm.completed ?: return
+    val p = K.p
     val context = LocalContext.current
     val url = vm.receiptUrl(sale)
-    Row(
-        Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
-    ) {
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("🎉", fontSize = 60.sp)
-            Text(S.Thanks.t(), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-            Text(S.TakeItems.t(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            if (sale.kids) KidsResult(vm, sale)
-            if (sale.change > 0) {
-                Text(S.CashChangeTitle.t(formatPrice(sale.change)), style = MaterialTheme.typography.headlineSmall, color = OkGreen)
-            }
-            if (sale.discount > 0) {
-                Text(S.SavedToday.t(formatPrice(sale.discount)), style = MaterialTheme.typography.headlineSmall, color = OkGreen)
-            }
-            if (sale.loyalty && sale.pointsBalance != null) {
-                Text(S.PointsEarned.t(sale.pointsEarned, sale.pointsBalance), style = MaterialTheme.typography.titleLarge)
-            }
-            if (sale.donation > 0) {
-                Text(S.DonationThanks.t(formatPrice(sale.donation), sale.charity), style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center)
-            }
-            Text(S.ShoppingTime.t(formatDuration(sale.durationMs)), color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-            // Ocena zakupów
-            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
-                Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    val rating = vm.rating
-                    Text(if (rating == null) S.RateTitle.t() else S.RateThanks.t(), style = MaterialTheme.typography.titleLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        listOf("😠", "😕", "😐", "🙂", "😍").forEachIndexed { i, face ->
-                            val selected = rating == i + 1
-                            Box(
-                                Modifier
-                                    .size(60.dp)
-                                    .clip(CircleShape)
-                                    .clickable(enabled = rating == null) { vm.rate(i + 1) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                                    modifier = Modifier.fillMaxSize(),
-                                ) {}
-                                Text(face, fontSize = if (selected) 40.sp else 34.sp)
+    Column(Modifier.fillMaxSize().background(p.bg)) {
+        BrandHeader(vm)
+        Row(Modifier.weight(1f).fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Panel(padding = PaddingValues(24.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        Box(Modifier.size(64.dp).clip(CircleShape).background(p.okSoft), contentAlignment = Alignment.Center) {
+                            KIcon(Ic.check, size = 36.dp, tint = p.ok)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(S.Thanks.t(), fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+                            Text(S.TakeItems.t(), fontSize = 18.sp, color = p.ink2)
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    HLine()
+                    Spacer(Modifier.height(10.dp))
+                    if (sale.change > 0) FinRow(Ic.banknote, S.CashChangeTitle.t(formatPrice(sale.change)), p.ok)
+                    if (sale.discount > 0) FinRow(Ic.badgePercent, S.SavedToday.t(formatPrice(sale.discount)), p.ok)
+                    if (sale.loyalty && sale.pointsBalance != null) FinRow(Ic.star, S.PointsEarned.t(sale.pointsEarned, sale.pointsBalance))
+                    if (sale.donation > 0) FinRow(Ic.heart, S.DonationThanks.t(formatPrice(sale.donation), sale.charity))
+                    if (sale.lottery.isNotBlank()) FinRow(Ic.ticket, S.LotteryTicket.t(sale.lottery))
+                    FinRow(Ic.timer, S.ShoppingTime.t(formatDuration(sale.durationMs)), p.ink2)
+                }
+                if (sale.kids) KidsResult(vm, sale)
+                vm.completedChangeVoucher?.let { v ->
+                    Panel(padding = PaddingValues(18.dp)) {
+                        Text(S.ChangeVoucherTitle.t(formatPrice(v.amount)), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                        BarcodeImage(v.code, Modifier.fillMaxWidth().height(80.dp).padding(top = 8.dp))
+                        Text(S.RemainderHint.t(), fontSize = 14.sp, color = p.ink2)
+                    }
+                }
+                if (vm.completedGiftCards.isNotEmpty()) {
+                    Panel(padding = PaddingValues(18.dp)) {
+                        Text(S.GiftCardsBought.t(), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                        vm.completedGiftCards.forEach { g ->
+                            Text(S.GiftCardRow.t(g.number) + " · " + formatPrice(g.initial), fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp))
+                            BarcodeImage(g.code, Modifier.fillMaxWidth().height(80.dp))
+                        }
+                    }
+                }
+                if (sale.scratchPrize.isNotBlank()) ScratchCard(vm, sale)
+                RatingPanel(vm)
+                if (sale.receiptChoice != "none") {
+                    Panel(padding = PaddingValues(18.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            if (url != null) QrImage(url, Modifier.size(128.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(S.EReceipt.t(), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (url != null) S.EReceiptScan.t() else S.EReceiptNoWifi.t(), fontSize = 15.sp, color = p.ink2)
+                                KButton(S.SharePdf.t(), { shareReceipt(context, sale, vm.receiptFile(sale)) }, kind = BtnKind.Secondary,
+                                    icon = Ic.share, height = 48.dp, fontSize = 15.sp)
                             }
                         }
                     }
                 }
-            }
-
-            // E-paragon: kod QR do pobrania PDF telefonem (ta sama sieć Wi-Fi) albo udostępnienie
-            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    if (url != null) QrImage(url, Modifier.size(130.dp))
-                    Column(Modifier.width(240.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(S.EReceipt.t(), style = MaterialTheme.typography.titleLarge)
-                        Text(if (url != null) S.EReceiptScan.t() else S.EReceiptNoWifi.t(), style = MaterialTheme.typography.bodyMedium)
-                        OutlinedButton(onClick = { shareReceipt(context, sale, vm.receiptFile(sale)) }) { Text(S.SharePdf.t()) }
+                vm.completedVoucher?.let { v ->
+                    Panel(padding = PaddingValues(18.dp)) {
+                        Text(S.RemainderVoucher.t(v.number, formatPrice(v.amount)), fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        BarcodeImage(v.code, Modifier.fillMaxWidth().height(80.dp).padding(top = 8.dp))
+                        Text(S.RemainderHint.t(), fontSize = 14.sp, color = p.ink2)
                     }
                 }
-            }
-
-            vm.completedVoucher?.let { v ->
-                Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFFE8F5E9)) {
-                    Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(S.RemainderVoucher.t(v.number, formatPrice(v.amount)), style = MaterialTheme.typography.titleMedium)
-                        BarcodeImage(v.code, Modifier.width(320.dp).height(90.dp).padding(top = 8.dp))
-                        Text(S.RemainderHint.t(), style = MaterialTheme.typography.bodyMedium)
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    KButton(S.Finish.t(), vm::resetAll, Modifier.width(280.dp), height = 64.dp, fontSize = 20.sp)
+                    Text(S.NewTransactionIn.t(vm.secondsToReset), color = p.ink2, fontSize = 16.sp)
                 }
             }
+            Box(Modifier.width(400.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                if (sale.receiptChoice == "none") {
+                    Panel(Modifier.fillMaxWidth(), padding = PaddingValues(24.dp)) {
+                        KIcon(Ic.leaf, size = 36.dp, tint = p.ok)
+                        Spacer(Modifier.height(10.dp))
+                        Text(S.NoReceiptThanks.t(), fontSize = 18.sp)
+                    }
+                } else {
+                    ReceiptView(ReceiptContent.forSale(sale))
+                }
+            }
+        }
+    }
+}
 
-            Button(onClick = vm::resetAll, modifier = Modifier.width(300.dp).height(64.dp)) { Text(S.Finish.t(), fontSize = 22.sp) }
-            Text(S.NewTransactionIn.t(vm.secondsToReset), color = MaterialTheme.colorScheme.onSurfaceVariant)
+@Composable
+private fun FinRow(icon: ImageVector, text: String, color: Color = K.p.ink) {
+    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        KIcon(icon, size = 22.dp, tint = if (color == K.p.ink) K.p.ink2 else color)
+        Text(text, fontSize = 18.sp, color = color)
+    }
+}
+
+@Composable
+private fun RatingPanel(vm: KasaViewModel) {
+    val p = K.p
+    val rating = vm.rating
+    Panel(padding = PaddingValues(18.dp)) {
+        Text(if (rating == null) S.RateTitle.t() else S.RateThanks.t(), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(Ic.angry, Ic.frown, Ic.meh, Ic.smile, Ic.laugh).forEachIndexed { i, icon ->
+                val selected = rating == i + 1
+                Box(
+                    Modifier.size(64.dp).clip(RoundedCornerShape(K.radius)).background(if (selected) p.brandSoft else p.field)
+                        .border(1.dp, if (selected) p.brand else p.line, RoundedCornerShape(K.radius))
+                        .clickable(enabled = rating == null) { vm.rate(i + 1) },
+                    contentAlignment = Alignment.Center,
+                ) { KIcon(icon, size = 34.dp, tint = if (selected) p.brand else p.ink2) }
+            }
         }
-        Box(
-            Modifier
-                .width(400.dp)
-                .fillMaxHeight(),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            ReceiptView(ReceiptContent.forSale(sale))
+    }
+}
+
+/** Zdrapka: srebrne pole znika pod palcem, pod spodem nagroda (kupon na następne zakupy). */
+@Composable
+private fun ScratchCard(vm: KasaViewModel, sale: SaleRecord) {
+    val p = K.p
+    val scratches = remember(sale.number) { mutableStateListOf<Offset>() }
+    Panel(padding = PaddingValues(18.dp)) {
+        Text(S.ScratchTitle.t(), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        Text(S.ScratchHint.t(), fontSize = 14.sp, color = p.ink2)
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(K.radius)).border(1.dp, p.line, RoundedCornerShape(K.radius))) {
+            Column(Modifier.fillMaxSize().background(p.panel).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
+                Text(if (sale.scratchCode != null) S.ScratchWin.t(sale.scratchPrize) else sale.scratchPrize, fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                sale.scratchCode?.let { code ->
+                    BarcodeImage(code, Modifier.fillMaxWidth().height(56.dp).padding(top = 6.dp))
+                    Text(S.ScratchCode.t(), fontSize = 13.sp, color = p.ink2, textAlign = TextAlign.Center)
+                }
+            }
+            if (!vm.scratched) {
+                Canvas(
+                    Modifier.fillMaxSize().pointerInput(sale.number) {
+                        detectDragGestures(onDragStart = { scratches.add(it) }) { change, _ ->
+                            scratches.add(change.position)
+                            if (scratches.size > 60) vm.scratch()
+                        }
+                    }.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
+                ) {
+                    drawRect(Color(0xFFB9BEC5))
+                    scratches.forEach { drawCircle(Color.Black, radius = 26.dp.toPx(), center = it, blendMode = BlendMode.Clear) }
+                }
+            }
         }
+        if (!vm.scratched) KButton(S.ScratchTitle.t() + " — " + S.Confirm.t(), vm::scratch, kind = BtnKind.Ghost, height = 40.dp, fontSize = 14.sp)
     }
 }
 
@@ -181,32 +246,26 @@ fun sharePdf(context: Context, file: File, title: String) {
     }
 }
 
-/** Podgląd paragonu na ekranie — ta sama treść co w PDF. */
+/** Podgląd paragonu na ekranie — ta sama treść co w PDF (krój jak z drukarki paragonów). */
 @Composable
 fun ReceiptView(rows: List<ReceiptRow>) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = Color(0xFFFFFEF8),
-        shadowElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth(),
+    val paper = Color(0xFFFFFDF7)
+    val ink = Color(0xFF22252A)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(2.dp)).background(paper).border(1.dp, Color(0xFFE4E1D8))
+            .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            rows.forEach { r ->
-                val weight = if (r.bold) FontWeight.Bold else FontWeight.Normal
-                val size = if (r.big) 17.sp else 13.sp
-                if (r.center) {
-                    Text(r.left, fontFamily = FontFamily.Monospace, fontSize = size, fontWeight = weight,
-                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                } else {
-                    Row(Modifier.fillMaxWidth()) {
-                        Text(r.left, fontFamily = FontFamily.Monospace, fontSize = size, fontWeight = weight, modifier = Modifier.weight(1f))
-                        if (r.right.isNotEmpty()) Text(r.right, fontFamily = FontFamily.Monospace, fontSize = size, fontWeight = weight)
-                    }
+        rows.forEach { r ->
+            val weight = if (r.bold) FontWeight.SemiBold else FontWeight.Normal
+            val size = if (r.big) 17.sp else 13.sp
+            if (r.center) {
+                Text(r.left, fontFamily = PlexMono, fontSize = size, fontWeight = weight, color = ink, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth())
+            } else {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(r.left, fontFamily = PlexMono, fontSize = size, fontWeight = weight, color = ink, modifier = Modifier.weight(1f))
+                    if (r.right.isNotEmpty()) Text(r.right, fontFamily = PlexMono, fontSize = size, fontWeight = weight, color = ink)
                 }
             }
         }
@@ -216,25 +275,23 @@ fun ReceiptView(rows: List<ReceiptRow>) {
 /** Tryb dla dzieci: naklejka za wykonane zadanie (podskakuje) albo zachęta do kolejnej próby. */
 @Composable
 private fun KidsResult(vm: KasaViewModel, sale: SaleRecord) {
+    val p = K.p
     val bounce by rememberInfiniteTransition(label = "sticker").animateFloat(
-        initialValue = 0.85f, targetValue = 1.15f,
+        initialValue = 0.9f, targetValue = 1.1f,
         animationSpec = infiniteRepeatable(tween(500), RepeatMode.Reverse),
         label = "bounce",
     )
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = if (sale.kidsTaskDone) Color(0xFFFFF8E1) else MaterialTheme.colorScheme.surfaceVariant,
-    ) {
-        Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (sale.kidsTaskDone) {
-                Text(S.KidsWellDone.t(), style = MaterialTheme.typography.headlineSmall, color = OkGreen)
-                Text(S.KidsNewSticker.t(), style = MaterialTheme.typography.titleMedium)
-                Text(sale.sticker, fontSize = 96.sp, modifier = Modifier.scale(bounce))
-            } else {
-                Text("💪 " + S.KidsTryAgain.t(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            }
-            Text(S.KidsWallet.t(formatPrice(vm.shop.kids.wallet)), style = MaterialTheme.typography.titleMedium)
-            OutlinedButton(onClick = vm::openAlbum) { Text(S.KidsAlbum.t(vm.shop.kids.stickers.map { it.emoji }.toSet().size)) }
+    Panel(padding = PaddingValues(18.dp), border = if (sale.kidsTaskDone) p.ok else p.line) {
+        if (sale.kidsTaskDone) {
+            Text(S.KidsWellDone.t(), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = p.ok)
+            Text(S.KidsNewSticker.t(), fontSize = 16.sp)
+            Text(sale.sticker, fontSize = 80.sp, modifier = Modifier.scale(bounce))
+        } else {
+            Text(S.KidsTryAgain.t(), fontSize = 19.sp)
         }
+        Text(S.KidsWallet.t(formatPrice(vm.shop.kids.wallet)), fontSize = 16.sp, color = p.ink2)
+        Spacer(Modifier.height(8.dp))
+        KButton(S.KidsAlbum.t(vm.shop.kids.stickers.map { it.emoji }.toSet().size), vm::openAlbum, kind = BtnKind.Secondary, icon = Ic.sticker,
+            height = 48.dp, fontSize = 15.sp)
     }
 }

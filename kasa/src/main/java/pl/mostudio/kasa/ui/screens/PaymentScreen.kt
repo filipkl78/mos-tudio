@@ -5,13 +5,16 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,15 +24,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,212 +36,282 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import pl.mostudio.kasa.data.CashierMath
+import pl.mostudio.kasa.data.Opt
 import pl.mostudio.kasa.data.PaymentMethod
 import pl.mostudio.kasa.data.formatClock
 import pl.mostudio.kasa.data.formatNip
 import pl.mostudio.kasa.data.formatPrice
+import pl.mostudio.kasa.data.on
 import pl.mostudio.kasa.data.roundUpDonation
 import pl.mostudio.kasa.ui.KasaViewModel
 import pl.mostudio.kasa.ui.PaymentState
 import pl.mostudio.kasa.ui.i18n.LocalLang
 import pl.mostudio.kasa.ui.i18n.S
 import pl.mostudio.kasa.ui.i18n.t
-import pl.mostudio.kasa.ui.theme.Amber
-import pl.mostudio.kasa.ui.theme.OkGreen
-import pl.mostudio.kasa.ui.theme.SaleRed
+import pl.mostudio.kasa.ui.icons.Ic
+import pl.mostudio.kasa.ui.theme.K
+import pl.mostudio.kasa.ui.theme.TABULAR
 
 @Composable
 fun PaymentScreen(vm: KasaViewModel) {
-    Row(Modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .weight(1.4f)
-                .fillMaxHeight()
-                .padding(24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            when (vm.paymentState) {
-                PaymentState.ChooseMethod -> ChooseMethod(vm)
-                PaymentState.WaitingForCard -> WaitingForCard(vm)
-                PaymentState.EnterBlik -> BlikEntry(vm)
-                PaymentState.InsertCash -> CashPad(vm)
-                PaymentState.CashChange -> ChangeView(vm)
-                PaymentState.Processing -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(Modifier.size(90.dp), strokeWidth = 8.dp)
-                    Text(vm.paymentMessage?.t() ?: "", style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.padding(top = 24.dp), textAlign = TextAlign.Center)
-                }
-                PaymentState.Approved -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("✅", fontSize = 100.sp)
-                    Text(
-                        if (vm.paymentMethod == PaymentMethod.Demo) S.ApprovedDemo.t() else S.Approved.t(),
-                        style = MaterialTheme.typography.headlineLarge, color = OkGreen, textAlign = TextAlign.Center,
-                    )
-                }
-                PaymentState.Declined -> Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text("❌", fontSize = 100.sp)
-                    Text(S.Declined.t(), style = MaterialTheme.typography.headlineSmall, color = SaleRed, textAlign = TextAlign.Center)
-                    Button(onClick = vm::retryPayment, modifier = Modifier.height(62.dp).width(320.dp)) { Text(S.TryAgain.t()) }
+    val p = K.p
+    Column(Modifier.fillMaxSize().background(p.bg)) {
+        ScoHeader(vm)
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1.4f).fillMaxHeight().padding(28.dp), contentAlignment = Alignment.Center) {
+                when (vm.paymentState) {
+                    PaymentState.ChooseMethod -> ChooseMethod(vm)
+                    PaymentState.SplitAmount -> SplitAmount(vm)
+                    PaymentState.WaitingForCard -> WaitingForCard(vm)
+                    PaymentState.EnterPin -> PinEntry(vm)
+                    PaymentState.WaitingForQr -> QrPayment(vm)
+                    PaymentState.EnterBlik -> BlikEntry(vm)
+                    PaymentState.InsertCash -> CashPad(vm)
+                    PaymentState.CashChange -> ChangeView(vm)
+                    PaymentState.Processing -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(Modifier.size(84.dp), color = p.brand, strokeWidth = 6.dp)
+                        Text(vm.paymentMessage?.t() ?: "", fontSize = 24.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(top = 24.dp), textAlign = TextAlign.Center)
+                    }
+                    PaymentState.Approved -> ResultMark(ok = true,
+                        text = if (vm.paymentMethod == PaymentMethod.Demo) S.ApprovedDemo.t() else S.Approved.t())
+                    PaymentState.Declined -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                        ResultMark(ok = false, text = S.Declined.t())
+                        KButton(S.TryAgain.t(), vm::retryPayment, Modifier.width(320.dp), icon = Ic.refresh)
+                    }
                 }
             }
+            PaymentSummary(vm, Modifier.weight(1f).fillMaxHeight())
         }
-
-        // Podsumowanie po prawej
-        val t = vm.totals
-        val elapsed = rememberElapsedMs(vm.startedAt)
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 8.dp,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-        ) {
-            Column(
-                Modifier
-                    .padding(28.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(S.Summary.t(), style = MaterialTheme.typography.headlineSmall)
-                Text(S.ItemsAndTime.t(vm.count, formatClock(elapsed)), style = MaterialTheme.typography.bodyLarge)
-                if (t.discount > 0) Text(S.YouSave.t(formatPrice(t.discount)), color = SaleRed, style = MaterialTheme.typography.titleMedium)
-                if (t.deposits > 0) Text(S.DepositAmount.t(formatPrice(t.deposits)), style = MaterialTheme.typography.titleMedium)
-                val paidWith = t.voucherTotal + t.giftCardTotal
-                if (paidWith > 0) Text(S.VouchersAmount.t(formatPrice(-paidWith)), color = OkGreen, style = MaterialTheme.typography.titleMedium)
-                if (vm.loyaltyActive) Text(S.CardActiveLine.t() + "  ·  +" + S.PointsShort.t(vm.pointsToEarn), style = MaterialTheme.typography.titleMedium)
-                vm.buyerNip?.let { Text(S.NipOnReceipt.t(formatNip(it)), style = MaterialTheme.typography.titleMedium) }
-                if (vm.settings.demoMode) Text(S.DemoLine.t(), color = Amber, style = MaterialTheme.typography.titleMedium)
-                if (vm.settings.kidsMode) Text(S.KidsWallet.t(formatPrice(vm.shop.kids.wallet)), style = MaterialTheme.typography.titleMedium)
-                if (t.donation > 0) Text("❤️ +${formatPrice(t.donation)} — ${vm.settings.charityName}", style = MaterialTheme.typography.titleMedium)
-                Text(S.ToPay.t(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
-                Text(formatPrice(t.toPay), style = MaterialTheme.typography.displayMedium)
-                val canGoBack = vm.paymentState in setOf(
-                    PaymentState.ChooseMethod, PaymentState.EnterBlik, PaymentState.WaitingForCard, PaymentState.Declined,
-                    PaymentState.InsertCash,
-                )
-                OutlinedButton(
-                    onClick = vm::backToShopping,
-                    enabled = canGoBack,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp),
-                ) { Text(S.BackToScanning.t()) }
-            }
+    }
+    if (vm.showReceiptPreview) {
+        KDialog(S.ReceiptPreview.t(), vm::closeReceiptPreview, width = 480.dp, icon = Ic.receiptText) {
+            ReceiptView(vm.previewRows())
         }
     }
 }
 
 @Composable
+private fun ResultMark(ok: Boolean, text: String) {
+    val p = K.p
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Box(Modifier.size(120.dp).clip(CircleShape).background(if (ok) p.okSoft else p.saleSoft), contentAlignment = Alignment.Center) {
+            KIcon(if (ok) Ic.check else Ic.close, size = 64.dp, tint = if (ok) p.ok else p.sale)
+        }
+        Text(text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = if (ok) p.ok else p.sale, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun PaymentSummary(vm: KasaViewModel, modifier: Modifier) {
+    val p = K.p
+    val t = vm.totals
+    val elapsed = rememberElapsedMs(vm.startedAt)
+    Column(modifier.background(p.panel).border(width = 1.dp, color = p.line).padding(28.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(S.Summary.t(), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Text(S.ItemsAndTime.t(vm.count, formatClock(elapsed)), fontSize = 17.sp, color = p.ink2)
+        HLine()
+        if (t.discount > 0) SummaryRow(S.ScoDiscount.t(), formatPrice(-t.discount), p.sale)
+        if (t.deposits > 0) SummaryRow(S.DepositsLine.t(), formatPrice(t.deposits))
+        val paidWith = t.voucherTotal + t.giftCardTotal
+        if (paidWith > 0) SummaryRow(S.VouchersLine.t(), formatPrice(-paidWith), p.ok)
+        if (t.donation > 0) SummaryRow(vm.settings.charityName, "+" + formatPrice(t.donation))
+        if (vm.loyaltyActive) SummaryRow(S.CardActiveLine.t(), "+" + S.PointsShort.t(vm.pointsToEarn))
+        vm.buyerNip?.let { SummaryRow("NIP", formatNip(it)) }
+        if (vm.settings.kidsMode) SummaryRow(S.MethodWallet.t(), formatPrice(vm.shop.kids.wallet))
+        if (vm.paidParts.isNotEmpty()) {
+            SectionLabel(S.SplitParts.t(), Modifier.padding(top = 6.dp))
+            vm.paidParts.forEach { SummaryRow(it.label, formatPrice(it.value), p.ok) }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(if (vm.paidParts.isEmpty()) S.ToPay.t() else S.RemainingToPay.t(), fontSize = 20.sp, color = p.ink2)
+        Money(if (vm.paidParts.isEmpty()) t.toPay else vm.remainingToPay, size = 48.sp, weight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        KButton(S.ReceiptPreview.t(), vm::openReceiptPreview, Modifier.fillMaxWidth(), kind = BtnKind.Secondary, icon = Ic.receiptText, height = 52.dp)
+        val canGoBack = vm.paidParts.isEmpty() && vm.paymentState in setOf(PaymentState.ChooseMethod, PaymentState.EnterBlik,
+            PaymentState.WaitingForCard, PaymentState.Declined, PaymentState.InsertCash, PaymentState.SplitAmount, PaymentState.WaitingForQr)
+        KButton(S.BackToScanning.t(), vm::backToShopping, Modifier.fillMaxWidth(), kind = BtnKind.Secondary, icon = Ic.back,
+            enabled = canGoBack, height = 52.dp)
+    }
+}
+
+@Composable
+private fun SummaryRow(label: String, value: String, color: androidx.compose.ui.graphics.Color = K.p.ink) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 17.sp, color = K.p.ink2, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = color, style = TextStyle(fontFeatureSettings = TABULAR))
+    }
+}
+
+private fun methodIcon(m: PaymentMethod): ImageVector = when (m) {
+    PaymentMethod.Card -> Ic.card
+    PaymentMethod.Blik -> Ic.hash
+    PaymentMethod.Phone -> Ic.phone
+    PaymentMethod.Cash -> Ic.banknote
+    PaymentMethod.Wallet -> Ic.wallet
+    PaymentMethod.Demo -> Ic.flag
+    PaymentMethod.Qr -> Ic.qr
+    PaymentMethod.VoucherOnly -> Ic.ticket
+}
+
+@Composable
 private fun ChooseMethod(vm: KasaViewModel) {
+    val p = K.p
     val lang = LocalLang.current
     val methods = vm.paymentMethods
-    BoxWithConstraints {
-        val tile = ((maxWidth - 20.dp * (methods.size - 1)) / methods.size).coerceIn(130.dp, 200.dp)
-        Column(
-            Modifier.verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            Text(S.ChoosePayment.t(), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                methods.forEach { m ->
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = if (m == PaymentMethod.Demo) Amber.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surface,
-                        shadowElevation = 4.dp,
-                        modifier = Modifier
-                            .size(width = tile, height = tile * 0.9f)
-                            .clickable { vm.choosePayment(m) },
+    Column(Modifier.widthIn(max = 760.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(S.ChoosePayment.t(), fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+        vm.partAmount?.let { NoticeStrip(S.SplitNow.t(formatPrice(it)), NoticeKind.Info) }
+        vm.paymentNote?.let { if (vm.partAmount == null) NoticeStrip(it, NoticeKind.Warn) }
+        methods.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                row.forEach { m ->
+                    Column(
+                        Modifier.weight(1f).height(132.dp).clip(RoundedCornerShape(K.radius)).background(p.panel)
+                            .border(1.dp, p.lineStrong, RoundedCornerShape(K.radius)).clickable { vm.choosePayment(m) }.padding(16.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Column(
-                            Modifier
-                                .fillMaxSize()
-                                .padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Text(m.emoji, fontSize = 52.sp)
-                            Text(m.label(lang), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-                            if (m == PaymentMethod.Wallet) {
-                                Text(formatPrice(vm.shop.kids.wallet), style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary)
-                            }
+                        KIcon(methodIcon(m), size = 36.dp, tint = if (p.highContrast) p.brand else p.brandDark)
+                        Column {
+                            Text(m.label(lang), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                            if (m == PaymentMethod.Wallet) Text(formatPrice(vm.shop.kids.wallet), fontSize = 15.sp, color = p.ink2)
                         }
                     }
                 }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
-            vm.paymentNote?.let { Text(it, color = SaleRed, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center) }
-            // Zaokrąglenie na cel charytatywny (nie w trybie dla dzieci)
-            if (vm.settings.charityEnabled && !vm.settings.kidsMode) {
-                val add = if (vm.roundUp) vm.totals.donation else roundUpDonation(vm.totals.beforeDonation)
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (vm.roundUp) Color(0xFFFCE4EC) else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(2.dp, if (vm.roundUp) Color(0xFFE91E63) else MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier
-                        .widthIn(max = 640.dp)
-                        .fillMaxWidth()
-                        .clickable { vm.toggleRoundUp() },
-                ) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("❤️", fontSize = 34.sp)
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .padding(horizontal = 14.dp)
-                        ) {
-                            Text(S.CharityTitle.t(), style = MaterialTheme.typography.titleLarge)
-                            Text(
-                                if (vm.roundUp) S.CharityOn.t(formatPrice(add), vm.settings.charityName)
-                                else S.CharityBody.t(formatPrice(add), vm.settings.charityName),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        }
-                        Text(if (vm.roundUp) "✓" else "+", fontSize = 30.sp, color = Color(0xFFE91E63))
-                    }
+        }
+        if (vm.settings.on(Opt.SplitPayment) && vm.partAmount == null && !vm.settings.kidsMode) {
+            KButton(S.SplitPay.t(), vm::openSplit, kind = BtnKind.Secondary, icon = Ic.sigma, height = 52.dp)
+        }
+        if (vm.settings.on(Opt.ReceiptChoice)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(S.ReceiptChoiceTitle.t() + ":", fontSize = 17.sp, color = p.ink2, modifier = Modifier.padding(end = 6.dp))
+                listOf("print" to S.ReceiptPrint, "email" to S.ReceiptEmail, "none" to S.ReceiptNone).forEach { (key, label) ->
+                    val on = vm.receiptChoice == key
+                    Text(label.t(), fontSize = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (on) p.onBrand else p.ink,
+                        modifier = Modifier.clip(RoundedCornerShape(K.radius)).background(if (on) p.brand else p.panel)
+                            .border(1.dp, if (on) p.brand else p.lineStrong, RoundedCornerShape(K.radius))
+                            .clickable { vm.chooseReceipt(key) }.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
             }
-            // NIP na paragonie
-            val nip = vm.buyerNip
-            if (nip == null) {
-                OutlinedButton(onClick = vm::openNip, modifier = Modifier.height(52.dp)) { Text(S.NipButton.t()) }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(S.NipOnReceipt.t(formatNip(nip)), style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = vm::clearNip) { Text(S.Remove.t()) }
+        }
+        if (vm.settings.charityEnabled && !vm.settings.kidsMode && vm.paidParts.isEmpty()) {
+            val add = if (vm.roundUp) vm.totals.donation else roundUpDonation(vm.totals.beforeDonation)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(K.radius)).background(if (vm.roundUp) p.brandSoft else p.panel)
+                    .border(1.dp, if (vm.roundUp) p.brand else p.lineStrong, RoundedCornerShape(K.radius)).clickable { vm.toggleRoundUp() }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                KIcon(Ic.heart, size = 28.dp, tint = p.sale)
+                Column(Modifier.weight(1f)) {
+                    Text(S.CharityTitle.t(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (vm.roundUp) S.CharityOn.t(formatPrice(add), vm.settings.charityName) else S.CharityBody.t(formatPrice(add), vm.settings.charityName),
+                        fontSize = 15.sp, color = p.ink2)
                 }
+                KIcon(if (vm.roundUp) Ic.squareCheck else Ic.square, size = 28.dp, tint = if (vm.roundUp) p.brand else p.ink3)
             }
+        }
+        val nip = vm.buyerNip
+        if (nip == null) {
+            KButton(S.NipButton.t(), vm::openNip, kind = BtnKind.Ghost, icon = Ic.building, height = 48.dp, fontSize = 16.sp)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(S.NipOnReceipt.t(formatNip(nip)), fontSize = 17.sp)
+                KButton(S.Remove.t(), vm::clearNip, kind = BtnKind.Ghost, height = 44.dp, fontSize = 15.sp)
+            }
+        }
+    }
+}
+
+/** Płatność dzielona: kwota tej części. */
+@Composable
+private fun SplitAmount(vm: KasaViewModel) {
+    var text by remember { mutableStateOf("") }
+    val amount = CashierMath.parseCash(text)
+    Column(Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(S.SplitTitle.t(), fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        Text(S.RemainingToPay.t() + ": " + formatPrice(vm.remainingToPay), fontSize = 18.sp, color = K.p.ink2)
+        vm.paymentNote?.let { NoticeStrip(it, NoticeKind.Warn) }
+        Display(if (text.isEmpty()) "" else "$text zł", "0,00 zł")
+        Keypad(
+            onDigit = { c ->
+                val ok = when {
+                    c == ',' -> text.isNotEmpty() && !text.contains(',')
+                    text.contains(',') -> text.substringAfter(',').length < 2
+                    else -> text.length < 6
+                }
+                if (ok) text += c
+            },
+            onBackspace = { text = text.dropLast(1) }, onClear = { text = "" }, comma = true,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            KButton(S.Cancel.t(), { vm.choosePartAmount(null) }, Modifier.weight(1f), kind = BtnKind.Secondary)
+            KButton(S.Confirm.t(), { vm.choosePartAmount(amount) }, Modifier.weight(1f), enabled = amount != null)
         }
     }
 }
 
 @Composable
 private fun WaitingForCard(vm: KasaViewModel) {
-    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
-        initialValue = 0.9f, targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "scale",
-    )
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(vm.paymentMethod?.emoji ?: "💳", fontSize = 100.sp, modifier = Modifier.scale(pulse))
-        Text(
-            if (vm.paymentMethod == PaymentMethod.Phone) S.TapPhone.t() else S.TapCard.t(),
-            style = MaterialTheme.typography.headlineMedium,
-            textAlign = TextAlign.Center,
-        )
-        Text(S.Amount.t(formatPrice(vm.totals.toPay)), style = MaterialTheme.typography.titleLarge)
-        Text(S.TerminalSimulated.t(), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = vm::retryPayment) { Text(S.ChangeMethod.t()) }
-            if (vm.settings.demoMode) TextButton(onClick = vm::simulateDecline) { Text(S.TestDecline.t(), color = SaleRed) }
+    val p = K.p
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(0.92f, 1.06f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "s")
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.size(150.dp).scale(pulse).clip(RoundedCornerShape(16.dp)).background(p.brandSoft), contentAlignment = Alignment.Center) {
+            KIcon(if (vm.paymentMethod == PaymentMethod.Phone) Ic.phone else Ic.card, size = 84.dp, tint = if (p.highContrast) p.brand else p.brandDark)
         }
+        Text(if (vm.paymentMethod == PaymentMethod.Phone) S.TapPhone.t() else S.TapCard.t(), fontSize = 28.sp, fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center)
+        Text(S.Amount.t(formatPrice(vm.currentDue)), fontSize = 22.sp)
+        Text(S.TerminalSimulated.t(), color = p.ink2, textAlign = TextAlign.Center, fontSize = 16.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            KButton(S.ChangeMethod.t(), vm::retryPayment, kind = BtnKind.Secondary, height = 52.dp)
+            if (vm.settings.demoMode) KButton(S.TestDecline.t(), vm::simulateDecline, kind = BtnKind.Danger, height = 52.dp)
+        }
+    }
+}
+
+/** PIN na terminalu (kwota powyżej limitu zbliżeniowego). */
+@Composable
+private fun PinEntry(vm: KasaViewModel) {
+    var pin by remember { mutableStateOf("") }
+    Column(Modifier.width(420.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(S.EnterPinTitle.t(), fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        Text(S.Amount.t(formatPrice(vm.currentDue)), fontSize = 20.sp)
+        vm.paymentNote?.let { NoticeStrip(it, NoticeKind.Error) }
+        Display("●".repeat(pin.length), "PIN")
+        Keypad(onDigit = { if (pin.length < 4) pin += it }, onBackspace = { pin = pin.dropLast(1) }, onClear = { pin = "" })
+        KButton("OK", { vm.submitPin(pin); pin = "" }, Modifier.fillMaxWidth(), kind = BtnKind.Pay, enabled = pin.length == 4)
+        Text(S.EnterPinHint.t(), fontSize = 14.sp, color = K.p.ink2, textAlign = TextAlign.Center)
+        KButton(S.ChangeMethodShort.t(), vm::retryPayment, kind = BtnKind.Ghost, height = 44.dp, fontSize = 15.sp)
+    }
+}
+
+/** Płatność kodem QR: klient skanuje kod telefonem i potwierdza na stronie kasy. */
+@Composable
+private fun QrPayment(vm: KasaViewModel) {
+    val p = K.p
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(S.QrTitle.t(), fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        val url = vm.qrPaymentUrl
+        Panel(padding = PaddingValues(16.dp)) {
+            if (url != null) QrImage(url, Modifier.size(260.dp)) else Text(S.EReceiptNoWifi.t())
+        }
+        Text(S.Amount.t(formatPrice(vm.currentDue)), fontSize = 22.sp)
+        Text(S.QrHint.t(), fontSize = 16.sp, color = p.ink2, textAlign = TextAlign.Center)
+        KButton(S.ChangeMethod.t(), vm::retryPayment, kind = BtnKind.Secondary, height = 52.dp)
     }
 }
 
@@ -250,33 +319,15 @@ private fun WaitingForCard(vm: KasaViewModel) {
 private fun BlikEntry(vm: KasaViewModel) {
     var code by remember { mutableStateOf("") }
     BoxWithConstraints {
-        val keyHeight = keyHeightFor(maxHeight, 250.dp)
-        Column(
-            Modifier
-                .width(400.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(S.EnterBlik.t(), style = MaterialTheme.typography.headlineMedium)
-            CodeDisplay(code.chunked(3).joinToString(" "), placeholder = S.BlikPlaceholder.t(), fontSize = 34)
-            NumericKeypad(
-                onDigit = { if (code.length < 6) code += it },
-                onBackspace = { code = code.dropLast(1) },
-                onClear = { code = "" },
-                keyHeight = keyHeight,
-            )
-            Button(
-                onClick = { vm.submitBlik(code) },
-                enabled = code.length == 6,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp),
-            ) { Text(S.PayAmount.t(formatPrice(vm.totals.toPay))) }
-            TextButton(onClick = vm::retryPayment) { Text(S.ChangeMethodShort.t()) }
-            if (vm.settings.demoMode) {
-                Text(S.BlikDemoHint.t(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-            }
+        val keyHeight = ((maxHeight - 290.dp) / 4).coerceIn(44.dp, 64.dp)
+        Column(Modifier.width(420.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(S.EnterBlik.t(), fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+            Display(code.chunked(3).joinToString(" "), S.BlikPlaceholder.t(), size = 32.sp)
+            Keypad(onDigit = { if (code.length < 6) code += it }, onBackspace = { code = code.dropLast(1) }, onClear = { code = "" }, keyHeight = keyHeight)
+            KButton(S.PayAmount.t(formatPrice(vm.currentDue)), { vm.submitBlik(code) }, Modifier.fillMaxWidth(), kind = BtnKind.Pay, enabled = code.length == 6)
+            KButton(S.ChangeMethodShort.t(), vm::retryPayment, kind = BtnKind.Ghost, height = 44.dp, fontSize = 15.sp)
+            if (vm.settings.demoMode) Text(S.BlikDemoHint.t(), color = K.p.ink2, fontSize = 14.sp)
         }
     }
 }

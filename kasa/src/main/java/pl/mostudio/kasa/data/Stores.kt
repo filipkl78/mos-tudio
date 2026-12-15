@@ -77,6 +77,8 @@ fun Product.toJson(): JSONObject = JSONObject().apply {
     put("age", ageRestricted); put("hasBarcode", hasBarcode); put("isBag", isBag)
     put("deposit", deposit); put("stock", stock); put("minStock", minStock)
     put("category", category); put("supplier", supplier); put("imageVersion", imageVersion)
+    put("allergens", JSONArray(allergens.map { it.name })); put("location", location)
+    put("purchasePrice", purchasePrice ?: JSONObject.NULL); put("withdrawn", withdrawn); put("content", content)
 }
 
 fun productFromJson(o: JSONObject): Product = Product(
@@ -97,6 +99,13 @@ fun productFromJson(o: JSONObject): Product = Product(
     category = o.optString("category").trim(),
     supplier = o.optString("supplier").trim(),
     imageVersion = o.optLong("imageVersion"),
+    // Produkty z poprzednich wersji nie miały tych pól — produkty startowe dostają je z katalogu.
+    allergens = o.optJSONArray("allergens")?.strings()?.let { Allergen.parse(it) }
+        ?: CatalogExtras.byCode[o.optString("code").trim()]?.allergens ?: emptySet(),
+    location = if (o.has("location")) o.optString("location").trim() else CatalogExtras.byCode[o.optString("code").trim()]?.location ?: "",
+    purchasePrice = if (o.has("purchasePrice")) o.intOrNull("purchasePrice") else CatalogExtras.byCode[o.optString("code").trim()]?.purchase,
+    withdrawn = o.optBoolean("withdrawn"),
+    content = o.optString("content").trim(),
 )
 
 class ProductStore(file: File) : ListStore<Product>(file) {
@@ -403,7 +412,7 @@ class EmployeeStore(file: File) : ListStore<Employee>(file) {
 fun Promotion.toJson(): JSONObject = JSONObject().apply {
     put("id", id); put("name", name); put("kind", kind.name); put("productCodes", JSONArray(productCodes))
     put("category", category); put("percent", percent); put("buy", buy); put("pay", pay)
-    put("bundleDiscount", bundleDiscount); put("loyaltyOnly", loyaltyOnly)
+    put("bundleDiscount", bundleDiscount); put("minBasket", minBasket); put("loyaltyOnly", loyaltyOnly)
     put("validFrom", validFrom ?: JSONObject.NULL); put("validTo", validTo ?: JSONObject.NULL)
     put("hourFrom", hourFrom ?: JSONObject.NULL); put("hourTo", hourTo ?: JSONObject.NULL); put("active", active)
 }
@@ -418,6 +427,7 @@ fun promotionFromJson(o: JSONObject): Promotion = Promotion(
     buy = o.optInt("buy", 3),
     pay = o.optInt("pay", 2),
     bundleDiscount = o.optInt("bundleDiscount"),
+    minBasket = o.optInt("minBasket"),
     loyaltyOnly = o.optBoolean("loyaltyOnly"),
     validFrom = o.stringOrNull("validFrom"),
     validTo = o.stringOrNull("validTo"),
@@ -444,8 +454,12 @@ class PromotionStore(file: File) : ListStore<Promotion>(file) {
                 if (p.bundleDiscount <= 0) return "Podaj, o ile taniej jest zestaw"
             }
             PromoKind.SecondHalf -> Unit
+            PromoKind.Threshold -> {
+                if (p.minBasket <= 0) return "Podaj, od jakiej kwoty zakupów działa próg"
+                if (p.bundleDiscount <= 0 || p.bundleDiscount >= p.minBasket) return "Rabat progu musi być większy od 0 i mniejszy niż próg"
+            }
         }
-        if (p.kind != PromoKind.Bundle && p.productCodes.isEmpty() && p.category.isBlank()) return "Wybierz produkty albo kategorię"
+        if (p.kind != PromoKind.Bundle && p.kind != PromoKind.Threshold && p.productCodes.isEmpty() && p.category.isBlank()) return "Wybierz produkty albo kategorię"
         if ((p.hourFrom == null) != (p.hourTo == null)) return "Podaj obie godziny (od i do) albo żadnej"
         if (p.hourFrom != null && (p.hourFrom !in 0..23 || p.hourTo!! !in 0..24 || p.hourFrom == p.hourTo)) return "Nieprawidłowe godziny"
         if (p.validFrom != null && p.validTo != null && p.validFrom > p.validTo) return "Data „od” jest późniejsza niż „do”"
@@ -484,10 +498,31 @@ class CustomerStore(file: File) : ListStore<Customer>(file) {
     override fun encode(item: Customer) = JSONObject().apply {
         put("phone", item.phone); put("points", item.points); put("visits", item.visits); put("spent", item.spent)
         put("joinedAt", item.joinedAt); put("lastVisit", item.lastVisit)
+        if (item.allergens.isNotEmpty()) put("allergens", JSONArray(item.allergens.map { it.name }))
+        item.birthday?.let { put("birthday", it) }
+        if (item.birthdayUsedYear > 0) put("birthdayUsedYear", item.birthdayUsedYear)
+        if (item.stamps > 0) put("stamps", item.stamps)
     }
 
     override fun decode(o: JSONObject) = Customer(o.getString("phone"), o.optInt("points"), o.optInt("visits"),
-        o.optInt("spent"), o.optLong("joinedAt"), o.optLong("lastVisit"))
+        o.optInt("spent"), o.optLong("joinedAt"), o.optLong("lastVisit"),
+        allergens = Allergen.parse(o.optJSONArray("allergens")?.strings() ?: emptyList()),
+        birthday = o.stringOrNull("birthday")?.takeIf { Loyalty.validBirthday(it) },
+        birthdayUsedYear = o.optInt("birthdayUsedYear"),
+        stamps = o.optInt("stamps"))
+
+    private fun change(phone: String, f: (Customer) -> Customer): Customer? {
+        val i = items.indexOfFirst { it.phone == phone }
+        if (i < 0) return null
+        items[i] = f(items[i])
+        save()
+        return items[i]
+    }
+
+    fun setAllergens(phone: String, allergens: Set<Allergen>) = change(phone) { it.copy(allergens = allergens) }
+    fun setBirthday(phone: String, birthday: String?) = change(phone) { it.copy(birthday = birthday) }
+    fun useBirthday(phone: String, year: Int) = change(phone) { it.copy(birthdayUsedYear = year) }
+    fun addStamps(phone: String, delta: Int) = change(phone) { it.copy(stamps = (it.stamps + delta).coerceAtLeast(0)) }
 
     fun find(phone: String): Customer? = items.firstOrNull { it.phone == phone }
 

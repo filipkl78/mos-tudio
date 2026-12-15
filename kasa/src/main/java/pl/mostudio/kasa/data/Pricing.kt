@@ -15,7 +15,9 @@ class PriceContext(val loyalty: Boolean, promotions: List<Promotion>, val now: L
     fun discounts(line: Line): List<Pair<String, Grosze>> {
         val p = line.product
         val regular = line.regularTotal
-        if (line.rewardId != null) return listOf("Nagroda za punkty — gratis" to regular)
+        if (line.rewardId != null) {
+            return listOf((if (line.rewardId == Loyalty.STAMP_REWARD_ID) "Gratis za pieczątki" else "Nagroda za punkty — gratis") to regular)
+        }
 
         val list = mutableListOf<Pair<String, Grosze>>()
         var unit = p.price
@@ -44,14 +46,33 @@ class PriceContext(val loyalty: Boolean, promotions: List<Promotion>, val now: L
                 PromoKind.SecondHalf -> if (!line.isWeighed && line.quantity >= 2) {
                     candidates += promo.name to (line.quantity / 2) * (unit / 2)
                 }
-                PromoKind.Bundle -> Unit // liczone dla całego koszyka
+                PromoKind.Bundle, PromoKind.Threshold -> Unit // liczone dla całego koszyka
             }
         }
         candidates.filter { it.second > 0 }.maxByOrNull { it.second }?.let { (label, value) ->
             list += label to minOf(value, base)
         }
+        manualDiscount(line, regular - list.sumOf { it.second })?.let { list += it }
         return list
     }
+
+    /** Rabat ręczny kasjera na pozycję (liczony od ceny po innych rabatach). */
+    private fun manualDiscount(line: Line, left: Grosze): Pair<String, Grosze>? {
+        if (left <= 0) return null
+        val value = when {
+            line.manualPercent > 0 -> left * line.manualPercent / 100
+            line.manualAmount > 0 -> minOf(line.manualAmount, left)
+            else -> return null
+        }
+        val label = (if (line.manualPercent > 0) "Rabat ${line.manualPercent}%" else "Rabat") +
+            (if (line.manualReason.isNotBlank()) " (${line.manualReason})" else "")
+        return if (value > 0) label to value else null
+    }
+
+    /** Progi: „−X zł przy zakupach od Y zł” (od wartości po rabatach na pozycjach i zestawach). Działa najlepszy próg. */
+    fun threshold(base: Grosze): Amount? =
+        active.filter { it.kind == PromoKind.Threshold && it.minBasket > 0 && base >= it.minBasket }
+            .maxByOrNull { it.bundleDiscount }?.let { Amount(it.name, minOf(it.bundleDiscount, base)) }
 
     fun total(line: Line): Grosze = line.regularTotal - discounts(line).sumOf { it.second }
 
@@ -119,6 +140,11 @@ fun computeTotals(
         left -= d
         Amount(b.label, d)
     }
+    val thresholdAmounts = listOfNotNull(ctx.threshold(left)).map { t ->
+        val d = minOf(t.value, left).coerceAtLeast(0)
+        left -= d
+        Amount(t.label, d)
+    }
     val couponBase = left
     val couponAmounts = coupons.map { c ->
         val d = minOf(c.discountFor(couponBase), left).coerceAtLeast(0)
@@ -155,7 +181,7 @@ fun computeTotals(
         val gross = rateGross[i] - rateShares[i]
         VatRow(rate, gross, (gross * rate.percent / (100.0 + rate.percent)).roundToInt())
     }
-    return Totals(regular, regular - afterLines, bundleAmounts, couponAmounts, rewardAmounts, deposits,
+    return Totals(regular, regular - afterLines, bundleAmounts + thresholdAmounts, couponAmounts, rewardAmounts, deposits,
         voucherAmounts, voucherRemainder, giftAmounts, donation, vat)
 }
 

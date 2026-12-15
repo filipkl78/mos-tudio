@@ -99,6 +99,24 @@ interface ShopActions {
 
     /** Podsumowanie dzisiejszej sprzedaży. */
     fun today(): String
+
+    /** /cena kod albo nazwa — cena, cena z kartą, stan. */
+    fun price(query: String): String = "Ta kasa nie obsługuje tego polecenia"
+
+    /** /zmien kod cena — nowa cena produktu. */
+    fun setPrice(args: String): String = "Ta kasa nie obsługuje tego polecenia"
+
+    /** /stan — co się teraz dzieje na kasie. */
+    fun status(): String = "Ta kasa nie obsługuje tego polecenia"
+
+    /** /blokuj (true) i /odblokuj (false). */
+    fun lock(on: Boolean): String = "Ta kasa nie obsługuje tego polecenia"
+
+    /** /kasa — gotówka w kasecie. */
+    fun cash(): String = "Ta kasa nie obsługuje tego polecenia"
+
+    /** /tydzien — podsumowanie tygodnia. */
+    fun week(): String = "Ta kasa nie obsługuje tego polecenia"
 }
 
 /** Powiadomienia przez ntfy (darmowa aplikacja ntfy na telefon, bez zakładania konta). */
@@ -208,6 +226,11 @@ class Outbox(
         if (settings.notifyHelp) notify("staff:$what", "🔔 $what", listOf("bell"))
     }
 
+    /** Ważna informacja dla kierownika (duże zakupy, storna, daty ważności, cel dnia, bateria, tydzień). */
+    fun alert(text: String) {
+        notify("alert:" + text.hashCode(), text, listOf("information_source"), minGapMs = 10 * 60_000L)
+    }
+
     /** Po sprzedaży: produkty, które właśnie spadły do stanu minimalnego (raz dziennie na produkt). */
     fun checkLowStock(codes: Collection<String>, now: Long = System.currentTimeMillis()) {
         if (!settings.notifyLowStock || !phoneReady) return
@@ -217,7 +240,7 @@ class Outbox(
         if (low.isEmpty()) return
         low.forEach { lowStockDay[it.code] = today }
         val text = "⚠️ Kończy się towar:\n" + low.joinToString("\n") {
-            "• ${it.emoji} ${it.name}: zostało ${formatAmount(it.stock, it.unit == SaleUnit.Kilogram)}"
+            "• ${it.name}: zostało ${formatAmount(it.stock, it.unit == SaleUnit.Kilogram)}"
         }
         notify("lowstock:" + low.joinToString(",") { it.code }, text, listOf("warning"), minGapMs = 0, now = now, buttons = ORDER_BUTTON)
     }
@@ -296,13 +319,21 @@ class Outbox(
         val chat = (callback?.optJSONObject("message") ?: message)?.optJSONObject("chat")?.opt("id")?.toString() ?: return
         // Polecenia przyjmujemy tylko z czatu właściciela sklepu
         if (chat != chatId) return
-        val command = (callback?.optString("data") ?: message?.optString("text").orEmpty())
-            .trim().lowercase().substringBefore('@').substringBefore(' ')
+        val full = (callback?.optString("data") ?: message?.optString("text").orEmpty()).trim()
+        val command = full.lowercase().substringBefore(' ').substringBefore('@')
+        val args = full.substringAfter(' ', "").trim()
         var buttons = emptyList<Pair<String, String>>()
         val reply: String? = when (command) {
             "order", "/zamow", "/zamów", "/zamowienie" -> actions.orderLowStock()
             "low", "/braki" -> actions.lowStock().let { (text, canOrder) -> if (canOrder) buttons = ORDER_BUTTON.take(1); text }
             "/raport", "/dzis", "/dziś" -> actions.today()
+            "/cena" -> if (args.isBlank()) "Napisz: /cena kod albo nazwa, np. /cena mleko" else actions.price(args)
+            "/zmien", "/zmień" -> actions.setPrice(args)
+            "/stan" -> actions.status()
+            "/blokuj" -> actions.lock(true)
+            "/odblokuj" -> actions.lock(false)
+            "/kasa" -> actions.cash()
+            "/tydzien", "/tydzień" -> actions.week()
             "/start", "/pomoc", "/help" -> BOT_HELP
             else -> if (message != null) BOT_HELP else null
         }
@@ -381,7 +412,9 @@ class Outbox(
 
     companion object {
         val ORDER_BUTTON = listOf("🧾 Zamów towar" to "order", "📦 Pokaż braki" to "low")
-        const val BOT_HELP = "Polecenia kasy:\n/zamow — zamów towar, którego brakuje\n/braki — co się kończy\n/raport — sprzedaż dzisiaj"
+        const val BOT_HELP = "Polecenia kasy:\n/zamow — zamów towar, którego brakuje\n/braki — co się kończy\n/raport — sprzedaż dzisiaj\n" +
+            "/tydzien — ten tydzień i poprzedni\n/cena mleko — cena i stan\n/zmien 2000000000015 3,79 — nowa cena\n" +
+            "/stan — co się dzieje na kasie\n/kasa — gotówka w kasecie\n/blokuj, /odblokuj — wyłącz albo włącz kasę"
     }
 
     private fun hadSales(day: String): Boolean {

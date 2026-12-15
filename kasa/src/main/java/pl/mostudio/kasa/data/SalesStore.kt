@@ -78,6 +78,28 @@ data class SaleRecord(
     /** Kasa pracownika: kto obsługiwał i ile gotówki wypłacono z karty (cashback). */
     val cashier: String = "",
     val cashback: Grosze = 0,
+    /** Płatność dzielona: metoda -> kwota (pusta = cała kwota metodą [method]). */
+    val payments: List<Amount> = emptyList(),
+    /** Numer losu w loterii paragonowej (puste = bez losu). */
+    val lottery: String = "",
+    /** Zdrapka: co wygrano i kod kuponu (null = bez zdrapki). */
+    val scratchPrize: String = "",
+    val scratchCode: String? = null,
+    /** „print”, „email” (e-paragon) albo „none” (bez paragonu). */
+    val receiptChoice: String = "print",
+    /** Tryb szkoleniowy — nie liczy się do utargu. */
+    val training: Boolean = false,
+    /** Ile pozycji skasowano (storno) w trakcie paragonu. */
+    val voids: Int = 0,
+    /** Karty podarunkowe sprzedane na tym paragonie (kody). */
+    val giftCardsSold: List<String> = emptyList(),
+    /** Bon wydany zamiast reszty, gdy w kasecie zabrakło monet. */
+    val changeVoucherCode: String? = null,
+    val changeVoucherAmount: Grosze = 0,
+    /** Kody kuponów z tego paragonu (do oznaczenia jako wykorzystane). */
+    val couponCodes: List<String> = emptyList(),
+    /** Poziom karty klienta w chwili zakupu. */
+    val tier: String = "",
 ) {
     val discount: Grosze get() = lineDiscount + coupons.sumOf { it.value } + bundles.sumOf { it.value } + rewards.sumOf { it.value }
     val productsTotal: Grosze get() = regular - discount
@@ -225,7 +247,7 @@ class SalesStore(dir: File) {
 
     fun summary(from: Long, to: Long, vouchers: List<Voucher>, ratings: List<Rating>): Summary {
         val inRange = sales.filter { it.timestamp in from until to }
-        val real = inRange.filter { !it.demo }
+        val real = inRange.filter { !it.demo && !it.training }
         val rets = returns.filter { it.timestamp in from until to }
         val issued = vouchers.filter { it.createdAt in from until to && it.containers > 0 }
         val rated = ratings.filter { it.time in from until to }
@@ -238,7 +260,7 @@ class SalesStore(dir: File) {
         }
         return Summary(
             count = real.size,
-            demoCount = inRange.size - real.size,
+            demoCount = inRange.count { it.demo || it.training },
             revenue = real.sumOf { it.toPay },
             discounts = real.sumOf { it.discount },
             deposits = real.sumOf { it.deposits },
@@ -247,7 +269,8 @@ class SalesStore(dir: File) {
             returnsTotal = rets.sumOf { it.total },
             returnsCount = rets.size,
             avgDurationMs = if (real.isEmpty()) 0 else real.sumOf { it.durationMs } / real.size,
-            methods = real.groupBy { it.method }.map { (m, l) -> MethodStat(m, l.size, l.sumOf { it.toPay }) }
+            methods = real.flatMap { r -> r.payments.ifEmpty { listOf(Amount(r.method, r.toPay)) } }
+                .groupBy { it.label }.map { (m, l) -> MethodStat(m, l.size, l.sumOf { it.value }) }
                 .sortedByDescending { it.total },
             vat = real.flatMap { it.vat }.groupBy { it.vat }.toSortedMap()
                 .map { (v, rows) -> VatRow(v, rows.sumOf { it.gross }, rows.sumOf { it.tax }) },
@@ -333,6 +356,16 @@ class SalesStore(dir: File) {
             put("store", s.store); put("storeAddress", s.storeAddress)
             if (s.cashier.isNotBlank()) put("cashier", s.cashier)
             if (s.cashback > 0) put("cashback", s.cashback)
+            if (s.payments.isNotEmpty()) put("payments", amountsToJson(s.payments))
+            if (s.lottery.isNotBlank()) put("lottery", s.lottery)
+            if (s.scratchPrize.isNotBlank()) { put("scratchPrize", s.scratchPrize); put("scratchCode", s.scratchCode ?: JSONObject.NULL) }
+            if (s.receiptChoice != "print") put("receiptChoice", s.receiptChoice)
+            if (s.training) put("training", true)
+            if (s.voids > 0) put("voids", s.voids)
+            if (s.giftCardsSold.isNotEmpty()) put("giftCardsSold", JSONArray(s.giftCardsSold))
+            s.changeVoucherCode?.let { put("changeVoucherCode", it); put("changeVoucherAmount", s.changeVoucherAmount) }
+            if (s.couponCodes.isNotEmpty()) put("couponCodes", JSONArray(s.couponCodes))
+            if (s.tier.isNotBlank()) put("tier", s.tier)
         }
 
         fun saleFromJson(o: JSONObject): SaleRecord {
@@ -392,6 +425,18 @@ class SalesStore(dir: File) {
                 storeAddress = o.optString("storeAddress"),
                 cashier = o.optString("cashier"),
                 cashback = o.optInt("cashback"),
+                payments = amountsFromJson(o.optJSONArray("payments")),
+                lottery = o.optString("lottery"),
+                scratchPrize = o.optString("scratchPrize"),
+                scratchCode = o.stringOrNull("scratchCode"),
+                receiptChoice = o.optString("receiptChoice", "print").ifBlank { "print" },
+                training = o.optBoolean("training"),
+                voids = o.optInt("voids"),
+                giftCardsSold = o.optJSONArray("giftCardsSold")?.strings() ?: emptyList(),
+                changeVoucherCode = o.stringOrNull("changeVoucherCode"),
+                changeVoucherAmount = o.optInt("changeVoucherAmount"),
+                couponCodes = o.optJSONArray("couponCodes")?.strings() ?: emptyList(),
+                tier = o.optString("tier"),
             )
         }
 

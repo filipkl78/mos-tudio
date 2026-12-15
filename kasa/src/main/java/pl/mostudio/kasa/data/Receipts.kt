@@ -36,6 +36,7 @@ object ReceiptContent {
         add(ReceiptRow("WYDRUK NIEFISKALNY", center = true, bold = true))
         add(ReceiptRow("(sklep do zabawy — dokument demonstracyjny)", center = true))
         if (s.demo) add(ReceiptRow("*** TRYB DEMO — BEZ PŁATNOŚCI ***", center = true, bold = true))
+        if (s.training) add(ReceiptRow("*** TRYB SZKOLENIOWY — TO NIE SPRZEDAŻ ***", center = true, bold = true))
         add(ReceiptRow(""))
         add(ReceiptRow(Dates.dateTime(s.timestamp), "nr ${s.number}"))
         if (s.kiosk.isNotBlank()) add(ReceiptRow(s.kiosk))
@@ -52,7 +53,8 @@ object ReceiptContent {
         s.coupons.forEach { add(ReceiptRow("Kupon: ${it.label}", formatPrice(-it.value))) }
         s.rewards.forEach { add(ReceiptRow(it.label, formatPrice(-it.value))) }
         add(ReceiptRow("Sprzedaż opodatkowana", formatPrice(s.productsTotal)))
-        s.vat.forEach { add(ReceiptRow("PTU ${it.vat.letter} ${it.vat.percent}%", formatPrice(it.tax))) }
+        s.vat.forEach { add(ReceiptRow(if (it.vat == Vat.Z) "Poza VAT (karty podarunkowe)" else "PTU ${it.vat.letter} ${it.vat.percent}%",
+            if (it.vat == Vat.Z) formatPrice(it.gross) else formatPrice(it.tax))) }
         add(ReceiptRow("SUMA PTU", formatPrice(s.vat.sumOf { it.tax })))
         if (s.deposits > 0) add(ReceiptRow("Kaucja za opakowania", formatPrice(s.deposits)))
         s.vouchers.forEach { add(ReceiptRow(it.label, formatPrice(-it.value))) }
@@ -60,7 +62,8 @@ object ReceiptContent {
         if (s.donation > 0) add(ReceiptRow("Darowizna: ${s.charity}", formatPrice(s.donation)))
         add(ReceiptRow(""))
         add(ReceiptRow("SUMA PLN", formatPrice(s.toPay), bold = true, big = true))
-        add(ReceiptRow("Płatność: ${s.method}", formatPrice(s.toPay)))
+        if (s.payments.isEmpty()) add(ReceiptRow("Płatność: ${s.method}", formatPrice(s.toPay)))
+        else s.payments.forEach { add(ReceiptRow("Płatność: ${it.label}", formatPrice(it.value))) }
         if (s.cashGiven > 0) {
             add(ReceiptRow("Gotówka (na niby)", formatPrice(s.cashGiven)))
             add(ReceiptRow("Reszta", formatPrice(s.change)))
@@ -69,15 +72,29 @@ object ReceiptContent {
         if (s.cashback > 0) add(ReceiptRow("Wypłata gotówki z karty (poza paragonem)", formatPrice(s.cashback)))
         if (s.cashier.isNotBlank()) add(ReceiptRow("Kasjer: ${s.cashier}"))
         if (s.newVoucherCode != null) add(ReceiptRow("Reszta na nowym bonie", formatPrice(s.newVoucherAmount)))
+        s.changeVoucherCode?.let {
+            add(ReceiptRow("Reszta na bonie (brak monet)", formatPrice(s.changeVoucherAmount)))
+            add(ReceiptRow("  kod bonu: $it"))
+        }
+        if (s.giftCardsSold.isNotEmpty()) {
+            add(ReceiptRow("Sprzedane karty podarunkowe:"))
+            s.giftCardsSold.forEach { add(ReceiptRow("  kod: $it")) }
+        }
         if (s.discount > 0) add(ReceiptRow("Twoja oszczędność", formatPrice(s.discount), bold = true))
         if (s.loyalty) {
             add(ReceiptRow("Karta stałego klienta", s.customer?.let(::maskPhone) ?: "TAK"))
+            if (s.tier.isNotBlank()) add(ReceiptRow("Poziom karty", s.tier))
             if (s.pointsEarned > 0 || s.pointsUsed > 0) {
                 add(ReceiptRow("Punkty: +${s.pointsEarned}" + if (s.pointsUsed > 0) " / −${s.pointsUsed}" else "",
                     s.pointsBalance?.let { "saldo $it" } ?: ""))
             }
         }
         add(ReceiptRow("Czas zakupów", formatDuration(s.durationMs)))
+        if (s.lottery.isNotBlank()) add(ReceiptRow("Los w loterii paragonowej", "nr ${s.lottery}", bold = true))
+        if (s.scratchPrize.isNotBlank()) {
+            add(ReceiptRow("Zdrapka: ${s.scratchPrize}"))
+            s.scratchCode?.let { add(ReceiptRow("  kupon: $it (ważny 30 dni)")) }
+        }
         s.approvals.forEach { add(ReceiptRow(it)) }
         if (s.kids) {
             add(ReceiptRow(""))

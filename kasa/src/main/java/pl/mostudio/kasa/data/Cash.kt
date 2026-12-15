@@ -110,6 +110,28 @@ class CashDrawer(private val file: File) {
         return total - before
     }
 
+    /** Wpłata do kasety (KP): kwota trafia do kasety w banknotach i monetach (najpierw największe). */
+    fun payIn(amount: Grosze) {
+        if (amount <= 0) return
+        counts = counts.withCash(CashierMath.pieces(amount))
+        save()
+    }
+
+    /** Wypłata z kasety (KW). Zwraca wyjęte sztuki albo null, gdy nie da się wyjąć dokładnie tej kwoty. */
+    fun payOut(amount: Grosze): Map<Denomination, Int>? {
+        if (amount <= 0 || amount > total) return null
+        val taken = Change.make(amount, counts) ?: return null
+        counts = counts.mapValues { (d, n) -> n - (taken[d] ?: 0) }.filterValues { it > 0 }
+        save()
+        return taken
+    }
+
+    /** Po przeliczeniu kasety przy zamknięciu zmiany: kaseta ma dokładnie to, co policzono. */
+    fun replaceWithCounted(counted: Map<Denomination, Int>) {
+        counts = counted.filterValues { it > 0 }
+        save()
+    }
+
     companion object {
         /** Pogotowie kasowe na start: 627,60 zł w monetach i drobnych banknotach. */
         val FLOAT: Map<Denomination, Int> = mapOf(

@@ -1,5 +1,19 @@
 package pl.mostudio.kasa.ui.screens
 
+import pl.mostudio.kasa.ui.theme.K
+import pl.mostudio.kasa.ui.icons.Ic
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.platform.LocalInspectionMode
 import android.os.SystemClock
 import com.google.mlkit.common.model.LocalModel
 import com.google.mlkit.vision.label.ImageLabeling
@@ -190,8 +204,9 @@ fun CameraBox(
     onScores: ((FloatArray) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val preview = LocalInspectionMode.current
     var hasPermission by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+        mutableStateOf(!preview && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     var permissionDenied by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -199,17 +214,16 @@ fun CameraBox(
         permissionDenied = !granted
     }
     LaunchedEffect(Unit) {
-        if (!hasPermission) launcher.launch(Manifest.permission.CAMERA)
+        if (!hasPermission && !preview) launcher.launch(Manifest.permission.CAMERA)
     }
     var noCamera by remember { mutableStateOf(false) }
 
     Box(
-        modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF101816)),
+        modifier.clip(RoundedCornerShape(K.radius)).background(Color(0xFF15191D)),
         contentAlignment = Alignment.Center,
     ) {
         when {
+            preview -> Viewfinder(onScores != null)
             hasPermission && !noCamera -> {
                 CameraScanner(
                     useFrontCamera = useFrontCamera,
@@ -218,51 +232,64 @@ fun CameraBox(
                     modifier = Modifier.fillMaxSize(),
                     onScores = onScores,
                 )
-                // Ramka celownika: wąska na kod kreskowy, kwadratowa na owoc lub warzywo
-                Box(
-                    if (onScores != null) Modifier.fillMaxHeight(0.7f).aspectRatio(1f)
-                        .border(3.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(24.dp))
-                    else Modifier.fillMaxWidth(0.75f).height(120.dp)
-                        .border(3.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
-                )
-                Text(
-                    hint,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 12.dp, start = 12.dp, end = 12.dp)
-                        .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(50))
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                )
-                FilledTonalIconButton(
-                    onClick = onToggleCamera,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(12.dp)
-                        .size(52.dp),
-                ) { Text("🔄", fontSize = 22.sp) }
+                Viewfinder(onScores != null)
             }
             noCamera -> CameraMessage(S.CameraNoCamera.t())
             else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CameraMessage(
-                    if (permissionDenied) S.CameraNoPermission.t() else S.CameraStarting.t()
-                )
+                CameraMessage(if (permissionDenied) S.CameraNoPermission.t() else S.CameraStarting.t())
                 if (permissionDenied) {
-                    Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.padding(top = 12.dp)) {
-                        Text(S.CameraAllow.t())
-                    }
+                    KButton(S.CameraAllow.t(), { launcher.launch(Manifest.permission.CAMERA) }, Modifier.padding(top = 12.dp), height = 48.dp)
                 }
             }
         }
+        if (preview || (hasPermission && !noCamera)) {
+            Row(
+                Modifier.align(Alignment.TopStart).padding(12.dp).clip(RoundedCornerShape(K.radiusSmall))
+                    .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                KIcon(Ic.scan, size = 18.dp, tint = Color.White)
+                Text(hint, color = Color.White, fontSize = 15.sp)
+            }
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(12.dp).size(48.dp).clip(RoundedCornerShape(K.radius))
+                    .background(Color.Black.copy(alpha = 0.55f)).clickable(onClick = onToggleCamera),
+                contentAlignment = Alignment.Center,
+            ) { KIcon(Ic.refresh, size = 24.dp, tint = Color.White, description = "Zmień kamerę") }
+        }
+    }
+}
+
+/** Celownik: narożniki ramki i czerwona linia lasera (wąsko na kod kreskowy, kwadrat na owoc). */
+@Composable
+private fun Viewfinder(square: Boolean) {
+    val laser = rememberInfiniteTransition(label = "laser").animateFloat(0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "a")
+    Canvas(Modifier.fillMaxSize()) {
+        val w = if (square) size.height * 0.68f else size.width * 0.76f
+        val h = if (square) size.height * 0.68f else minOf(size.height * 0.42f, 150.dp.toPx())
+        val left = (size.width - w) / 2
+        val top = (size.height - h) / 2
+        val c = minOf(w, h) * 0.18f
+        val stroke = 4.dp.toPx()
+        val white = Color.White
+        fun corner(x: Float, y: Float, dx: Float, dy: Float) {
+            drawLine(white, Offset(x, y), Offset(x + dx * c, y), stroke, cap = StrokeCap.Square)
+            drawLine(white, Offset(x, y), Offset(x, y + dy * c), stroke, cap = StrokeCap.Square)
+        }
+        corner(left, top, 1f, 1f)
+        corner(left + w, top, -1f, 1f)
+        corner(left, top + h, 1f, -1f)
+        corner(left + w, top + h, -1f, -1f)
+        if (!square) drawLine(Color(0xFFFF3B30).copy(alpha = laser.value), Offset(left + 12.dp.toPx(), top + h / 2),
+            Offset(left + w - 12.dp.toPx(), top + h / 2), 2.dp.toPx())
     }
 }
 
 @Composable
 private fun CameraMessage(text: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("📷", fontSize = 52.sp)
-        Text(text, color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        KIcon(Ic.camera, size = 48.dp, tint = Color.White.copy(alpha = 0.8f))
+        Text(text, color = Color.White, textAlign = TextAlign.Center, fontSize = 17.sp)
     }
 }

@@ -12,7 +12,12 @@ object DefaultCatalog {
     const val STORE_ADDRESS = "ul. Przykładowa 1, 00-001 Miasto"
     const val DEFAULT_PIN = "1234"
 
-    val products = listOf(
+    val products = baseProducts().map { p ->
+        val e = CatalogExtras.byCode[p.code] ?: return@map p
+        p.copy(allergens = e.allergens, location = e.location, purchasePrice = e.purchase)
+    }
+
+    private fun baseProducts() = listOf(
         Product("2000000000015", "Mleko 3,2% 1 l", 349, "🥛", Vat.C, loyaltyPrice = 299, stock = 24.0, minStock = 6.0, category = "Nabiał", supplier = "Hurtownia nabiału"),
         Product("2000000000022", "Masło 82% 200 g", 799, "🧈", Vat.C, stock = 15.0, minStock = 5.0, category = "Nabiał", supplier = "Hurtownia nabiału"),
         Product("2000000000039", "Jogurt naturalny 400 g", 299, "🥣", Vat.C, stock = 20.0, minStock = 5.0, category = "Nabiał", supplier = "Hurtownia nabiału"),
