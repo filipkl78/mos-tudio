@@ -237,7 +237,7 @@
       case 'customers': S.customers = m; renderCustomers(); break;
       case 'orders': S.orders = m; renderOrders(); break;
       case 'extras': S.extras = m; renderExtras(); break;
-      case 'office': S.office = m; renderOffice(); renderWarehouse(); renderCoupons(); break;
+      case 'office': S.office = m; renderOffice(); renderSchedule(); renderWarehouse(); renderCoupons(); break;
       case 'analytics': S.analytics = m; renderAnalytics(); break;
       case 'stockCard': showStockCard(m); break;
       case 'productCopied': closeModal(); openProductModal(m.code); break;
@@ -1788,6 +1788,57 @@ function doPost(e) {
        <td class="r" style="color:${sh.difference === 0 ? 'var(--green)' : 'var(--red)'}">${sh.closedAt ? esc(sh.differenceText) : ''}</td></tr>`), 'Brak zmian — kasjer otwiera zmianę PIN-em w kasie pracownika.')
       + (o.cashMoves.length ? table(['Czas', 'Rodzaj', 'Kwota', 'Powód', 'Kto'], o.cashMoves.map((m) => `<tr><td>${dateTimeOf(m.time)}</td><td>${m.in ? 'KP wpłata' : 'KW wypłata'}</td><td class="r">${esc(m.amount)}</td><td>${esc(m.reason)}</td><td>${esc(m.who)}</td></tr>`), '') : '');
   }
+  function renderSchedule() {
+    const o = S.office;
+    if (!o || !o.schedule) return;
+    const sel = $('schedEmployee');
+    const keep = sel.value;
+    sel.innerHTML = o.employees.map((n) => `<option>${esc(n)}</option>`).join('');
+    if (keep) sel.value = keep;
+    const days = {};
+    o.schedule.forEach((x) => { (days[x.day] = days[x.day] || []).push(x); });
+    $('schedList').innerHTML = Object.keys(days).sort().map((d) => `<div class="sched-day"><b>${esc(d)}</b> <span class="muted">${esc(weekdayOf(d))}</span>
+      ${days[d].map((x) => `<div class="toolbar" style="margin:4px 0"><span class="grow">${esc(x.employee)} · ${esc(x.from)}–${esc(x.to)}${x.note ? ` <span class="muted">(${esc(x.note)})</span>` : ''}</span>
+      <button class="small ghost mgr" data-sched-x="${x.id}" title="Usuń">${ic('trash')}</button></div>`).join('')}</div>`).join('')
+      || '<div class="empty">Grafik jest pusty</div>';
+    $('supplierList').innerHTML = table(['Dostawca', 'Produkty', 'Do zamówienia', 'Telefon', 'E-mail', ''], o.suppliers.map((x) =>
+      `<tr><td>${esc(x.name)}${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ''}</td><td class="r">${x.products}</td>
+       <td class="r">${x.low ? `<span class="tag warn">${x.low}</span>` : '—'}</td>
+       <td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : '—'}</td><td>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : '—'}</td>
+       <td class="actions-cell mgr"><button class="small" data-sup-edit="${esc(x.name)}">Edytuj</button></td></tr>`), 'Brak dostawców');
+  }
+  function weekdayOf(d) {
+    const t = new Date(d + 'T12:00:00');
+    return isNaN(t) ? '' : ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'][t.getDay()];
+  }
+  $('schedForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    send({ type: 'scheduleAdd', employee: f.employee.value, day: f.day.value, from: f.from.value.trim(), to: f.to.value.trim(), note: f.note.value });
+    f.note.value = '';
+  });
+  $('schedList').addEventListener('click', (e) => { const b = e.target.closest('[data-sched-x]'); if (b && confirm('Usunąć zmianę z grafiku?')) send({ type: 'scheduleDelete', id: Number(b.dataset.schedX) }); });
+  $('schedPrintBtn').onclick = () => printHtml(`<h1>Grafik pracy</h1>${$('schedList').innerHTML.replace(/<button[^>]*>[\s\S]*?<\/button>/g, '')}`);
+  function supplierModal(name) {
+    const x = (S.office.suppliers || []).find((s) => s.name === name) || { name: '', phone: '', email: '', note: '' };
+    modal(`<h3>${name ? 'Dostawca' : 'Nowy dostawca'}</h3>
+      <form class="form" id="supForm">
+        <label>Nazwa<input name="name" value="${esc(x.name)}" ${name ? 'readonly' : ''} required></label>
+        <label>Telefon<input name="phone" value="${esc(x.phone)}"></label>
+        <label>E-mail<input name="email" type="email" value="${esc(x.email)}"></label>
+        <label>Uwagi<textarea name="note" rows="2">${esc(x.note)}</textarea></label>
+        <div class="actions"><button class="primary">Zapisz</button>${name ? '<button type="button" class="ghost" id="supDel">Usuń dane</button>' : ''}<button type="button" class="ghost" data-close>Anuluj</button></div>
+      </form>`);
+    $('supForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const f = e.target;
+      send({ type: 'supplierSave', name: f.name.value, phone: f.phone.value, email: f.email.value, note: f.note.value });
+      closeModal();
+    });
+    if (name) $('supDel').onclick = () => { send({ type: 'supplierDelete', name }); closeModal(); };
+  }
+  $('supplierAddBtn').onclick = () => supplierModal('');
+  $('supplierList').addEventListener('click', (e) => { const b = e.target.closest('[data-sup-edit]'); if (b) supplierModal(b.dataset.supEdit); });
   $('taskForm').addEventListener('submit', (e) => { e.preventDefault(); const t = e.target.text.value.trim(); if (t) { send({ type: 'taskAdd', text: t }); e.target.text.value = ''; } });
   $('noteForm').addEventListener('submit', (e) => { e.preventDefault(); const t = e.target.text.value.trim(); if (t) { send({ type: 'noteAdd', text: t }); e.target.text.value = ''; } });
   $('tasksAutoBtn').onclick = () => send({ type: 'tasksAuto' });

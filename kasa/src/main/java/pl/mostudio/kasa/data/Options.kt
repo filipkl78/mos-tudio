@@ -31,6 +31,11 @@ enum class Opt(
     ReceiptChoice("receiptChoice", "Zakupy", "Pytaj: paragon drukowany, e-paragon albo bez paragonu", OptKind.Bool, true),
     RestoreBasket("restoreBasket", "Zakupy", "Przywróć koszyk po ponownym uruchomieniu kasy", OptKind.Bool, true),
     ShoppingLists("shoppingLists", "Zakupy", "Listy zakupów z telefonu (odhaczane na kasie)", OptKind.Bool, true),
+    Hints("hints", "Zakupy", "Podpowiedzi: zestaw, „weź jeszcze 1”, „brakuje do progu”", OptKind.Bool, true),
+    CardReminder("cardReminder", "Zakupy", "Przypomnij o karcie klienta przy płatności", OptKind.Bool, true),
+    FreeBagFrom("freeBagFrom", "Zakupy", "Torba gratis przy zakupach od (zł)", OptKind.Zl, 0, 0, 1000, "0 = wyłączone"),
+    ProductOfWeek("productOfWeek", "Ekran", "Produkt tygodnia na ekranie startowym (kod)", OptKind.Text, "", max = 20, hint = "puste = bez"),
+    QuietHours("quietHours", "Ekran", "Cisza nocna — bez komunikatów głosowych (np. 22-6)", OptKind.Text, "", max = 11, hint = "puste = zawsze głos"),
 
     // ---- Ekran
     ScreensaverMinutes("screensaverMinutes", "Ekran", "Wygaszacz z promocjami po (min)", OptKind.Int, 3, 0, 60, "0 = wyłączony"),
@@ -68,6 +73,8 @@ enum class Opt(
     ExpiryDays("expiryDays", "Powiadomienia", "Ostrzegaj o datach ważności na (dni) przed końcem", OptKind.Int, 2, 0, 30, "0 = wyłączone"),
     WeeklySummary("weeklySummary", "Powiadomienia", "Podsumowanie tygodnia w niedzielę", OptKind.Bool, true),
     BatteryAlert("batteryAlert", "Powiadomienia", "Powiadom, gdy bateria tabletu jest słaba", OptKind.Bool, true),
+    BadRatingAlert("badRatingAlert", "Powiadomienia", "Powiadom o ocenie zakupów 1–2 (niezadowolony klient)", OptKind.Bool, true),
+    QueueAlert("queueAlert", "Powiadomienia", "Powiadom, gdy w kolejce czeka tyle osób", OptKind.Int, 5, 0, 50, "0 = wyłączone"),
     DailyGoal("dailyGoal", "Powiadomienia", "Cel dzienny utargu (zł)", OptKind.Zl, 0, 0, 1000000, "0 = bez celu"),
 
     // ---- Panel i bezpieczeństwo

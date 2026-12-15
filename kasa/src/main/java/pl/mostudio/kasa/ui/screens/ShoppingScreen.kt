@@ -89,6 +89,11 @@ fun ShoppingScreen(vm: KasaViewModel) {
                 ExpressBanner(vm)
                 if (vm.settings.kidsMode) KidsTaskBar(vm)
                 NoticeBar(vm)
+                vm.hint?.let { h ->
+                    NoticeStrip(h, NoticeKind.Info) {
+                        KButton(S.Close.t(), vm::dismissHint, kind = BtnKind.Ghost, height = 40.dp, fontSize = 14.sp)
+                    }
+                }
                 if (vm.needsAgeCheck) {
                     NoticeStrip(S.AgeBanner.t(), NoticeKind.Warn) {
                         KButton(S.CallStaffShort.t(), { vm.requestStaff(StaffAction.VerifyAge) }, height = 44.dp, fontSize = 15.sp)
@@ -266,6 +271,33 @@ private fun MyCardPanel(vm: KasaViewModel) {
                 if (vm.settings.on(Opt.Budget)) {
                     KButton(vm.budget?.let { S.BudgetSet.t(formatPrice(it)) } ?: S.Budget.t(), vm::openBudget, Modifier.weight(1f),
                         kind = BtnKind.Secondary, icon = Ic.wallet, height = 52.dp, fontSize = 15.sp)
+                }
+            }
+            if (vm.customerSavedYear > 0) NoticeStrip(S.MySavedYear.t(formatPrice(vm.customerSavedYear)), NoticeKind.Ok)
+            if (vm.customerFavorites.isNotEmpty()) {
+                SectionLabel(S.MyFavorites.t())
+                vm.customerFavorites.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { fav ->
+                            KButton(fav.name, { vm.selectProduct(fav) }, Modifier.weight(1f), kind = BtnKind.Secondary, icon = Ic.plus, height = 48.dp,
+                                fontSize = 14.sp)
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            if (vm.customerHistory.isNotEmpty()) {
+                SectionLabel(S.MyHistory.t())
+                vm.customerHistory.forEach { sale ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(pl.mostudio.kasa.data.Dates.dayKey(sale.timestamp) + " · nr " + sale.number, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(sale.items.take(3).joinToString(", ") { it.name } + if (sale.items.size > 3) " …" else "", fontSize = 13.sp,
+                                color = p.ink2, maxLines = 1)
+                        }
+                        Money(sale.toPay, size = 16.sp)
+                        KButton(S.AddAgain.t(), { vm.addAgain(sale) }, kind = BtnKind.Ghost, icon = Ic.rotate, height = 40.dp, fontSize = 13.sp)
+                    }
                 }
             }
             Text(S.CouponScanHint.t(), fontSize = 14.sp, color = p.ink2)

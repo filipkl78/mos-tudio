@@ -587,6 +587,18 @@ enum class S(private val pl: String, private val en: String, private val uk: Str
     WelcomeLead("Zeskanuj pierwszy produkt albo dotknij „Rozpocznij”.", "Scan your first item or tap Start.", "Відскануйте перший товар або торкніться «Почати»."),
     Scale("Waga", "Scale", "Ваги"),
     ItemsShort("%d szt.", "%d items", "%d шт."),
+    HintBundle("Zestaw taniej: dobierz %s (%s)", "Bundle deal: add %s (%s)", "Набір дешевше: додайте %s (%s)"),
+    HintMulti("Weź jeszcze %d — %s", "Take %d more — %s", "Візьміть ще %d — %s"),
+    HintThreshold("Brakuje %s do rabatu: %s", "%s more for a discount: %s", "Бракує %s до знижки: %s"),
+    HintCheaper("Taniej w przeliczeniu: %s (%s)", "Cheaper per unit: %s (%s)", "Дешевше за одиницю: %s (%s)"),
+    CardReminder("Masz kartę klienta? Dodaj ją w zakładce „Moja karta” — zbierzesz punkty.", "Have a loyalty card? Add it in “My card” to collect points.", "Маєте картку клієнта? Додайте її у «Моя картка» — зберете бали."),
+    FreeBag("Torba gratis — dziękujemy za duże zakupy", "Free bag — thank you for shopping with us", "Пакет у подарунок — дякуємо за покупки"),
+    MyHistory("Ostatnie zakupy", "Recent purchases", "Останні покупки"),
+    MyFavorites("Twoje ulubione", "Your favourites", "Ваші улюблені"),
+    MySavedYear("W tym roku zaoszczędziłeś %s", "Saved this year: %s", "Цього року ви заощадили %s"),
+    AddAgain("Dodaj ponownie", "Add again", "Додати знову"),
+    CheaperAlt("Tańszy zamiennik", "Cheaper alternative", "Дешевша заміна"),
+    ProductOfWeek("Produkt tygodnia", "Product of the week", "Товар тижня"),
     ;
 
     fun get(lang: Lang, vararg args: Any?): String {

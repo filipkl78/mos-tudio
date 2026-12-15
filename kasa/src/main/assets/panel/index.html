@@ -559,6 +559,25 @@
           <h3 style="margin-top:16px"><span data-icon="coins"></span>Zmiany kasjerów i KP/KW</h3>
           <div id="shiftList"></div>
         </section>
+        <section class="card">
+          <h3><span data-icon="calendar"></span>Grafik pracy</h3>
+          <form class="toolbar mgr" id="schedForm" style="flex-wrap:wrap">
+            <select name="employee" id="schedEmployee"></select>
+            <input name="day" type="date" required>
+            <input name="from" placeholder="7:00" size="5" required>
+            <input name="to" placeholder="15:00" size="5" required>
+            <input name="note" class="grow" placeholder="Uwagi (np. dostawa)">
+            <button class="primary">Dodaj zmianę</button>
+          </form>
+          <div id="schedList"></div>
+          <button class="ghost" id="schedPrintBtn"><span data-icon="printer"></span>Drukuj grafik</button>
+        </section>
+        <section class="card">
+          <h3><span data-icon="truck"></span>Dostawcy</h3>
+          <p class="muted small" style="margin-top:-6px">Lista z produktów i dopisanych dostawców. Telefon i e-mail przydają się przy zamówieniach.</p>
+          <div id="supplierList"></div>
+          <button class="mgr" id="supplierAddBtn"><span data-icon="plus"></span>Dodaj dostawcę</button>
+        </section>
       </div>
     </section>
 

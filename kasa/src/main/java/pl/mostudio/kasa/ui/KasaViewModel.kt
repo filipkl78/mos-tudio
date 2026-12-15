@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.mostudio.kasa.data.Amount
 import pl.mostudio.kasa.data.Dates
+import pl.mostudio.kasa.data.Suggestions
 import pl.mostudio.kasa.data.Denomination
 import pl.mostudio.kasa.data.KidsProgress
 import pl.mostudio.kasa.data.KidsTask
@@ -255,7 +256,9 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun say(text: String) {
         lastSpoken = text
-        if (settings.voiceEnabled && !cashierMode) speech = Speech(text, lang, slowVoice)
+        if (settings.voiceEnabled && !cashierMode && !Suggestions.isQuiet(settings.text(Opt.QuietHours), System.currentTimeMillis())) {
+            speech = Speech(text, lang, slowVoice)
+        }
     }
 
     /** Ostatni komunikat — „Powtórz” w dostępności. */
@@ -876,6 +879,8 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         if (!settings.queueEnabled || settings.outOfOrder) return
         val t = shop.queue.take(System.currentTimeMillis())
         ticket = t
+        val limit = settings.num(Opt.QueueAlert)
+        if (limit > 0 && shop.queue.waiting.size == limit) outbox.alert("${settings.kioskName}: w kolejce czeka już $limit osób")
         say(tr(S.SayTicket, ticketSpeech(t)))
         ticketJob?.cancel()
         ticketJob = viewModelScope.launch {
@@ -1330,7 +1335,56 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         }
         checkAllergens(product)
         checkBudget()
+        updateHint(line, product)
     }
+
+    // ---------- Podpowiedzi przy zakupach ----------
+    /** Jedna podpowiedź pod listą (zestaw, „weź jeszcze”, próg kwotowy). */
+    var hint by mutableStateOf<String?>(null)
+        private set
+
+    fun dismissHint() { hint = null; activity() }
+
+    private fun updateHint(line: Line, product: Product) {
+        if (!settings.on(Opt.Hints) || cashierMode) { hint = null; return }
+        val now = System.currentTimeMillis()
+        val promos = shop.promotions.all.toList()
+        val current = lines.firstOrNull { it.id == line.id } ?: line
+        hint = Suggestions.multiBuyMissing(current, promos, now, loyaltyActive)?.let { (n, p) -> tr(S.HintMulti, n, p.describe) }
+            ?: Suggestions.crossSell(product, lines.toList(), promos, shop.products.all.toList(), now, loyaltyActive)
+                ?.let { (other, p) -> tr(S.HintBundle, other.name, p.describe) }
+            ?: Suggestions.thresholdMissing(totals.regular - totals.lineDiscount, promos, now, loyaltyActive)
+                ?.let { (missing, p) -> tr(S.HintThreshold, formatPrice(missing), p.describe) }
+    }
+
+    /** Tańszy zamiennik w przeliczeniu na kg / l / szt. (karta produktu). */
+    fun cheaperAlternative(p: Product): Product? = Suggestions.cheaperAlternative(p, shop.products.all.toList())
+
+    // ---------- Historia klienta z kartą ----------
+    val customerHistory: List<SaleRecord> by derivedStateOf {
+        if (loyaltyActive) Suggestions.history(loyaltyPhone, shop.sales.allSales) else emptyList()
+    }
+    val customerFavorites: List<Product> by derivedStateOf {
+        if (!loyaltyActive) emptyList()
+        else Suggestions.favorites(loyaltyPhone, shop.sales.allSales).mapNotNull { shop.products.find(it) }.filter { !it.withdrawn && !it.isBag }
+    }
+    val customerSavedYear: Grosze by derivedStateOf {
+        if (loyaltyActive) Suggestions.savedThisYear(loyaltyPhone, shop.sales.allSales, System.currentTimeMillis()) else 0
+    }
+
+    /** „Dodaj ponownie” — wszystkie sztukowe pozycje z poprzedniego paragonu. */
+    fun addAgain(sale: SaleRecord) {
+        activity()
+        if (locked) return
+        sale.items.forEach { item ->
+            val p = shop.products.find(item.code) ?: return@forEach
+            if (p.withdrawn || p.isWeighed || p.isBag || p.ageRestricted) return@forEach
+            addPiece(shownProduct(p), item.amount.toInt().coerceIn(1, 20))
+        }
+    }
+
+    /** Produkt tygodnia (kod z ustawień) na ekranie startowym. */
+    val productOfWeek: Product? get() = settings.text(Opt.ProductOfWeek).takeIf { it.isNotBlank() }?.let { shop.products.find(it) }?.takeIf { !it.withdrawn }
 
     fun increase(line: Line) {
         if (!line.isWeighed && !line.isSpecial && !locked) addPiece(line.product)
@@ -1740,6 +1794,14 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     fun addBag(product: Product) {
         addPiece(product)
         activity()
+        val from = settings.grosze(Opt.FreeBagFrom)
+        if (from > 0 && totals.regular >= from && lines.none { it.manualReason == FREE_BAG }) {
+            val i = lines.indexOfFirst { it.product.code == product.code && !it.isSpecial }
+            if (i >= 0 && lines[i].quantity == 1) {
+                lines[i] = lines[i].copy(manualPercent = 100, manualReason = FREE_BAG)
+                info(tr(S.FreeBag))
+            }
+        }
     }
 
     fun closeBagsAndPay() {
@@ -1789,6 +1851,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         paymentMethod = null
         screen = Screen.Payment
         say(tr(S.SayChoosePayment))
+        if (settings.on(Opt.CardReminder) && !loyaltyActive && !cashierMode) paymentNote = tr(S.CardReminder)
     }
 
     fun backToShopping() {
@@ -2374,6 +2437,9 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     fun rate(stars: Int) {
         val sale = completed ?: return
         shop.ratings.rate(sale.number, stars)
+        if (stars <= 2 && rating == null && settings.on(Opt.BadRatingAlert) && !sale.training) {
+            outbox.alert("${settings.kioskName}: niska ocena zakupów ($stars/5), paragon nr ${sale.number}")
+        }
         rating = stars
         say(tr(S.SayRate))
     }
@@ -2390,6 +2456,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         resetJob?.cancel()
         paymentJob?.cancel()
         lines.clear()
+        hint = null
         coupons.clear()
         vouchers.clear()
         giftCards.clear()
@@ -3247,6 +3314,8 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        const val FREE_BAG = "torba gratis"
+
         /** Nominały kart podarunkowych sprzedawanych na kasie. */
         val GIFT_AMOUNTS = listOf(2000, 5000, 10000, 20000)
 

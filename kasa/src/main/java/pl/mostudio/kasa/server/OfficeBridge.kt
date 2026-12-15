@@ -42,7 +42,7 @@ class OfficeBridge(private val vm: KasaViewModel, private val shop: ShopData) {
     fun officeJson(): String {
         shop.notes.version; shop.tasks.version; shop.batches.version; shop.writeOffs.version; shop.scheduledPrices.version
         shop.issuedCoupons.version; shop.lottery.version; shop.parked.version; shop.shifts.version; shop.cashMoves.version
-        shop.products.version; shop.sales.version
+        shop.products.version; shop.sales.version; shop.schedule.version; shop.suppliers.version
         vm.minuteTick
         val s = shop.settings.value
         val now = System.currentTimeMillis()
@@ -108,6 +108,25 @@ class OfficeBridge(private val vm: KasaViewModel, private val shop: ShopData) {
             put("cashMoves", JSONArray().apply {
                 shop.cashMoves.all.takeLast(30).reversed().forEach { m ->
                     put(JSONObject().put("time", m.time).put("in", m.payIn).put("amount", formatPrice(m.amount)).put("reason", m.reason).put("who", m.who))
+                }
+            })
+            put("schedule", JSONArray().apply {
+                val week = Dates.dayKey(Dates.addDays(now, -1))
+                shop.schedule.all.filter { it.day >= week }.sortedWith(compareBy({ it.day }, { it.from })).forEach {
+                    put(JSONObject().put("id", it.id).put("employee", it.employee).put("day", it.day).put("from", it.from).put("to", it.to)
+                        .put("note", it.note))
+                }
+            })
+            put("employees", JSONArray(shop.employees.all.map { it.name }))
+            put("suppliers", JSONArray().apply {
+                val names = (shop.products.all.map { it.supplier } + shop.suppliers.all.map { it.name }).filter { it.isNotBlank() }
+                    .distinctBy { it.lowercase() }.sorted()
+                names.forEach { n ->
+                    val sup = shop.suppliers.find(n)
+                    val products = shop.products.all.filter { it.supplier.equals(n, ignoreCase = true) }
+                    put(JSONObject().put("name", n).put("phone", sup?.phone.orEmpty()).put("email", sup?.email.orEmpty())
+                        .put("note", sup?.note.orEmpty()).put("products", products.size)
+                        .put("low", products.count { it.minStock > 0 && it.stock <= it.minStock }))
                 }
             })
             put("diagnostics", diagnostics())
@@ -217,6 +236,24 @@ class OfficeBridge(private val vm: KasaViewModel, private val shop: ShopData) {
         val now = System.currentTimeMillis()
         return when (type) {
             "screenMessage" -> listOf(result(true, vm.showPanelMessage(msg.optString("text"), msg.optInt("seconds", 30), me)))
+            "scheduleAdd" -> {
+                if (!manager) return managerOnly()
+                done(shop.schedule.add(msg.optString("employee"), msg.optString("day"), msg.optString("from"), msg.optString("to"), msg.optString("note")),
+                    "Dodano zmianę w grafiku")
+            }
+            "scheduleDelete" -> {
+                if (!manager) return managerOnly()
+                done(if (shop.schedule.delete(msg.optInt("id"))) null else "Nie ma takiej zmiany", "Usunięto zmianę")
+            }
+            "supplierSave" -> {
+                if (!manager) return managerOnly()
+                done(shop.suppliers.save(pl.mostudio.kasa.data.Supplier(msg.optString("name"), msg.optString("phone"), msg.optString("email"),
+                    msg.optString("note"))), "Zapisano dostawcę")
+            }
+            "supplierDelete" -> {
+                if (!manager) return managerOnly()
+                done(if (shop.suppliers.delete(msg.optString("name"))) null else "Nie ma takiego dostawcy", "Usunięto dane dostawcy")
+            }
             "noteAdd" -> done(shop.notes.add(msg.optString("text"), me.name, now), "Dodano notatkę")
             "noteDelete" -> done(if (shop.notes.delete(msg.optInt("id"))) null else "Nie ma takiej notatki", "Usunięto notatkę")
             "taskAdd" -> done(shop.tasks.add(msg.optString("text"), me.name, now), "Dodano zadanie")

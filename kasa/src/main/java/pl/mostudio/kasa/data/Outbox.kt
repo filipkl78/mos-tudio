@@ -117,6 +117,21 @@ interface ShopActions {
 
     /** /tydzien — podsumowanie tygodnia. */
     fun week(): String = "Ta kasa nie obsługuje tego polecenia"
+
+    /** /grafik — kto dziś i jutro pracuje. */
+    fun schedule(): String = "Ta kasa nie obsługuje tego polecenia"
+
+    /** /dostawcy — telefony dostawców. */
+    fun suppliers(): String = "Ta kasa nie obsługuje tego polecenia"
+
+    /** /zadania — zadania do zrobienia. */
+    fun tasks(): String = "Ta kasa nie obsługuje tego polecenia"
+
+    /** /notatka tekst — wpis do zeszytu zmiany. */
+    fun note(text: String): String = "Ta kasa nie obsługuje tego polecenia"
+
+    /** /terminy — produkty z kończącą się datą. */
+    fun expiring(): String = "Ta kasa nie obsługuje tego polecenia"
 }
 
 /** Powiadomienia przez ntfy (darmowa aplikacja ntfy na telefon, bez zakładania konta). */
@@ -334,6 +349,11 @@ class Outbox(
             "/odblokuj" -> actions.lock(false)
             "/kasa" -> actions.cash()
             "/tydzien", "/tydzień" -> actions.week()
+            "/grafik" -> actions.schedule()
+            "/dostawcy" -> actions.suppliers()
+            "/zadania" -> actions.tasks()
+            "/notatka" -> if (args.isBlank()) "Napisz: /notatka treść, np. /notatka jutro dostawa nabiału" else actions.note(args)
+            "/terminy" -> actions.expiring()
             "/start", "/pomoc", "/help" -> BOT_HELP
             else -> if (message != null) BOT_HELP else null
         }
@@ -414,7 +434,9 @@ class Outbox(
         val ORDER_BUTTON = listOf("🧾 Zamów towar" to "order", "📦 Pokaż braki" to "low")
         const val BOT_HELP = "Polecenia kasy:\n/zamow — zamów towar, którego brakuje\n/braki — co się kończy\n/raport — sprzedaż dzisiaj\n" +
             "/tydzien — ten tydzień i poprzedni\n/cena mleko — cena i stan\n/zmien 2000000000015 3,79 — nowa cena\n" +
-            "/stan — co się dzieje na kasie\n/kasa — gotówka w kasecie\n/blokuj, /odblokuj — wyłącz albo włącz kasę"
+            "/stan — co się dzieje na kasie\n/kasa — gotówka w kasecie\n/blokuj, /odblokuj — wyłącz albo włącz kasę\n" +
+            "/grafik — kto dziś pracuje\n/zadania — co trzeba zrobić\n/notatka treść — wpis do zeszytu zmiany\n" +
+            "/terminy — kończące się daty ważności\n/dostawcy — telefony dostawców"
     }
 
     private fun hadSales(day: String): Boolean {

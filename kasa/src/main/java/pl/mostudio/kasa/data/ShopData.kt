@@ -45,6 +45,8 @@ class ShopData(private val dir: File) {
     val voids = VoidLog(File(dir, "voids.jsonl"))
     val shoppingLists = ShoppingListStore(File(dir, "lists.json"))
     val crashLog = CrashLog(File(dir, "crash.log"))
+    val schedule = ScheduleStore(File(dir, "schedule.json"))
+    val suppliers = SupplierStore(File(dir, "suppliers.json"))
 
     /** Bieżący koszyk (przywracany po ponownym uruchomieniu kasy). */
     val basketFile: File get() = File(dir, "current-basket.json")
@@ -327,7 +329,7 @@ class ShopData(private val dir: File) {
         "cash.json", "kids.json", "queue.json", "mobile.json", "outbox.json", "produce.json",
         "coupons.json", "lottery.json", "batches.json", "moves.jsonl", "prices.jsonl", "writeoffs.json",
         "scheduled-prices.json", "notes.json", "tasks.json", "parked.json", "cash-moves.json", "shifts.json",
-        "voids.jsonl", "lists.json",
+        "voids.jsonl", "lists.json", "schedule.json", "suppliers.json",
     )
 
     /** Cała pamięć kasy w jednym pliku JSON (ze zdjęciami produktów). */
@@ -373,7 +375,7 @@ class ShopData(private val dir: File) {
         cash.load(); kids.load(); queue.load(); mobileBaskets.load(); produce.load()
         issuedCoupons.load(); lottery.load(); batches.load(); moves.load(); priceLog.load(); writeOffs.load()
         scheduledPrices.load(); notes.load(); tasks.load(); parked.load(); cashMoves.load(); shifts.load()
-        voids.load(); shoppingLists.load()
+        voids.load(); shoppingLists.load(); schedule.load(); suppliers.load()
     }
 
     companion object {

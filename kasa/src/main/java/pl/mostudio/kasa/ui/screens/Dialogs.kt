@@ -485,6 +485,9 @@ private fun ProductFacts(vm: KasaViewModel, product: Product) {
         FactRow(Ic.percent, S.VatRate.t(), if (product.vat == pl.mostudio.kasa.data.Vat.Z) "—" else "${product.vat.letter} ${product.vat.percent}%")
         if (product.deposit > 0) FactRow(Ic.recycle, S.DepositsLine.t(), "+" + formatPrice(product.deposit))
         if (product.ageRestricted) FactRow(Ic.badgeCheck, S.AgeOnly.t(), "18+")
+        vm.cheaperAlternative(product)?.let { alt ->
+            FactRow(Ic.tag, S.CheaperAlt.t(), alt.name + " · " + (vm.unitPriceText(alt) ?: formatPrice(alt.price)))
+        }
     }
 }
 

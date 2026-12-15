@@ -81,4 +81,45 @@ class TelegramShopActions(
             "Paragony: ${w.thisWeek.count} (${pct(w.countChange)})\n" +
             "Średni koszyk: ${formatPrice(w.thisWeek.avgBasket)} (${pct(w.avgChange)})"
     }
+
+    override fun schedule(): String {
+        val today = Dates.dayKey(now())
+        val tomorrow = Dates.dayKey(Dates.addDays(now(), 1))
+        fun day(d: String) = shop.schedule.on(d).joinToString("\n") { "• ${it.employee} ${it.from}–${it.to}" + if (it.note.isNotBlank()) " (${it.note})" else "" }
+            .ifBlank { "• nikt nie jest wpisany" }
+        return "🗓 Grafik\nDziś ($today):\n${day(today)}\nJutro ($tomorrow):\n${day(tomorrow)}"
+    }
+
+    override fun suppliers(): String {
+        val names = (shop.products.all.map { it.supplier } + shop.suppliers.all.map { it.name }).filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sorted()
+        if (names.isEmpty()) return "Brak dostawców."
+        return "🚚 Dostawcy:\n" + names.joinToString("\n") { n ->
+            val s = shop.suppliers.find(n)
+            "• $n" + listOfNotNull(s?.phone?.takeIf { it.isNotBlank() }, s?.email?.takeIf { it.isNotBlank() }).joinToString(", ").let { if (it.isBlank()) "" else " — $it" }
+        }
+    }
+
+    override fun tasks(): String {
+        val open = shop.tasks.all.filter { !it.done }
+        if (open.isEmpty()) return "Wszystkie zadania zrobione ✅"
+        return "📋 Do zrobienia (${open.size}):\n" + open.take(20).joinToString("\n") { "• ${it.text}" }
+    }
+
+    override fun note(text: String): String {
+        val error = shop.notes.add(text, who.name, now())
+        return error ?: "📝 Zapisano w zeszycie zmiany."
+    }
+
+    override fun expiring(): String {
+        val list = Warehouse.expiring(shop.batches.all, shop.products.all, Dates.dayKey(now()), 3)
+        if (list.isEmpty()) return "Żadna data ważności nie kończy się w ciągu 3 dni 👍"
+        return "⏰ Kończy się termin:\n" + list.joinToString("\n") { e ->
+            val name = shop.products.find(e.batch.code)?.name ?: e.batch.code
+            "• $name — ${e.batch.expiry}" + when {
+                e.daysLeft < 0 -> " (po terminie)"
+                e.daysLeft == 0 -> " (dziś)"
+                else -> " (za ${e.daysLeft} dni)"
+            }
+        }
+    }
 }
