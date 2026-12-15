@@ -389,7 +389,7 @@ private fun Keypad(vm: KasaViewModel, modifier: Modifier) {
                         else -> KeyGray to Color(0xFF1B2B28)
                     }
                     val digit = key.length == 1
-                    PosKey(key, bg, fg, Modifier.weight(1f).fillMaxHeight(), fontSize = if (digit) 32.sp else 16.sp) {
+                    PosKey(key, bg, fg, Modifier.weight(1f).fillMaxHeight(), fontSize = if (digit) 32.sp else if (key.contains("KIEROWNIKA")) 13.sp else 16.sp) {
                         when (key) {
                             "ILOŚĆ ×" -> vm.cashierQuantity()
                             "KOD PLU" -> vm.cashierPlu()

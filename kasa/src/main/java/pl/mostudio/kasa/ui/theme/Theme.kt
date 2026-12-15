@@ -205,7 +205,10 @@ fun KasaTheme(
     val density = LocalDensity.current
     val scaled = if (largeText) Density(density.density, density.fontScale * 1.25f) else density
     CompositionLocalProvider(LocalPalette provides palette, LocalDensity provides scaled) {
-        MaterialTheme(colorScheme = colorsFor(palette), typography = typography, content = content)
+        MaterialTheme(colorScheme = colorsFor(palette), typography = typography) {
+            // Kolor tekstu zawsze z palety (też w trybie wysokiego kontrastu)
+            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides palette.ink, content = content)
+        }
     }
 }
 
