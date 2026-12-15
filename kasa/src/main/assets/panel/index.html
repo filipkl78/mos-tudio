@@ -11,8 +11,8 @@
 <!-- ============ Logowanie ============ -->
 <div id="login" class="login" hidden>
   <form class="login-box" id="loginForm">
-    <h1>🛒 <span class="storeName">Panel sklepu</span></h1>
-    <p>Zaloguj się, aby zarządzać kasą samoobsługową.</p>
+    <h1><span class="logo-box">SM</span> <span class="storeName">Panel sklepu</span></h1>
+    <p>Zaloguj się, aby zarządzać kasą.</p>
     <label>Pracownik<select id="loginEmployee"></select></label>
     <label>PIN<input id="loginPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 cyfry"></label>
     <div class="login-error" id="loginError"></div>
@@ -24,25 +24,32 @@
 <!-- ============ Panel ============ -->
 <div id="app" hidden>
   <header>
-    <h1>🛒 <span class="storeName">Panel sklepu</span></h1>
+    <h1><span class="logo-box" id="logoBox">SM</span> <span class="storeName">Panel sklepu</span></h1>
+    <button class="search-btn" id="searchBtn"><span data-icon="search">Szukaj</span><kbd>Ctrl K</kbd></button>
     <span class="pill"><span id="dot" class="dot"></span><span id="conn">Łączenie…</span></span>
-    <span class="pill" title="Czas w obie strony: laptop → tablet → laptop">⚡ <b id="lat">–</b></span>
+    <span class="pill" title="Czas w obie strony: laptop tablet laptop"><span data-icon="zap"></span><b id="lat">–</b></span>
     <span class="pill" id="clock"></span>
-    <span class="pill">👤 <span id="meName"></span></span>
-    <button id="soundBtn" title="Dźwięk przy prośbach o obsługę">🔕 Dźwięk</button>
-    <button id="logoutBtn">Wyloguj</button>
+    <span class="pill"><span data-icon="user"></span><span id="meName"></span></span>
+    <button id="soundBtn" title="Dźwięk przy prośbach o obsługę">Dźwięk: wył.</button>
+    <button id="darkBtn" title="Tryb ciemny"><span data-icon="moon"></span></button>
+    <button id="logoutBtn"><span data-icon="logout"></span>Wyloguj</button>
   </header>
   <nav class="tabs" id="tabs">
-    <button data-view="live" class="active">Na żywo<span class="badge" id="reqBadge" hidden>!</span></button>
-    <button data-view="sales">Sprzedaż</button>
-    <button data-view="products">Produkty<span class="badge" id="lowBadge" hidden></span></button>
-    <button data-view="orders">Zamówienia</button>
-    <button data-view="promos">Promocje</button>
-    <button data-view="customers">Klienci</button>
-    <button data-view="reports">Raporty</button>
-    <button data-view="staff">Pracownicy</button>
-    <button data-view="settings">Ustawienia</button>
-    <button data-view="log">Dziennik</button>
+    <button data-view="live" data-icon="monitor" class="active">Na żywo<span class="badge" id="reqBadge" hidden>!</span></button>
+    <button data-view="sales" data-icon="receipt">Sprzedaż</button>
+    <button data-view="products" data-icon="parcel">Produkty<span class="badge" id="lowBadge" hidden></span></button>
+    <button data-view="warehouse" data-icon="warehouse">Magazyn<span class="badge" id="expBadge" hidden></span></button>
+    <button data-view="orders" data-icon="truck">Zamówienia</button>
+    <button data-view="promos" data-icon="badgePercent">Promocje i kupony</button>
+    <button data-view="customers" data-icon="loyalty">Klienci</button>
+    <div class="sep"></div>
+    <button data-view="reports" data-icon="chartBar">Raporty</button>
+    <button data-view="analytics" data-icon="chartLine">Analizy</button>
+    <button data-view="office" data-icon="clipboard">Biuro<span class="badge" id="taskBadge" hidden></span></button>
+    <div class="sep"></div>
+    <button data-view="staff" data-icon="users">Pracownicy</button>
+    <button data-view="settings" data-icon="settings">Ustawienia</button>
+    <button data-view="log" data-icon="history">Dziennik</button>
   </nav>
   <div id="offline">Brak połączenia z kasą — sprawdź, czy tablet jest włączony, kasa otwarta, a laptop w tej samej sieci Wi-Fi. Ponawiam…</div>
 
@@ -52,19 +59,19 @@
       <div class="grid-live">
         <div class="stack">
           <div id="request" class="request" hidden>
-            <div class="title">🙋 Prośba z kasy</div>
+            <div class="title">Prośba z kasy</div>
             <div class="label" id="requestLabel"></div>
             <div class="actions">
-              <button class="ok" id="approveBtn">✔ Zatwierdź</button>
-              <button class="danger" id="rejectBtn">✖ Odrzuć</button>
+              <button class="ok" id="approveBtn">Zatwierdź</button>
+              <button class="danger" id="rejectBtn">Odrzuć</button>
             </div>
           </div>
 
           <section class="card">
-            <div class="status"><span id="statusText">—</span><span id="badges"></span><span class="timer" id="timer">⏱ –</span></div>
+            <div class="status"><span id="statusText">—</span><span id="badges"></span><span class="timer" id="timer">–</span></div>
             <div class="controls">
-              <button class="warn" id="lockBtn">⏸ Wstrzymaj transakcję</button>
-              <button class="primary" id="ageBtn" hidden>🔞 Potwierdź wiek</button>
+              <button class="warn" id="lockBtn">Wstrzymaj transakcję</button>
+              <button class="primary" id="ageBtn" hidden>Potwierdź wiek</button>
               <button class="ghost" id="cancelBtn">Anuluj transakcję</button>
             </div>
             <h3>Koszyk klienta <span class="muted" id="count"></span></h3>
@@ -74,41 +81,41 @@
 
           <section class="card">
             <h3>Szybkie przełączniki</h3>
-            <label class="switch-row"><span><b>🧪 Tryb demonstracyjny</b><small>Klient może zakończyć zakupy bez płatności; nie liczy się to do utargu ani stanów.</small></span><input type="checkbox" id="setDemo"></label>
-            <label class="switch-row"><span><b>🔊 Komunikaty głosowe</b><small>Kasa mówi, co robić (po polsku, angielsku lub ukraińsku — zależnie od wybranego języka).</small></span><input type="checkbox" id="setVoice"></label>
-            <label class="switch-row"><span><b>🚧 Tryb awarii</b><small>Kasa pokazuje „chwilowo nieczynna”.</small></span><input type="checkbox" id="setOut"></label>
+            <label class="switch-row"><span><b>Tryb demonstracyjny</b><small>Klient może zakończyć zakupy bez płatności; nie liczy się to do utargu ani stanów.</small></span><input type="checkbox" id="setDemo"></label>
+            <label class="switch-row"><span><b>Komunikaty głosowe</b><small>Kasa mówi, co robić (po polsku, angielsku lub ukraińsku — zależnie od wybranego języka).</small></span><input type="checkbox" id="setVoice"></label>
+            <label class="switch-row"><span><b>Tryb awarii</b><small>Kasa pokazuje „chwilowo nieczynna”.</small></span><input type="checkbox" id="setOut"></label>
             <input id="outMsg" placeholder="Komunikat dla klientów przy awarii (opcjonalnie)" style="width:100%;margin-top:6px">
           </section>
 
           <section class="card" id="queueCard" hidden>
-            <h3>🎫 Numerki <span class="muted" id="queueInfo" style="font-weight:400"></span></h3>
+            <h3>Numerki <span class="muted" id="queueInfo" style="font-weight:400"></span></h3>
             <div class="queue-now">Teraz: <b id="queueLast">—</b></div>
             <div class="controls">
               <label class="inline">Stanowisko <select id="queueCounter"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
-              <button class="primary" id="queueCallBtn">📣 Wezwij następny</button>
-              <button class="ghost" id="queueRecallBtn">🔁 Wezwij ponownie</button>
+              <button class="primary" id="queueCallBtn">Wezwij następny</button>
+              <button class="ghost" id="queueRecallBtn">Wezwij ponownie</button>
               <button class="ghost mgr" id="queueClearBtn">Wyczyść</button>
             </div>
             <div id="queueWaiting" class="muted"></div>
           </section>
 
           <section class="card">
-            <h3>💵 Gotówka w kasecie <span id="cashTotal" class="pill"></span></h3>
+            <h3>Gotówka w kasecie <span id="cashTotal" class="pill"></span></h3>
             <p class="muted" style="margin-top:-6px">Pieniądze na niby: klient wrzuca banknoty i monety na ekranie, kasa wydaje resztę z kasety.</p>
             <div id="cashPieces" class="pieces"></div>
             <div class="controls mgr">
-              <button class="ghost" id="cashCollectBtn">📤 Odbierz utarg</button>
-              <button class="ghost" id="cashRefillBtn">🪙 Uzupełnij drobne</button>
+              <button class="ghost" id="cashCollectBtn">Odbierz utarg</button>
+              <button class="ghost" id="cashRefillBtn">Uzupełnij drobne</button>
             </div>
           </section>
 
           <section class="card" id="kidsCard" hidden>
-            <h3>🧸 Tryb dla dzieci</h3>
+            <h3>Tryb dla dzieci</h3>
             <div id="kidsInfo"></div>
             <div class="controls">
               <label class="inline">Portfel (zł) <input id="kidsWalletInput" inputmode="decimal" style="width:90px"></label>
               <button class="primary" id="kidsWalletBtn">Ustaw</button>
-              <button class="ghost" id="kidsTaskBtn">🔄 Nowe zadanie</button>
+              <button class="ghost" id="kidsTaskBtn">Nowe zadanie</button>
               <button class="ghost mgr" id="kidsAlbumBtn">Wyczyść album</button>
             </div>
           </section>
@@ -116,11 +123,11 @@
 
         <div class="stack">
           <section class="card" id="kiosksCard">
-            <h3>🖥 Wszystkie kasy <span class="muted" id="kiosksSum" style="font-weight:400"></span></h3>
+            <h3>Wszystkie kasy <span class="muted" id="kiosksSum" style="font-weight:400"></span></h3>
             <table><thead><tr><th>Kasa</th><th>Teraz</th><th class="r">Dziś</th><th></th></tr></thead><tbody id="kiosksRows"></tbody></table>
             <form id="kioskAddForm" class="controls" style="margin-top:8px">
               <input id="kioskAddInput" placeholder="Adres innej kasy, np. 192.168.1.31" style="flex:1">
-              <button class="ghost">➕ Dodaj kasę</button>
+              <button class="ghost">Dodaj kasę</button>
             </form>
             <p class="muted small">Kasy w tej samej sieci Wi-Fi pojawiają się same. Jeśli router je blokuje, wpisz adres z ekranu startowego tamtej kasy.</p>
           </section>
@@ -135,16 +142,16 @@
             <div id="liveHours" class="chart"></div>
           </section>
           <section class="card alert-card red" id="unknownCard" hidden>
-            <h3>❓ Nierozpoznane kody z kasy</h3>
+            <h3>Nierozpoznane kody z kasy</h3>
             <p class="muted" style="margin-top:-6px">Klient zeskanował produkt, którego nie ma w systemie. Dodaj go, a następnym razem kasa go rozpozna.</p>
             <table><tbody id="unknownRows"></tbody></table>
           </section>
           <section class="card alert-card" id="lowCard" hidden>
-            <h3>📦 Kończy się towar <button class="small" id="lowOrderBtn" style="float:right">🧾 Zamów braki</button></h3>
+            <h3>Kończy się towar <button class="small" id="lowOrderBtn" style="float:right">Zamów braki</button></h3>
             <table><tbody id="lowRows"></tbody></table>
           </section>
           <section class="card">
-            <h3>♻️ Kaucja, bony i zbiórka</h3>
+            <h3>Kaucja, bony i zbiórka</h3>
             <div id="depositSummary" class="muted"></div>
           </section>
           <section class="card">
@@ -195,13 +202,13 @@
         <select id="productCategory"><option value="">Wszystkie kategorie</option></select>
       </div>
       <div class="toolbar">
-        <button class="primary mgr" id="addProductBtn">➕ Dodaj produkt</button>
-        <button id="deliveryBtn">🚚 Przyjmij dostawę</button>
-        <button id="shelfBtn">🏷️ Etykiety cenowe</button>
-        <button id="shortDateBtn">⏳ Krótka data</button>
-        <button class="mgr" id="importBtn">⬆ Import z Excela</button>
-        <button class="ghost" id="codesBtn">🧪 Kody do testów</button>
-        <a id="stockCsv" href="#">⬇ Magazyn do Excela</a>
+        <button class="primary mgr" id="addProductBtn">Dodaj produkt</button>
+        <button id="deliveryBtn">Przyjmij dostawę</button>
+        <button id="shelfBtn">Etykiety cenowe</button>
+        <button id="shortDateBtn">Krótka data</button>
+        <button class="mgr" id="importBtn">Import z Excela</button>
+        <button class="ghost" id="codesBtn">Kody do testów</button>
+        <a id="stockCsv" href="#">Magazyn do Excela</a>
       </div>
       <section class="card" id="productsTable">
         <div class="table-wrap">
@@ -212,7 +219,7 @@
       <section id="codesSection" hidden>
         <div class="toolbar" style="margin-top:16px">
           <span class="grow muted">Pokaż ten ekran kamerze tabletu albo wydrukuj. Kupony, bony i karty podarunkowe skanuje się tak samo jak produkty.</span>
-          <button id="printCodesBtn">🖨️ Drukuj</button>
+          <button id="printCodesBtn">Drukuj</button>
         </div>
         <div class="codes" id="codes"></div>
       </section>
@@ -222,12 +229,12 @@
     <section class="view" id="view-orders" hidden>
       <div class="toolbar">
         <h2 class="grow" style="margin:0">Zamówienia do dostawców</h2>
-        <button class="primary" id="createOrdersBtn">🧾 Utwórz zamówienia z braków</button>
+        <button class="primary" id="createOrdersBtn">Utwórz zamówienia z braków</button>
       </div>
       <p class="muted" style="margin-top:-6px">Kasa grupuje produkty poniżej minimum według dostawców i proponuje ilości. Popraw je, oznacz jako wysłane, a gdy towar przyjedzie — „Przyjmij dostawę”, a stany zwiększą się same.</p>
       <div class="stack" id="orderList"></div>
       <h2 style="margin-top:28px">Inwentaryzacje</h2>
-      <p class="muted" style="margin-top:-6px">Liczenie towaru robi się na tablecie: „Wezwij obsługę” → PIN → „Inwentaryzacja”. Tutaj widać wyniki i różnice.</p>
+      <p class="muted" style="margin-top:-6px">Liczenie towaru robi się na tablecie: „Wezwij obsługę” PIN „Inwentaryzacja”. Tutaj widać wyniki i różnice.</p>
       <div class="stack" id="inventoryList"></div>
     </section>
 
@@ -236,30 +243,50 @@
       <section class="card">
         <div class="toolbar">
           <h2 class="grow" style="margin:0">Promocje</h2>
-          <button class="primary mgr" id="addPromoBtn">➕ Nowa promocja</button>
+          <button class="primary mgr" id="addPromoBtn">Nowa promocja</button>
         </div>
         <p class="muted" style="margin-top:-6px">Rabat procentowy, „kup X, zapłać za Y”, drugi −50%, zestawy taniej. Można ograniczyć do dni (od–do), godzin (happy hours) albo tylko dla karty klienta. Na pozycję działa jedna, najkorzystniejsza promocja.</p>
         <table><thead><tr><th>Promocja</th><th>Rodzaj</th><th>Dotyczy</th><th>Kiedy</th><th>Status</th><th></th></tr></thead><tbody id="promoRows"></tbody></table>
       </section>
       <div class="grid2" style="margin-top:18px">
         <section class="card">
-          <div class="toolbar"><h2 class="grow" style="margin:0">🎁 Karty podarunkowe</h2><button class="primary" id="giftBtn">Wydaj kartę</button></div>
+          <div class="toolbar"><h2 class="grow" style="margin:0">Karty podarunkowe</h2><button class="primary" id="giftBtn">Wydaj kartę</button></div>
           <p class="muted" style="margin-top:-6px">Karta ma saldo — klient skanuje ją przy kasie, aż wyda całą kwotę.</p>
           <table><thead><tr><th>Nr</th><th>Wydano</th><th class="r">Kwota</th><th class="r">Saldo</th><th></th></tr></thead><tbody id="giftRows"></tbody></table>
         </section>
         <section class="card">
-          <h2>⭐ Nagrody za punkty</h2>
+          <h2>Nagrody za punkty</h2>
           <p class="muted" style="margin-top:-6px">Klient z kartą dostaje punkty za zakupy (ustawienie w zakładce Ustawienia) i wymienia je na kasie w zakładce „Moja karta”.</p>
           <table><tbody id="rewardRows"></tbody></table>
-          <h2 style="margin-top:20px">⏳ Etykiety „krótka data”</h2>
+          <h2 style="margin-top:20px">Etykiety „krótka data”</h2>
           <table><thead><tr><th>Produkt</th><th>Rabat</th><th>Kod</th><th>Status</th></tr></thead><tbody id="labelRows"></tbody></table>
+        </section>
+      </div>
+      <div class="grid2" style="margin-top:16px">
+        <section class="card">
+          <div class="toolbar"><h2 class="grow" style="margin:0"><span data-icon="ticketPercent"></span>Kody rabatowe i kupony</h2><button class="primary mgr" id="promoCodeBtn">Nowy kod rabatowy</button></div>
+          <p class="muted small" style="margin-top:-6px">Kody wpisywane na kasie (Moja karta → Mam kod rabatowy), kupony imienne (Klienci → Kupon) i wygrane ze zdrapki.</p>
+          <div class="table-wrap"><table><thead><tr><th>Kod</th><th>Nazwa</th><th>Skąd</th><th class="r">Użyto</th><th>Ważny do</th><th></th></tr></thead><tbody id="couponRows"></tbody></table></div>
+        </section>
+        <section class="card">
+          <h2><span data-icon="dice"></span>Loteria paragonowa</h2>
+          <p class="muted small" style="margin-top:-6px">Paragony od kwoty z ustawień dostają los. Wylosuj zwycięzcę spośród paragonów z wybranych dni.</p>
+          <div class="toolbar mgr"><label class="inline">Od <input type="date" id="lotFrom"></label><label class="inline">Do <input type="date" id="lotTo"></label><button class="primary" id="lotBtn">Losuj</button></div>
+          <table><thead><tr><th>Kiedy</th><th>Dni</th><th>Los</th><th>Paragon</th><th class="r">Losów</th></tr></thead><tbody id="lotRows"></tbody></table>
+          <h2 style="margin-top:20px"><span data-icon="printer"></span>Do druku</h2>
+          <div class="toolbar">
+            <button id="leafletBtn"><span data-icon="file"></span>Gazetka z promocjami</button>
+            <button id="moneyBtn"><span data-icon="banknote"></span>Pieniądze na niby</button>
+            <button id="pictureListBtn"><span data-icon="listChecks"></span>Obrazkowa lista zakupów</button>
+            <button id="diplomaBtn"><span data-icon="award"></span>Dyplom małego kupującego</button>
+          </div>
         </section>
       </div>
     </section>
 
     <!-- ---------- Klienci ---------- -->
     <section class="view" id="view-customers" hidden>
-      <div class="toolbar"><h2 class="grow" style="margin:0">Klienci z kartą stałego klienta</h2><a id="customersCsv" href="#">⬇ Do Excela</a></div>
+      <div class="toolbar"><h2 class="grow" style="margin:0">Klienci z kartą stałego klienta</h2><a id="customersCsv" href="#">Do Excela</a></div>
       <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
         <div class="kpi main"><div class="k">Członkowie programu</div><div class="v" id="cCount">–</div></div>
         <div class="kpi"><div class="k">Punkty do wykorzystania</div><div class="v" id="cPoints">–</div></div>
@@ -291,7 +318,7 @@
     <section class="view" id="view-staff" hidden>
       <div class="toolbar">
         <h2 class="grow" style="margin:0">Pracownicy</h2>
-        <button class="primary mgr" id="addEmployeeBtn">➕ Dodaj pracownika</button>
+        <button class="primary mgr" id="addEmployeeBtn">Dodaj pracownika</button>
       </div>
       <section class="card">
         <p class="muted" style="margin-top:0">Każdy pracownik ma własny PIN — wpisuje go na kasie i loguje się nim tutaj. W dzienniku widać, kto co zatwierdził.</p>
@@ -327,23 +354,23 @@
           <h2>Kopia zapasowa</h2>
           <p class="muted" style="margin-top:-6px">Wszystkie dane kasy w jednym pliku: produkty i zdjęcia, magazyn, sprzedaż, zwroty, bony, karty podarunkowe, klienci, promocje, zamówienia, pracownicy, ustawienia i dziennik.</p>
           <div class="toolbar mgr">
-            <a class="btn" id="backupLink" href="#">⬇ Pobierz kopię zapasową</a>
-            <label class="btn" style="cursor:pointer">⬆ Przywróć z pliku<input type="file" id="restoreFile" accept=".json,application/json" hidden></label>
+            <a class="btn" id="backupLink" href="#">Pobierz kopię zapasową</a>
+            <label class="btn" style="cursor:pointer">Przywróć z pliku<input type="file" id="restoreFile" accept=".json,application/json" hidden></label>
           </div>
           <p class="muted mgr">Przywrócenie zastępuje obecne dane danymi z pliku. Trwające zakupy na kasie zostaną anulowane.</p>
           <h2 style="margin-top:24px">Historia</h2>
           <p class="muted" style="margin-top:-6px">Po testach możesz wyczyścić sprzedaż, zwroty, bony, faktury i oceny. Produkty, stany, klienci i promocje zostają.</p>
-          <button class="ghost mgr" id="clearSalesBtn">🗑 Wyczyść historię sprzedaży</button>
+          <button class="ghost mgr" id="clearSalesBtn">Wyczyść historię sprzedaży</button>
         </section>
       </div>
 
       <div class="grid2" style="margin-top:18px">
         <section class="card">
-          <h2>🏪 Wygląd sklepu</h2>
+          <h2>Wygląd sklepu</h2>
           <form class="form" id="brandForm">
             <div class="grid2">
               <label>Nazwa sklepu<input name="storeName" maxlength="40"></label>
-              <label>Logo (emoji)<input name="storeLogo" maxlength="8" placeholder="🛒"></label>
+              <label>Logo (emoji)<input name="storeLogo" maxlength="8" placeholder=""></label>
             </div>
             <label>Adres na paragonie<input name="storeAddress" maxlength="80"></label>
             <div class="label-like">Kolor kasy</div>
@@ -352,23 +379,23 @@
             <div class="actions"><button class="primary mgr">Zapisz wygląd</button></div>
           </form>
           <div class="toolbar mgr" style="margin-top:10px">
-            <label class="btn" style="cursor:pointer">🖼 Wgraj logo (obrazek)<input type="file" id="logoFile" accept="image/*" hidden></label>
+            <label class="btn" style="cursor:pointer">Wgraj logo (obrazek)<input type="file" id="logoFile" accept="image/*" hidden></label>
             <button class="ghost" id="logoRemoveBtn">Usuń obrazek</button>
           </div>
         </section>
 
         <section class="card">
-          <h2>⚙️ Funkcje kasy</h2>
+          <h2>Funkcje kasy</h2>
           <form class="form" id="featuresForm">
             <label>Tryb kasy<select name="kioskMode">
               <option value="self">Kasa samoobsługowa (klient sam skanuje)</option>
               <option value="cashier">Kasa pracownika (kasjer obsługuje klienta)</option>
             </select></label>
-            <label class="switch-row"><span><b>💵 Gotówka na niby</b><small>Banknoty i monety na ekranie, kasa wydaje resztę.</small></span><input type="checkbox" name="cashEnabled"></label>
-            <label class="switch-row"><span><b>🧸 Tryb dla dzieci</b><small>Zadania zakupowe, portfel z kieszonkowym i album naklejek.</small></span><input type="checkbox" name="kidsMode"></label>
-            <label class="switch-row"><span><b>🍎 Rozpoznawanie owoców kamerą</b><small>W zakładce „Bez kodu” kasa podpowiada „Czy to…?”.</small></span><input type="checkbox" name="produceCamera"></label>
-            <label class="switch-row"><span><b>📱 Skanuj i kupuj telefonem</b><small>Klient skanuje kod QR z ekranu startowego i zbiera produkty w telefonie.</small></span><input type="checkbox" name="mobileEnabled"></label>
-            <label class="switch-row"><span><b>🎫 Numerki do kolejki</b><small>Przycisk „Weź numerek” na kasie, wzywanie z panelu.</small></span><input type="checkbox" name="queueEnabled"></label>
+            <label class="switch-row"><span><b>Gotówka na niby</b><small>Banknoty i monety na ekranie, kasa wydaje resztę.</small></span><input type="checkbox" name="cashEnabled"></label>
+            <label class="switch-row"><span><b>Tryb dla dzieci</b><small>Zadania zakupowe, portfel z kieszonkowym i album naklejek.</small></span><input type="checkbox" name="kidsMode"></label>
+            <label class="switch-row"><span><b>Rozpoznawanie owoców kamerą</b><small>W zakładce „Bez kodu” kasa podpowiada „Czy to…?”.</small></span><input type="checkbox" name="produceCamera"></label>
+            <label class="switch-row"><span><b>Skanuj i kupuj telefonem</b><small>Klient skanuje kod QR z ekranu startowego i zbiera produkty w telefonie.</small></span><input type="checkbox" name="mobileEnabled"></label>
+            <label class="switch-row"><span><b>Numerki do kolejki</b><small>Przycisk „Weź numerek” na kasie, wzywanie z panelu.</small></span><input type="checkbox" name="queueEnabled"></label>
             <div class="grid2">
               <label>Litera numerków<input name="queuePrefix" maxlength="3" placeholder="A"></label>
               <label>Kasa ekspresowa: do ilu produktów (0 = wył.)<input name="expressLimit" inputmode="numeric"></label>
@@ -379,7 +406,7 @@
         </section>
 
         <section class="card">
-          <h2>📲 Powiadomienia na telefon</h2>
+          <h2>Powiadomienia na telefon</h2>
           <p class="muted" style="margin-top:-6px">Kasa napisze do Ciebie, gdy klient woła obsługę, kończy się towar albo po zamknięciu dnia.</p>
           <form class="form" id="notifyForm">
             <label>Sposób<select name="notifyService">
@@ -394,44 +421,143 @@
                 <li>Kliknij „Połącz” — kasa sama znajdzie czat.</li>
               </ol>
               <label>Token bota<input name="telegramToken" type="password" autocomplete="off" placeholder="123456789:AA…"></label>
-              <div class="controls"><button type="button" class="ghost mgr" id="tgFindBtn">🔗 Połącz (znajdź czat)</button><span class="muted" id="tgChat"></span></div>
+              <div class="controls"><button type="button" class="ghost mgr" id="tgFindBtn">Połącz (znajdź czat)</button><span class="muted" id="tgChat"></span></div>
             </div>
             <div id="ntfyBox">
               <ol class="steps">
                 <li>Zainstaluj na telefonie darmową aplikację <b>ntfy</b>.</li>
                 <li>Dodaj w niej subskrypcję tematu wpisanego poniżej (temat działa jak hasło — nie udostępniaj go).</li>
               </ol>
-              <div class="controls"><input name="ntfyTopic" placeholder="np. kasa-7f3k9q" style="flex:1"><button type="button" class="ghost" id="ntfyRandomBtn">🎲 Losuj</button></div>
+              <div class="controls"><input name="ntfyTopic" placeholder="np. kasa-7f3k9q" style="flex:1"><button type="button" class="ghost" id="ntfyRandomBtn">Losuj</button></div>
             </div>
             <label class="check"><input type="checkbox" name="notifyHelp"> Wezwanie obsługi i blokada kasy</label>
             <label class="check"><input type="checkbox" name="notifyLowStock"> Kończy się towar</label>
             <label class="check"><input type="checkbox" name="notifyDaily"> Podsumowanie dnia</label>
-            <div class="actions"><button class="primary mgr">Zapisz</button><button type="button" class="ghost" id="testPhoneBtn">📨 Wyślij test</button></div>
+            <div class="actions"><button class="primary mgr">Zapisz</button><button type="button" class="ghost" id="testPhoneBtn">Wyślij test</button></div>
           </form>
         </section>
 
         <section class="card">
-          <h2>📊 Raport dnia do Arkuszy Google</h2>
+          <h2>Raport dnia do Arkuszy Google</h2>
           <p class="muted" style="margin-top:-6px">Codziennie o wybranej godzinie kasa dopisze do arkusza wiersz: data, transakcje, utarg, gotówka, karta, BLIK, zwroty, najlepszy produkt.</p>
           <ol class="steps">
-            <li>Otwórz arkusz w Google, wybierz <b>Rozszerzenia → Apps Script</b>.</li>
-            <li>Wklej skrypt <button type="button" class="small" id="copyScriptBtn">📋 Kopiuj skrypt</button> i zapisz.</li>
-            <li><b>Wdróż → Nowe wdrożenie → Aplikacja internetowa</b>: „Wykonaj jako: ja”, „Dostęp: każdy”. Skopiuj adres <code>https://script.google.com/…/exec</code>.</li>
+            <li>Otwórz arkusz w Google, wybierz <b>Rozszerzenia Apps Script</b>.</li>
+            <li>Wklej skrypt <button type="button" class="small" id="copyScriptBtn">Kopiuj skrypt</button> i zapisz.</li>
+            <li><b>Wdróż Nowe wdrożenie Aplikacja internetowa</b>: „Wykonaj jako: ja”, „Dostęp: każdy”. Skopiuj adres <code>https://script.google.com/…/exec</code>.</li>
             <li>Wklej adres poniżej. Tablet musi mieć internet.</li>
           </ol>
           <form class="form" id="sheetsForm">
             <label>Adres aplikacji Apps Script<input name="sheetsUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
             <label>Godzina raportu (0–23)<input name="reportHour" inputmode="numeric" style="max-width:120px"></label>
-            <div class="actions"><button class="primary mgr">Zapisz</button><button type="button" class="ghost" id="sendReportBtn">📤 Wyślij raport z dziś</button></div>
+            <div class="actions"><button class="primary mgr">Zapisz</button><button type="button" class="ghost" id="sendReportBtn">Wyślij raport z dziś</button></div>
           </form>
           <p class="muted small" id="outboxLast"></p>
           <pre id="sheetsScript" hidden></pre>
         </section>
 
+        <section class="card" style="grid-column: 1 / -1">
+          <h2><span data-icon="sliders"></span>Więcej ustawień (nowe funkcje)</h2>
+          <form id="optsForm"><div id="optsBox" class="grid2"></div><div class="actions"><button class="primary mgr">Zapisz te ustawienia</button></div></form>
+        </section>
+
         <section class="card">
-          <h2>🍎 Rozpoznawanie owoców i warzyw</h2>
-          <p class="muted" style="margin-top:-6px">Banany, jabłka, cytryny, ogórki i chleb kasa zna od razu. Pozostałe produkty pokaż jej: na kasie <b>Wezwij obsługę → PIN → Naucz kasę rozpoznawać owoce i warzywa</b>.</p>
+          <h2>Rozpoznawanie owoców i warzyw</h2>
+          <p class="muted" style="margin-top:-6px">Banany, jabłka, cytryny, ogórki i chleb kasa zna od razu. Pozostałe produkty pokaż jej: na kasie <b>Wezwij obsługę PIN Naucz kasę rozpoznawać owoce i warzywa</b>.</p>
           <table><thead><tr><th>Produkt</th><th>Jak rozpoznaje</th><th></th></tr></thead><tbody id="produceRows"></tbody></table>
+        </section>
+      </div>
+    </section>
+
+    <!-- ---------- Magazyn ---------- -->
+    <section class="view" id="view-warehouse" hidden>
+      <h2><span data-icon="warehouse"></span>Magazyn</h2>
+      <div class="grid2">
+        <section class="card">
+          <h3><span data-icon="calendarX"></span>Kończą się daty ważności <span class="muted" style="font-weight:400">(z dostaw z datą)</span></h3>
+          <div class="table-wrap"><table><thead><tr><th>Produkt</th><th>Ważne do</th><th class="r">Zostało</th><th></th></tr></thead><tbody id="expRows"></tbody></table></div>
+          <p class="muted small">Datę ważności wpisujesz przy przyjęciu dostawy (Produkty Dostawa).</p>
+        </section>
+        <section class="card">
+          <h3><span data-icon="calendarClock"></span>Zaplanowane zmiany cen</h3>
+          <div class="table-wrap"><table><thead><tr><th>Produkt</th><th>Od dnia</th><th class="r">Teraz</th><th class="r">Nowa</th><th></th></tr></thead><tbody id="schedRows"></tbody></table></div>
+          <div class="toolbar mgr" style="margin-top:12px"><button id="schedBtn"><span data-icon="plus"></span>Zaplanuj zmianę ceny</button><button id="bulkBtn"><span data-icon="percent"></span>Masowa zmiana cen</button></div>
+        </section>
+      </div>
+      <section class="card" style="margin-top:16px">
+        <div class="toolbar"><h3 class="grow" style="margin:0"><span data-icon="packageMinus"></span>Odpisy strat</h3><button id="writeOffBtn"><span data-icon="plus"></span>Odpisz stratę</button></div>
+        <div class="table-wrap"><table><thead><tr><th>Czas</th><th>Produkt</th><th class="r">Ilość</th><th>Powód</th><th class="r">Wartość</th><th>Kto</th></tr></thead><tbody id="writeOffRows"></tbody></table></div>
+      </section>
+    </section>
+
+    <!-- ---------- Analizy ---------- -->
+    <section class="view" id="view-analytics" hidden>
+      <div class="toolbar">
+        <h2 class="grow" style="margin:0"><span data-icon="chartLine"></span>Analizy</h2>
+        <label class="inline">Od <input type="date" id="anFrom"></label>
+        <label class="inline">Do <input type="date" id="anTo"></label>
+        <button class="primary" id="anBtn">Przelicz</button>
+      </div>
+      <section class="card"><h3>Ten tydzień i ten sam czas tydzień temu</h3><div class="kpis" id="anWeek"></div></section>
+      <div class="grid2" style="margin-top:16px">
+        <section class="card"><h3>Kiedy przychodzą klienci <span class="muted" style="font-weight:400">(4 tygodnie, liczba paragonów)</span></h3><div id="anHeat"></div></section>
+        <section class="card"><h3>Średni koszyk — 30 dni</h3><div class="chart" id="anBasket"></div></section>
+        <section class="card"><h3>Sprzedaż według działów</h3><div id="anCats"></div></section>
+        <section class="card"><h3>Kasjerzy</h3><div id="anCashiers"></div></section>
+        <section class="card"><h3>Marża na produktach</h3><div id="anMargin"></div></section>
+        <section class="card"><h3>Analiza ABC</h3><p class="muted small">A — produkty dające 80% przychodu, B — kolejne 15%, C — reszta.</p><div id="anAbc"></div></section>
+        <section class="card"><h3>Na ile dni wystarczy towaru</h3><div id="anForecast"></div></section>
+        <section class="card"><h3>Bez sprzedaży od 14 dni</h3><div id="anSlow"></div></section>
+        <section class="card"><h3>Straty według powodu</h3><div id="anLosses"></div></section>
+      </div>
+    </section>
+
+    <!-- ---------- Biuro ---------- -->
+    <section class="view" id="view-office" hidden>
+      <h2><span data-icon="clipboard"></span>Biuro</h2>
+      <div class="grid3">
+        <section class="card">
+          <h3><span data-icon="target"></span>Cel dnia</h3>
+          <div id="goalBox"></div>
+        </section>
+        <section class="card">
+          <h3><span data-icon="megaphone"></span>Komunikat na ekranie kasy</h3>
+          <form class="form" id="msgForm">
+            <label>Treść<input name="text" maxlength="200" placeholder="np. Zapraszamy do kasy nr 2"></label>
+            <label>Jak długo<select name="seconds"><option value="30">30 s</option><option value="120">2 min</option><option value="600">10 min</option><option value="3600">1 godz.</option></select></label>
+            <div class="actions"><button class="primary">Pokaż na kasie</button><button type="button" class="ghost" id="msgHideBtn">Schowaj</button></div>
+          </form>
+        </section>
+        <section class="card">
+          <h3><span data-icon="tablet"></span>Podgląd ekranu kasy</h3>
+          <img class="preview-screen" id="previewImg" alt="Ekran kasy">
+          <div class="toolbar" style="margin-top:8px"><button id="previewBtn"><span data-icon="eye"></span>Włącz podgląd</button><span class="muted small" id="previewInfo"></span></div>
+        </section>
+      </div>
+      <div class="grid2" style="margin-top:16px">
+        <section class="card">
+          <div class="toolbar"><h3 class="grow" style="margin:0"><span data-icon="listChecks"></span>Zadania</h3><button class="small" id="tasksAutoBtn">Dodaj zadania od kasy</button></div>
+          <form class="toolbar" id="taskForm"><input name="text" class="grow" placeholder="Co trzeba zrobić, np. uzupełnij półkę z wodą"><button class="primary">Dodaj</button></form>
+          <div id="taskList"></div>
+        </section>
+        <section class="card">
+          <h3><span data-icon="notebook"></span>Zeszyt zmiany</h3>
+          <form class="form" id="noteForm"><textarea name="text" rows="3" placeholder="Notatka dla następnej zmiany…"></textarea><div class="actions"><button class="primary">Zapisz notatkę</button></div></form>
+          <div id="noteList"></div>
+        </section>
+        <section class="card">
+          <h3><span data-icon="cpu"></span>Diagnostyka tabletu</h3>
+          <div class="kv" id="diagBox"></div>
+          <h3 style="margin-top:16px"><span data-icon="bug"></span>Dziennik błędów aplikacji</h3>
+          <div id="crashList"></div>
+          <button class="ghost mgr" id="crashClearBtn">Wyczyść dziennik błędów</button>
+        </section>
+        <section class="card">
+          <h3><span data-icon="database"></span>Kopie zapasowe na tablecie</h3>
+          <p class="muted small" style="margin-top:-6px">Kasa robi kopię raz dziennie (7 ostatnich). Możesz pobrać każdą i przywrócić w Ustawieniach.</p>
+          <div id="backupList"></div>
+          <button class="mgr" id="backupNowBtn"><span data-icon="save"></span>Zrób kopię teraz</button>
+          <h3 style="margin-top:16px"><span data-icon="coins"></span>Zmiany kasjerów i KP/KW</h3>
+          <div id="shiftList"></div>
         </section>
       </div>
     </section>
@@ -455,6 +581,7 @@
 <div id="tooltip" class="tooltip" hidden></div>
 <div id="toasts"></div>
 <div id="printArea"></div>
+<script src="/icons.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

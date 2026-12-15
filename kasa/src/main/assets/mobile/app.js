@@ -64,8 +64,8 @@
 
   function tags(p) {
     let t = '';
-    (p.promos || []).forEach((x) => { t += `<span class="tag">🏷️ ${esc(x)}</span>`; });
-    if (p.cardPrice) t += `<span class="tag">💚 z kartą ${esc(p.cardPrice)}</span>`;
+    (p.promos || []).forEach((x) => { t += `<span class="tag">${esc(x)}</span>`; });
+    if (p.cardPrice) t += `<span class="tag">z kartą ${esc(p.cardPrice)}</span>`;
     if (p.age) t += '<span class="tag age">18+ — obsługa sprawdzi wiek</span>';
     return t;
   }
@@ -77,7 +77,7 @@
     const total = lines.reduce((s, x) => s + (x.p.price + x.p.deposit) * x.l.qty, 0);
     $('count').textContent = count;
     $('total').textContent = money(total);
-    $('checkout').disabled = count === 0;
+    $('checkout').disabled = count === 0; $('listBtn').disabled = count === 0;
     $('lines').innerHTML = lines.length === 0
       ? '<p class="empty">Koszyk jest pusty. Zeskanuj pierwszy produkt.</p>'
       : lines.map(({ l, p }) => `
@@ -211,6 +211,7 @@
       const r = await fetch('/api/koszyk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines: basket }) });
       const j = await r.json();
       if (!j.ok) { toast(j.message || 'Nie udało się zapisać koszyka', true); return; }
+      $('payTitle').textContent = 'Pokaż ten kod przy kasie';
       $('barcode').innerHTML = barcodeSvg(j.code);
       $('payCode').textContent = j.code;
       $('paySummary').textContent = `${j.items} szt. · ok. ${j.total} przed promocjami`;
@@ -222,6 +223,20 @@
       $('checkout').disabled = basket.length === 0;
     }
   });
+  $('listBtn').addEventListener('click', async () => {
+    try {
+      const r = await fetch('/api/lista', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lines: basket.map((l) => ({ code: l.code, q: l.qty })) }) });
+      const j = await r.json();
+      if (!j.ok) { toast(j.message || 'Nie udało się zapisać listy', true); return; }
+      $('payTitle').textContent = 'Twoja lista zakupów';
+      $('barcode').innerHTML = barcodeSvg(j.code);
+      $('payCode').textContent = j.code;
+      $('paySummary').textContent = `${j.items} pozycji · zeskanuj ten kod na kasie, a kasa pokaże, czego jeszcze brakuje`;
+      $('shop').hidden = true; $('pay').hidden = false;
+      window.scrollTo(0, 0);
+    } catch (e) { toast('Brak połączenia z kasą — czy telefon jest w Wi-Fi sklepu?', true); }
+  });
   $('paid').addEventListener('click', () => { basket = []; save(); render(); $('pay').hidden = true; $('shop').hidden = false; });
   $('back').addEventListener('click', () => { $('pay').hidden = true; $('shop').hidden = false; });
 
@@ -230,7 +245,7 @@
     if (!j.ok) { toast(j.message || 'Sklep jest niedostępny', true); return; }
     catalog = j.products || [];
     byCode = new Map(catalog.map((p) => [p.code, p]));
-    $('store').textContent = j.store; $('logo').textContent = j.logo || '🛒';
+    $('store').textContent = j.store; $('logo').textContent = (j.store || 'S').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
     document.title = `Skanuj i kupuj · ${j.store}`;
     if (j.color) { document.documentElement.style.setProperty('--brand', j.color); document.querySelector('meta[name=theme-color]').content = j.color; }
     render();

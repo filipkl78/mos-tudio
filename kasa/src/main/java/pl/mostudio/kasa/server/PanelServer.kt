@@ -95,6 +95,14 @@ class PanelServer(
                     serveApi(call, "POST", call.receive<ByteArray>())
                 }
                 get("/app.js") { serveAsset(call, "app.js") }
+                // Ikony i czcionki wspólne dla panelu, telefonu i wyświetlacza klienta
+                get("/icons.js") { serveAsset(call, "web/icons.js") }
+                get("/fonts/{file}") { serveAsset(call, "fonts/" + call.parameters["file"]) }
+                // Wyświetlacz klienta (drugi ekran) i płatność kodem QR telefonem
+                get("/ekran") { serveAsset(call, "web/ekran.html") }
+                get("/p") { serveAsset(call, "web/pay.html") }
+                get("/podglad/{file}") { serveDownload(call, "podglad/" + call.parameters["file"]) }
+                get("/kopia/{file}") { serveDownload(call, "kopia/" + call.parameters["file"]) }
                 get("/style.css") { serveAsset(call, "style.css") }
                 get("/paragon/{file}") { serveDownload(call, "paragon/" + call.parameters["file"]) }
                 get("/zwrot/{file}") { serveDownload(call, "zwrot/" + call.parameters["file"]) }

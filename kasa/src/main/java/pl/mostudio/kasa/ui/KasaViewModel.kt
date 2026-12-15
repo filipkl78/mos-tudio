@@ -3288,7 +3288,15 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
             val mobile = types.mapNotNull { (name, type) ->
                 runCatching { "m/$name" to PanelAsset(type, app.assets.open("mobile/$name").use { it.readBytes() }) }.getOrNull()
             }
-            return (panel + mobile).toMap()
+            // Ikony, wyświetlacz klienta, płatność QR i czcionki (IBM Plex, OFL)
+            val web = listOf("icons.js" to ContentType.Application.JavaScript, "ekran.html" to ContentType.Text.Html,
+                "pay.html" to ContentType.Text.Html).mapNotNull { (name, type) ->
+                runCatching { "web/$name" to PanelAsset(type, app.assets.open("web/$name").use { it.readBytes() }) }.getOrNull()
+            }
+            val fonts = (runCatching { app.assets.list("fonts")?.toList() }.getOrNull() ?: emptyList()).filter { it.endsWith(".woff2") }.mapNotNull { name ->
+                runCatching { "fonts/$name" to PanelAsset(ContentType("font", "woff2"), app.assets.open("fonts/$name").use { it.readBytes() }) }.getOrNull()
+            }
+            return (panel + mobile + web + fonts).toMap()
         }
     }
 }

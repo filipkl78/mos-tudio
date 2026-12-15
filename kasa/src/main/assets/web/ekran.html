@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wyświetlacz klienta</title>
+<style>
+@font-face { font-family: "Plex"; src: url("/fonts/IBMPlexSans-Regular.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Plex"; src: url("/fonts/IBMPlexSans-SemiBold.woff2") format("woff2"); font-weight: 600; }
+:root { --brand: #00695c; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: "Plex", system-ui, sans-serif; background: #eceef1; color: #14181d; display: flex; flex-direction: column; }
+header { background: var(--brand); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 600; }
+header small { font-weight: 400; opacity: .85; font-size: 16px; }
+main { flex: 1; display: grid; grid-template-columns: 1.4fr 1fr; gap: 0; min-height: 0; }
+.lines { background: #fff; border-right: 1px solid #d7dbe0; overflow: auto; padding: 8px 24px; }
+.line { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e6e8eb; font-size: 22px; }
+.line .n { flex: 1; }
+.line small { display: block; color: #5d6673; font-size: 16px; }
+.line .d { color: #c8102e; font-size: 16px; }
+.line .t { font-variant-numeric: tabular-nums; font-weight: 600; }
+.side { padding: 32px; display: flex; flex-direction: column; gap: 18px; justify-content: center; }
+.label { color: #5d6673; font-size: 22px; }
+.total { font-size: 76px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.05; }
+.disc { color: #c8102e; font-size: 24px; }
+.state { font-size: 26px; font-weight: 600; padding: 14px 18px; border-radius: 6px; background: #fff; border: 1px solid #d7dbe0; }
+.msg { background: #1d4f91; color: #fff; padding: 14px 24px; font-size: 22px; font-weight: 600; }
+.welcome { grid-column: 1 / -1; display: grid; place-items: center; text-align: center; font-size: 40px; font-weight: 600; color: #4a5360; }
+.off { color: #c8102e; }
+</style>
+</head>
+<body>
+<header><span id="store">Sklep</span><small id="kiosk"></small><small id="cashier" style="margin-left:auto"></small></header>
+<div class="msg" id="msg" hidden></div>
+<main id="main"><div class="welcome">Łączenie z kasą…</div></main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function tick() {
+  try {
+    const r = await fetch('/api/ekran', { cache: 'no-store' });
+    const j = await r.json();
+    if (!j.ok) { $('main').innerHTML = `<div class="welcome off">${esc(j.message)}</div>`; return; }
+    document.documentElement.style.setProperty('--brand', j.color);
+    $('store').textContent = j.store; $('kiosk').textContent = j.kiosk; $('cashier').textContent = j.cashier ? 'Kasjer: ' + j.cashier : '';
+    $('msg').hidden = !j.message; $('msg').textContent = j.message;
+    if (j.finished) {
+      $('main').innerHTML = `<div class="welcome">Dziękujemy za zakupy<br><span style="font-size:28px;font-weight:400">Paragon nr ${j.finished.number} · ${esc(j.finished.total)}${j.finished.change ? ' · reszta ' + esc(j.finished.change) : ''}</span></div>`;
+    } else if (!j.lines.length) {
+      $('main').innerHTML = `<div class="welcome">Zapraszamy<br><span style="font-size:26px;font-weight:400">Tu zobaczysz swoje zakupy i kwotę do zapłaty</span></div>`;
+    } else {
+      $('main').innerHTML = `<div class="lines">${j.lines.map((l) => `<div class="line"><div class="n">${esc(l.name)}<small>${esc(l.detail)}</small>${l.discount ? `<div class="d">rabat ${esc(l.discount)}</div>` : ''}</div><div class="t">${esc(l.total)}</div></div>`).join('')}</div>
+        <div class="side"><div class="label">Pozycji: ${j.count}</div>${j.discount ? `<div class="disc">Rabaty ${esc(j.discount)}</div>` : ''}
+        <div><div class="label">Do zapłaty</div><div class="total">${esc(j.toPay)}</div></div>${j.paying ? '<div class="state">Płatność w toku</div>' : ''}</div>`;
+      const box = document.querySelector('.lines'); box.scrollTop = box.scrollHeight;
+    }
+  } catch (e) { $('main').innerHTML = '<div class="welcome off">Brak połączenia z kasą</div>'; }
+}
+tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>

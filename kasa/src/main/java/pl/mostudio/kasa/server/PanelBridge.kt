@@ -28,6 +28,10 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import pl.mostudio.kasa.data.Amount
+import pl.mostudio.kasa.data.Opt
+import pl.mostudio.kasa.data.Allergen
+import pl.mostudio.kasa.data.num
+import pl.mostudio.kasa.data.describe
 import pl.mostudio.kasa.data.CustomerStore
 import pl.mostudio.kasa.data.Dates
 import pl.mostudio.kasa.data.DefaultCatalog
@@ -72,6 +76,15 @@ class PanelBridge(
 
     private val server = PanelServer(PORT, assets, this)
 
+    /** Nowe funkcje panelu (biuro, analizy, magazyn, kupony, wyświetlacz klienta, płatność QR). */
+    private val office = OfficeBridge(vm, shop)
+
+    /** Nieudane logowania: pracownik -> (liczba, do kiedy blokada). */
+    private val failedLogins = ConcurrentHashMap<String, Pair<Int, Long>>()
+
+    /** Ostatnie użycie tokenu (wylogowanie po bezczynności). */
+    private val tokenUsed = ConcurrentHashMap<String, Long>()
+
     /** token -> id pracownika */
     private val tokens = ConcurrentHashMap<String, String>()
 
@@ -96,6 +109,7 @@ class PanelBridge(
         publish("customers") { customersJson() }
         publish("orders") { ordersJson() }
         publish("extras") { extrasJson() }
+        publish("office") { office.officeJson() }
         scope.launch {
             while (true) {
                 delay(60_000)
@@ -495,6 +509,8 @@ class PanelBridge(
             put("telegramChatId", s.telegramChatId); put("ntfyTopic", s.ntfyTopic)
             put("notifyHelp", s.notifyHelp); put("notifyLowStock", s.notifyLowStock); put("notifyDaily", s.notifyDaily)
             put("sheetsUrl", s.sheetsUrl); put("reportHour", s.reportHour)
+            put("opts", Opt.describe(s))
+            put("allergens", JSONArray().apply { Allergen.entries.forEach { put(JSONObject().put("key", it.name).put("label", it.pl)) } })
         }.toString()
     }
 
@@ -576,12 +592,25 @@ class PanelBridge(
     private fun handle(session: PanelSession, msg: JSONObject): List<String> {
         when (msg.optString("type")) {
             "login" -> {
-                val e = shop.employees.byId(msg.optString("employeeId"))
-                if (e == null || e.pin != msg.optString("pin")) {
-                    return listOf(JSONObject().put("type", "loginError").put("message", "Nieprawidłowy PIN").toString())
+                val id = msg.optString("employeeId")
+                val now = System.currentTimeMillis()
+                val (fails, until) = failedLogins[id] ?: (0 to 0L)
+                if (until > now) {
+                    return listOf(JSONObject().put("type", "loginError").put("message", "Za dużo prób — spróbuj za ${(until - now) / 1000 + 1} s").toString())
                 }
+                val e = shop.employees.byId(id)
+                if (e == null || e.pin != msg.optString("pin")) {
+                    val n = fails + 1
+                    failedLogins[id] = if (n >= 5) 0 to now + 60_000 else n to 0L
+                    if (n >= 5) shop.audit.add(e?.name ?: "?", "5 błędnych PIN-ów w panelu — logowanie wstrzymane na minutę", "panel")
+                    return listOf(JSONObject().put("type", "loginError").put("message",
+                        if (n >= 5) "5 błędnych prób — logowanie wstrzymane na minutę" else "Nieprawidłowy PIN (próba $n z 5)").toString())
+                }
+                failedLogins.remove(id)
+                tokenUsed.keys.removeAll { it !in tokens.keys }
                 val token = UUID.randomUUID().toString()
                 tokens[token] = e.id
+                tokenUsed[token] = now
                 session.employeeId = e.id
                 session.token = token
                 shop.audit.add(e.name, "Zalogowano do panelu", "panel")
@@ -596,6 +625,17 @@ class PanelBridge(
             }
         }
 
+        // Wylogowanie po bezczynności (ustawienie „Panel”)
+        session.token?.let { t ->
+            val timeout = shop.settings.value.num(Opt.PanelTimeout) * 60_000L
+            val last = tokenUsed[t] ?: System.currentTimeMillis()
+            if (timeout > 0 && System.currentTimeMillis() - last > timeout && msg.optString("type") != "previewOn") {
+                tokens.remove(t); tokenUsed.remove(t)
+                session.employeeId = null
+                return listOf(authFailed)
+            }
+            if (msg.optString("type") != "previewOn") tokenUsed[t] = System.currentTimeMillis()
+        }
         val me = shop.employees.byId(session.employeeId) ?: return listOf(authFailed)
         val manager = me.role == Role.Manager
         fun managerOnly() = listOf(result(false, "Tylko kierownik może to zrobić"))
@@ -750,7 +790,8 @@ class PanelBridge(
                 listOf(result(errors.isEmpty(), "Import: dodano $added, zaktualizowano $updated" +
                     if (errors.isNotEmpty()) ". Pominięto ${errors.size}: " + errors.take(3).joinToString("; ") else ""))
             }
-            "delivery" -> done(shop.receiveDelivery(msg.optString("code"), msg.optDouble("amount", 0.0), msg.optString("note"), me), "Przyjęto dostawę")
+            "delivery" -> done(shop.receiveDelivery(msg.optString("code"), msg.optDouble("amount", 0.0), msg.optString("note"), me,
+                msg.optString("expiry").takeIf { it.isNotBlank() }), "Przyjęto dostawę")
             "createLabels" -> shop.createShortDateLabels(msg.optString("code"), msg.optInt("percent"), msg.optInt("count"), me).fold(
                 onSuccess = { labels ->
                     listOf(
@@ -911,11 +952,27 @@ class PanelBridge(
                 shop.audit.add(me.name, "Wyczyszczono historię sprzedaży, zwrotów, bonów, faktur i ocen", "panel")
                 listOf(result(true, "Historia wyczyszczona"))
             }
-            else -> listOf(result(false, "Nieznane polecenie"))
+            else -> office.handle(msg.optString("type"), msg, me, manager) ?: listOf(result(false, "Nieznane polecenie"))
         }
     }
 
     private fun setSettings(msg: JSONObject, me: Employee, manager: Boolean): List<String> {
+        msg.optJSONObject("opts")?.let { o ->
+            if (!manager) return listOf(result(false, "Tylko kierownik może to zmienić"))
+            val changes = HashMap<String, Any>()
+            val labels = mutableListOf<String>()
+            o.keys().forEach { k ->
+                val opt = Opt.byKey(k) ?: return@forEach
+                val (v, error) = opt.parse(o.opt(k))
+                if (error != null) return listOf(result(false, error))
+                changes[k] = v!!
+                labels += opt.label
+            }
+            if (changes.isNotEmpty()) {
+                vm.updateSettings(me, "Zmieniono ustawienia: " + labels.joinToString(", ").take(300)) { it.copy(opts = it.opts + changes) }
+            }
+            return listOf(result(true, "Zapisano ustawienia"))
+        }
         if (msg.has("demoMode")) vm.setDemoMode(msg.getBoolean("demoMode"), me, "panel")
         if (msg.has("voiceEnabled")) vm.setVoice(msg.getBoolean("voiceEnabled"), me, "panel")
         if (msg.has("outOfOrder")) {
@@ -1107,7 +1164,7 @@ class PanelBridge(
             "kasy" -> ok(JSONObject().put("peers", JSONArray().apply {
                 peers().forEach { (n, a) -> put(JSONObject().put("name", n).put("address", a)) }
             }), cors = true)
-            else -> fail(404, "Nie ma takiej usługi")
+            else -> withContext(Dispatchers.Main) { office.api(method, name, query, body) } ?: fail(404, "Nie ma takiej usługi")
         }
     }
 
@@ -1116,6 +1173,10 @@ class PanelBridge(
     override suspend fun download(path: String, query: Map<String, String>): Download? {
         val parts = path.trim('/').split('/')
         val name = parts.getOrNull(1) ?: return null
+        if (parts[0] == "podglad" || parts[0] == "kopia") {
+            if (authorized(query["t"]) == null) return null
+            return withContext(Dispatchers.Main) { office.download(parts[0], name) }
+        }
         return when (parts[0]) {
             // E-paragon dla klienta: /paragon/12-abcdefgh.pdf (bez logowania, chroniony losowym kluczem)
             "paragon" -> {

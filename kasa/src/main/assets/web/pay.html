@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Płatność</title>
+<style>
+@font-face { font-family: "Plex"; src: url("/fonts/IBMPlexSans-Regular.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Plex"; src: url("/fonts/IBMPlexSans-SemiBold.woff2") format("woff2"); font-weight: 600; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Plex", system-ui, sans-serif; background: #eceef1; color: #14181d; }
+.box { max-width: 420px; margin: 0 auto; padding: 24px; }
+.card { background: #fff; border: 1px solid #d7dbe0; border-radius: 8px; padding: 24px; }
+h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+.muted { color: #5d6673; }
+.amount { font-size: 44px; font-weight: 600; margin: 18px 0; font-variant-numeric: tabular-nums; }
+button { width: 100%; font: inherit; font-size: 19px; font-weight: 600; padding: 16px; border: 0; border-radius: 6px; background: #1b7a38; color: #fff; cursor: pointer; }
+button:disabled { opacity: .5; }
+.ok { color: #1b7a38; font-size: 22px; font-weight: 600; }
+.err { color: #c8102e; }
+.note { font-size: 13px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="box"><div class="card" id="card"><p class="muted">Wczytywanie…</p></div>
+<p class="muted note">Płatność na niby — sklep do zabawy. Żadne pieniądze nie są pobierane.</p></div>
+<script>
+const t = new URLSearchParams(location.search).get('t') || '';
+const card = document.getElementById('card');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function load() {
+  try {
+    const r = await fetch('/api/platnosc?t=' + encodeURIComponent(t), { cache: 'no-store' });
+    const j = await r.json();
+    if (!j.ok) { card.innerHTML = `<p class="err">${esc(j.message)}</p>`; return; }
+    card.innerHTML = `<h1>${esc(j.store)}</h1><div class="muted">${esc(j.kiosk)}</div><div class="amount">${esc(j.amount)}</div><button id="pay">Zapłać</button>`;
+    document.getElementById('pay').onclick = pay;
+  } catch (e) { card.innerHTML = '<p class="err">Brak połączenia z kasą — telefon musi być w tej samej sieci Wi-Fi.</p>'; }
+}
+async function pay() {
+  const b = document.getElementById('pay'); b.disabled = true; b.textContent = 'Płacę…';
+  try {
+    const r = await fetch('/api/platnosc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t }) });
+    const j = await r.json();
+    card.innerHTML = j.ok ? `<p class="ok">Zapłacono ${esc(j.amount)}</p><p class="muted">Wróć do kasy — paragon pojawi się na ekranie.</p>` : `<p class="err">${esc(j.message)}</p>`;
+  } catch (e) { b.disabled = false; b.textContent = 'Spróbuj ponownie'; }
+}
+load();
+</script>
+</body>
+</html>
