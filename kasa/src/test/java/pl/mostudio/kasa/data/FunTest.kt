@@ -63,3 +63,23 @@ class FunTest {
         assertTrue(a.top(), a.top().contains("🥇 ${milk.name} — 3"))
     }
 }
+
+class FunTest2 {
+    @get:Rule val tmp = TemporaryFolder()
+
+    @Test
+    fun jokesAndMilestones() {
+        assertEquals(KidsJokes.all[3], KidsJokes.forReceipt(3))
+        assertEquals(KidsJokes.all[0], KidsJokes.forReceipt(KidsJokes.all.size))
+        assertTrue(Milestone.hit(100, 100))
+        assertTrue(!Milestone.hit(101, 100))
+        assertTrue(!Milestone.hit(100, 0))
+    }
+
+    @Test
+    fun telegramCustomers() {
+        val shop = ShopData(tmp.newFolder("kasa"))
+        val text = TelegramShopActions(shop, todayText = { "" }).customers()
+        assertTrue(text, text.contains("Klienci dziś: 0"))
+    }
+}

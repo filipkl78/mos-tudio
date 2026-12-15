@@ -188,3 +188,26 @@ fun PanelMessageBanner(vm: KasaViewModel) {
         }
     }
 }
+
+/** Tryb czyszczenia: ekran ciemny, dotyk nic nie robi, po czasie wraca sam. */
+@Composable
+fun CleaningOverlay(vm: KasaViewModel) {
+    var left by remember { mutableIntStateOf(((vm.cleaningUntil - System.currentTimeMillis()) / 1000).toInt().coerceAtLeast(0)) }
+    LaunchedEffect(vm.cleaningUntil) {
+        while (true) {
+            left = ((vm.cleaningUntil - System.currentTimeMillis() + 999) / 1000).toInt()
+            if (left <= 0) { vm.endCleaning(); break }
+            delay(250)
+        }
+    }
+    Box(
+        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF101418))
+            .clickable(remember { MutableInteractionSource() }, null) { },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(S.Cleaning.t(), color = androidx.compose.ui.graphics.Color.White, fontSize = 40.sp, fontWeight = FontWeight.SemiBold)
+            Text(S.CleaningLeft.t(left), color = androidx.compose.ui.graphics.Color(0xFFB8C0C8), fontSize = 24.sp)
+        }
+    }
+}

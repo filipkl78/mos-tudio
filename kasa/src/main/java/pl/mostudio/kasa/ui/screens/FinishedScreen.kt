@@ -96,6 +96,13 @@ fun FinishedScreen(vm: KasaViewModel) {
                     FinRow(Ic.timer, S.ShoppingTime.t(formatDuration(sale.durationMs)), p.ink2)
                 }
                 if (sale.kids) KidsResult(vm, sale)
+                vm.completedMilestone?.let { c ->
+                    Panel(padding = PaddingValues(18.dp), border = p.ok) {
+                        Text(S.MilestoneTitle.t(sale.number), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = p.ok)
+                        Text(S.MilestoneBody.t(c.percent), fontSize = 16.sp, modifier = Modifier.padding(top = 4.dp))
+                        BarcodeImage(c.code, Modifier.fillMaxWidth().height(80.dp).padding(top = 8.dp))
+                    }
+                }
                 val recipes = vm.recipesFor(sale.items.map { it.name })
                 if (recipes.isNotEmpty()) {
                     Panel(padding = PaddingValues(18.dp)) {
@@ -300,6 +307,9 @@ private fun KidsResult(vm: KasaViewModel, sale: SaleRecord) {
             Text(S.KidsTryAgain.t(), fontSize = 19.sp)
         }
         Text(S.KidsWallet.t(formatPrice(vm.shop.kids.wallet)), fontSize = 16.sp, color = p.ink2)
+        Spacer(Modifier.height(8.dp))
+        Text(S.KidsJoke.t(), fontSize = 14.sp, color = p.ink2)
+        Text(pl.mostudio.kasa.data.KidsJokes.forReceipt(sale.number), fontSize = 18.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         KButton(S.KidsAlbum.t(vm.shop.kids.stickers.map { it.emoji }.toSet().size), vm::openAlbum, kind = BtnKind.Secondary, icon = Ic.sticker,
             height = 48.dp, fontSize = 15.sp)

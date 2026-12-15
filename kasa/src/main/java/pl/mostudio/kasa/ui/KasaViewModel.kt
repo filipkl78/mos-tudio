@@ -1399,6 +1399,36 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     var closingIn by mutableStateOf<Int?>(null)
         private set
 
+    /** Klient zgłasza, że cena na półce jest inna — zadanie dla obsługi i powiadomienie. */
+    private val reportedPrices = mutableSetOf<String>()
+
+    fun reportShelfPrice(p: Product) {
+        activity()
+        if (reportedPrices.add(p.code)) {
+            val now = System.currentTimeMillis()
+            shop.tasks.add("Sprawdź cenę na półce: ${p.name} (w kasie ${formatPrice(p.price)})", settings.kioskName, now, auto = "price:${p.code}")
+            outbox.alert("${settings.kioskName}: klient zgłasza inną cenę na półce — ${p.name} (w kasie ${formatPrice(p.price)})")
+        }
+        infoProduct = null
+        info(tr(S.ReportPriceThanks))
+    }
+
+    // ---------- Tryb czyszczenia ekranu ----------
+    var cleaningUntil by mutableStateOf(0L)
+        private set
+
+    fun startCleaning(who: String = "kasa") {
+        cleaningUntil = System.currentTimeMillis() + settings.num(Opt.CleaningSeconds) * 1000L
+        shop.audit.add(who, "Tryb czyszczenia ekranu", "kasa")
+        showStaffPanel = false
+    }
+
+    fun endCleaning() { cleaningUntil = 0L; activity() }
+
+    /** Kupon dla co N-tego klienta (ekran końcowy). */
+    var completedMilestone by mutableStateOf<pl.mostudio.kasa.data.IssuedCoupon?>(null)
+        private set
+
     /** Klient ma własną torbę — punkty eko. */
     var ownBag by mutableStateOf(false)
         private set
@@ -2399,6 +2429,12 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
             val big = settings.grosze(Opt.BigPurchase)
             if (big > 0 && t.toPay >= big) outbox.alert("${settings.kioskName}: duże zakupy ${formatPrice(t.toPay)} (paragon nr $number, ${record.method})")
             checkDailyGoal(now)
+        }
+        completedMilestone = null
+        if (!noEffects && !training && pl.mostudio.kasa.data.Milestone.hit(number, settings.num(Opt.MilestoneEvery))) {
+            val pct = settings.num(Opt.MilestonePercent)
+            completedMilestone = shop.issuedCoupons.issue("Nagroda dla $number. klienta", pct, 0, 0, "milestone", now, "kasa", validDays = 60)
+            outbox.alert("${settings.kioskName}: 🎉 paragon nr $number — klient dostał kupon −$pct%")
         }
         // E-paragon PDF zapisujemy w tle
         val file = shop.receiptFile(number)

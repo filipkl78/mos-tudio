@@ -39,6 +39,9 @@ enum class Opt(
     SeasonalGreeting("seasonalGreeting", "Ekran", "Świąteczne powitania (🎄 Boże Narodzenie, 🎃 Halloween…)", OptKind.Bool, true),
     ClosingWarning("closingWarning", "Ekran", "Ostrzeżenie „zamykamy za … min” (minuty przed zamknięciem)", OptKind.Int, 15, 0, 120, "0 = bez ostrzeżenia"),
     EurRate("eurRate", "Płatności", "Kurs euro do przelicznika dla turystów (np. 4,30)", OptKind.Text, "", max = 6, hint = "puste = bez przelicznika"),
+    MilestoneEvery("milestoneEvery", "Lojalność", "Nagroda dla co N-tego klienta (np. co 100. paragon) 🎉", OptKind.Int, 0, 0, 100000, "0 = wyłączone"),
+    MilestonePercent("milestonePercent", "Lojalność", "Rabat na następne zakupy dla wyróżnionego klienta (%)", OptKind.Int, 20, 1, 90),
+    CleaningSeconds("cleaningSeconds", "Ekran", "Tryb czyszczenia ekranu — jak długo dotyk jest wyłączony (s)", OptKind.Int, 30, 10, 300),
     ProductOfWeek("productOfWeek", "Ekran", "Produkt tygodnia na ekranie startowym (kod)", OptKind.Text, "", max = 20, hint = "puste = bez"),
     QuietHours("quietHours", "Ekran", "Cisza nocna — bez komunikatów głosowych (np. 22-6)", OptKind.Text, "", max = 11, hint = "puste = zawsze głos"),
 

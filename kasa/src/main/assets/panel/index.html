@@ -524,7 +524,7 @@
           <form class="form" id="msgForm">
             <label>Treść<input name="text" maxlength="200" placeholder="np. Zapraszamy do kasy nr 2"></label>
             <label>Jak długo<select name="seconds"><option value="30">30 s</option><option value="120">2 min</option><option value="600">10 min</option><option value="3600">1 godz.</option></select></label>
-            <div class="actions"><button class="primary">Pokaż na kasie</button><button type="button" class="ghost" id="msgHideBtn">Schowaj</button></div>
+            <div class="actions"><button class="primary">Pokaż na kasie</button><button type="button" class="ghost" id="msgHideBtn">Schowaj</button><button type="button" class="ghost" id="cleanBtn" title="Wyłącza dotyk na chwilę, żeby przetrzeć ekran">Czyszczenie ekranu</button></div>
           </form>
         </section>
         <section class="card">
@@ -573,6 +573,8 @@
           <button class="ghost" id="schedPrintBtn"><span data-icon="printer"></span>Drukuj grafik</button>
         </section>
         <section class="card">
+          <h3><span data-icon="cake"></span>Urodziny klientów (7 dni)</h3>
+          <div id="birthdayList" style="margin-bottom:16px"></div>
           <h3><span data-icon="truck"></span>Dostawcy</h3>
           <p class="muted small" style="margin-top:-6px">Lista z produktów i dopisanych dostawców. Telefon i e-mail przydają się przy zamówieniach.</p>
           <div id="supplierList"></div>

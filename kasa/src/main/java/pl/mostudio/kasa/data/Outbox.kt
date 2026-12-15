@@ -130,6 +130,9 @@ interface ShopActions {
     /** /notatka tekst — wpis do zeszytu zmiany. */
     fun note(text: String): String = "Ta kasa nie obsługuje tego polecenia"
 
+    /** /klienci — karty klienta: dziś, nowe, razem. */
+    fun customers(): String = "Ta kasa nie obsługuje tego polecenia"
+
     /** /top — najlepiej sprzedające się produkty dziś. */
     fun top(): String = "Ta kasa nie obsługuje tego polecenia"
 
@@ -358,6 +361,7 @@ class Outbox(
             "/notatka" -> if (args.isBlank()) "Napisz: /notatka treść, np. /notatka jutro dostawa nabiału" else actions.note(args)
             "/terminy" -> actions.expiring()
             "/top" -> actions.top()
+            "/klienci" -> actions.customers()
             "/start", "/pomoc", "/help" -> BOT_HELP
             else -> if (message != null) BOT_HELP else null
         }
@@ -440,7 +444,7 @@ class Outbox(
             "/tydzien — ten tydzień i poprzedni\n/cena mleko — cena i stan\n/zmien 2000000000015 3,79 — nowa cena\n" +
             "/stan — co się dzieje na kasie\n/kasa — gotówka w kasecie\n/blokuj, /odblokuj — wyłącz albo włącz kasę\n" +
             "/grafik — kto dziś pracuje\n/zadania — co trzeba zrobić\n/notatka treść — wpis do zeszytu zmiany\n" +
-            "/terminy — kończące się daty ważności\n/dostawcy — telefony dostawców\n/top — co dziś schodzi najlepiej"
+            "/terminy — kończące się daty ważności\n/dostawcy — telefony dostawców\n/top — co dziś schodzi najlepiej\n/klienci — karty klienta dziś"
     }
 
     private fun hadSales(day: String): Boolean {

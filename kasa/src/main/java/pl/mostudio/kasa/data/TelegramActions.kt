@@ -131,4 +131,13 @@ class TelegramShopActions(
             (medals.getOrNull(i) ?: "${i + 1}.") + " $name — ${formatAmount(qty, qty != Math.floor(qty))}"
         }.joinToString("\n")
     }
+
+    override fun customers(): String {
+        val from = Dates.startOfDay(now())
+        val all = shop.customers.all
+        val today = shop.sales.allSales.filter { it.timestamp >= from && !it.demo && !it.training }
+        val withCard = today.count { it.customer != null }
+        return "👥 Klienci dziś: ${today.size} paragonów, z kartą $withCard\n" +
+            "Nowe karty dziś: ${all.count { it.joinedAt >= from }}\nWszystkich kart: ${all.size}"
+    }
 }

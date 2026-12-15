@@ -275,6 +275,8 @@ private fun StaffPanel(vm: KasaViewModel) {
         Text("Zalogowano: ${who.name} (${who.role.label}) · ${s.kioskName}", fontSize = 15.sp, color = p.ink2)
         if (vm.needsAgeCheck) KButton("Potwierdź wiek klienta (18+)", vm::staffVerifyAge, Modifier.fillMaxWidth(), icon = Ic.badgeCheck)
         if (vm.closedNow) KButton("Otwórz kasę mimo godzin otwarcia (do końca dnia)", vm::staffOpenOutsideHours, Modifier.fillMaxWidth(), icon = Ic.unlock)
+        KButton("Czyszczenie ekranu (dotyk wyłączony na ${s.num(Opt.CleaningSeconds)} s)", { vm.startCleaning(who.name) }, Modifier.fillMaxWidth(),
+            kind = BtnKind.Secondary, icon = Ic.eraser)
         SettingSwitch(Ic.flag, "Tryb demonstracyjny", "Zakupy bez płatności, nie liczą się do utargu", s.demoMode) { vm.setDemoMode(it, who, "kasa") }
         SettingSwitch(Ic.volume, "Komunikaty głosowe", "Kasa mówi, co robić na kolejnych etapach", s.voiceEnabled) { vm.setVoice(it, who, "kasa") }
         SettingSwitch(Ic.baby, "Tryb dla dzieci", "Zadania zakupowe, portfel z kieszonkowym, naklejki i gry", s.kidsMode) { vm.setKidsMode(it, who, "kasa") }
@@ -512,6 +514,7 @@ private fun FactRow(icon: ImageVector, label: String, value: String, warn: Boole
 private fun ProductInfoDialog(vm: KasaViewModel, product: Product) {
     KDialog(S.ProductInfo.t(), vm::closeProductInfo, width = 600.dp, icon = Ic.info, actions = {
         KButton(S.Close.t(), vm::closeProductInfo, Modifier.weight(1f), kind = BtnKind.Secondary)
+        if (!product.withdrawn) KButton(S.ReportPrice.t(), { vm.reportShelfPrice(product) }, Modifier.weight(1f), kind = BtnKind.Ghost, icon = Ic.tag)
         if (vm.screen == Screen.Shopping && !product.withdrawn) {
             KButton(S.Add.t(), { vm.closeProductInfo(); vm.selectProduct(product) }, Modifier.weight(1f), icon = Ic.plus)
         }

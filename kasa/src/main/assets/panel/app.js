@@ -1801,6 +1801,9 @@ function doPost(e) {
       ${days[d].map((x) => `<div class="toolbar" style="margin:4px 0"><span class="grow">${esc(x.employee)} · ${esc(x.from)}–${esc(x.to)}${x.note ? ` <span class="muted">(${esc(x.note)})</span>` : ''}</span>
       <button class="small ghost mgr" data-sched-x="${x.id}" title="Usuń">${ic('trash')}</button></div>`).join('')}</div>`).join('')
       || '<div class="empty">Grafik jest pusty</div>';
+    $('birthdayList').innerHTML = (o.birthdays || []).map((b) => `<div class="toolbar" style="margin:0 0 4px"><span class="grow">${esc(b.phone)} · ${esc(b.birthday.split('-').reverse().join('.'))}</span>
+      <span class="tag ${b.inDays === 0 ? 'green' : ''}">${b.inDays === 0 ? 'dziś' : b.inDays === 1 ? 'jutro' : 'za ' + b.inDays + ' dni'}</span></div>`).join('')
+      || '<p class="muted small">Nikt nie ma urodzin w tym tygodniu. Klient wpisuje datę na kasie w „Moja karta”.</p>';
     $('supplierList').innerHTML = table(['Dostawca', 'Produkty', 'Do zamówienia', 'Telefon', 'E-mail', ''], o.suppliers.map((x) =>
       `<tr><td>${esc(x.name)}${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ''}</td><td class="r">${x.products}</td>
        <td class="r">${x.low ? `<span class="tag warn">${x.low}</span>` : '—'}</td>
@@ -1851,6 +1854,7 @@ function doPost(e) {
   $('noteList').addEventListener('click', (e) => { const d = e.target.closest('[data-note-del]'); if (d && confirm('Usunąć notatkę?')) send({ type: 'noteDelete', id: Number(d.dataset.noteDel) }); });
   $('msgForm').addEventListener('submit', (e) => { e.preventDefault(); send({ type: 'screenMessage', text: e.target.text.value, seconds: Number(e.target.seconds.value) }); });
   $('msgHideBtn').onclick = () => send({ type: 'screenMessage', text: '', seconds: 5 });
+  $('cleanBtn').onclick = () => send({ type: 'cleanScreen' });
   $('crashClearBtn').onclick = () => send({ type: 'clearCrashLog' });
   $('backupNowBtn').onclick = () => send({ type: 'runBackup' });
   let previewTimer = 0;

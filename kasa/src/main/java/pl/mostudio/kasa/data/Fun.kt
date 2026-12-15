@@ -88,3 +88,26 @@ object TopSellers {
             .groupBy { it.name }.mapValues { (_, l) -> l.sumOf { it.amount } }
             .entries.sortedByDescending { it.value }.take(limit).map { it.key to it.value }
 }
+
+/** Żarty dla dzieci na koniec zakupów w trybie dla dzieci. */
+object KidsJokes {
+    val all = listOf(
+        "🍌 Dlaczego banan poszedł do lekarza? Bo źle się obierał!",
+        "🥛 Co mówi mleko do kakao? Ale z ciebie słodziak!",
+        "🍞 Jak nazywa się chleb, który lubi śpiewać? Bułka z masłem… i z rytmem!",
+        "🍎 Co robi jabłko na siłowni? Ćwiczy ogryzek!",
+        "🥕 Dlaczego marchewka nosi okulary? Bo jeszcze nie zjadła dość marchewek!",
+        "🧀 Jaki ser jest najsmutniejszy? Ser-ce złamane!",
+        "🐟 Dlaczego ryba nie gra w tenisa? Boi się siatki!",
+        "🍋 Co mówi cytryna, gdy jest jej zimno? Ale kwaśna pogoda!",
+        "🥚 Dlaczego jajko się śmieje? Bo usłyszało dobry żółtek!",
+        "🍪 Co mówi ciastko do ciastka? Ale z ciebie kruche!",
+    )
+
+    fun forReceipt(number: Int): String = all[Math.floorMod(number, all.size)]
+}
+
+/** Nagroda dla co N-tego klienta (np. 1000. paragon). */
+object Milestone {
+    fun hit(number: Int, every: Int): Boolean = every > 0 && number > 0 && number % every == 0
+}

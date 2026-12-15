@@ -129,6 +129,13 @@ class OfficeBridge(private val vm: KasaViewModel, private val shop: ShopData) {
                         .put("low", products.count { it.minStock > 0 && it.stock <= it.minStock }))
                 }
             })
+            put("birthdays", JSONArray().apply {
+                val days = (0..7).map { java.text.SimpleDateFormat("MM-dd", java.util.Locale.ROOT).format(java.util.Date(Dates.addDays(now, it))) }
+                shop.customers.all.filter { it.birthday in days }.sortedBy { days.indexOf(it.birthday) }.forEach {
+                    put(JSONObject().put("phone", maskPhone(it.phone)).put("birthday", it.birthday).put("inDays", days.indexOf(it.birthday))
+                        .put("visits", it.visits))
+                }
+            })
             put("diagnostics", diagnostics())
             put("backups", JSONArray().apply {
                 AutoBackup.list(shop.backupsDir).forEach { f -> put(JSONObject().put("name", f.name).put("size", f.length())) }
@@ -235,6 +242,7 @@ class OfficeBridge(private val vm: KasaViewModel, private val shop: ShopData) {
         fun done(error: String?, ok: String) = listOf(result(error == null, error ?: ok))
         val now = System.currentTimeMillis()
         return when (type) {
+            "cleanScreen" -> { vm.startCleaning(me.name); listOf(result(true, "Kasa w trybie czyszczenia ekranu")) }
             "screenMessage" -> listOf(result(true, vm.showPanelMessage(msg.optString("text"), msg.optInt("seconds", 30), me)))
             "scheduleAdd" -> {
                 if (!manager) return managerOnly()

@@ -605,6 +605,13 @@ enum class S(private val pl: String, private val en: String, private val uk: Str
     RecipeIdea("Pomysł na danie", "Meal idea", "Ідея страви"),
     RecipeHave("Masz wszystko na: %s %s", "You have everything for: %s %s", "У вас є все для: %s %s"),
     RecipeMissing("%s %s — brakuje tylko: %s", "%s %s — you only need: %s", "%s %s — бракує лише: %s"),
+    Cleaning("Czyszczenie ekranu 🧽", "Screen cleaning 🧽", "Очищення екрана 🧽"),
+    CleaningLeft("Dotyk wróci za %d s", "Touch returns in %d s", "Дотик повернеться через %d с"),
+    MilestoneTitle("🎉 Gratulacje! Jesteś naszym %d. klientem", "🎉 Congratulations! You are our customer no. %d", "🎉 Вітаємо! Ви наш %d-й клієнт"),
+    MilestoneBody("Kupon −%d%% na następne zakupy — zeskanuj go przy kolejnej wizycie", "−%d%% coupon for your next visit — scan it next time", "Купон −%d%% на наступні покупки — відскануйте його наступного разу"),
+    KidsJoke("Żart na dziś", "Joke of the day", "Жарт дня"),
+    ReportPrice("Inna cena na półce?", "Different price on the shelf?", "Інша ціна на полиці?"),
+    ReportPriceThanks("Dziękujemy! Obsługa sprawdzi cenę na półce.", "Thank you! Staff will check the shelf price.", "Дякуємо! Персонал перевірить ціну на полиці."),
     ProductOfWeek("Produkt tygodnia", "Product of the week", "Товар тижня"),
     ;
 

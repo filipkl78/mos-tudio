@@ -208,6 +208,7 @@ fun KasaApp(vm: KasaViewModel) {
                 }
             }
             if (vm.screensaver && vm.screen == Screen.Welcome && !vm.cashierMode) ScreensaverOverlay(vm)
+            if (vm.cleaningUntil > 0) pl.mostudio.kasa.ui.screens.CleaningOverlay(vm)
         }
         KasaDialogs(vm)
         TicketDialog(vm)
