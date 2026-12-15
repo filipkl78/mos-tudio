@@ -122,4 +122,13 @@ class TelegramShopActions(
             }
         }
     }
+
+    override fun top(): String {
+        val list = TopSellers.since(shop.sales.allSales, Dates.startOfDay(now()))
+        if (list.isEmpty()) return "Dziś jeszcze nic nie sprzedano."
+        val medals = listOf("🥇", "🥈", "🥉")
+        return "🏆 Dziś najlepiej schodzi:\n" + list.mapIndexed { i, (name, qty) ->
+            (medals.getOrNull(i) ?: "${i + 1}.") + " $name — ${formatAmount(qty, qty != Math.floor(qty))}"
+        }.joinToString("\n")
+    }
 }

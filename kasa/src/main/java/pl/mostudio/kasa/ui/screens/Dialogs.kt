@@ -43,6 +43,7 @@ import pl.mostudio.kasa.data.Allergen
 import pl.mostudio.kasa.data.DefaultCatalog
 import pl.mostudio.kasa.data.Denomination
 import pl.mostudio.kasa.data.Opt
+import pl.mostudio.kasa.data.num
 import pl.mostudio.kasa.data.Product
 import pl.mostudio.kasa.data.Voucher
 import pl.mostudio.kasa.data.cashTotal
@@ -330,6 +331,12 @@ private fun BagsDialog(vm: KasaViewModel) {
         KButton(S.NoThanks.t(), vm::closeBagsAndPay, Modifier.weight(1f), kind = BtnKind.Secondary)
         KButton(S.GoToPayment.t(), vm::closeBagsAndPay, Modifier.weight(1f), kind = BtnKind.Pay)
     }) {
+        val bagPoints = vm.settings.num(Opt.OwnBagPoints)
+        if (bagPoints > 0) {
+            KButton(if (vm.loyaltyActive) S.OwnBag.t(bagPoints) else S.OwnBagNoCard.t(), vm::useOwnBag, Modifier.fillMaxWidth(),
+                kind = BtnKind.Secondary, icon = Ic.recycle, height = 52.dp)
+            Spacer(Modifier.height(12.dp))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             bags.forEach { bag ->
                 val count = vm.lines.firstOrNull { it.product.code == bag.code && !it.isSpecial }?.quantity ?: 0

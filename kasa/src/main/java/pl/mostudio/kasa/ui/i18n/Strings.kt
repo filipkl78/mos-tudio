@@ -598,6 +598,13 @@ enum class S(private val pl: String, private val en: String, private val uk: Str
     MySavedYear("W tym roku zaoszczędziłeś %s", "Saved this year: %s", "Цього року ви заощадили %s"),
     AddAgain("Dodaj ponownie", "Add again", "Додати знову"),
     CheaperAlt("Tańszy zamiennik", "Cheaper alternative", "Дешевша заміна"),
+    ClosingSoon("Zamykamy za %d min — zapraszamy do kasy", "We close in %d min — please finish your shopping", "Зачиняємося через %d хв — просимо до каси"),
+    OwnBag("Mam swoją torbę 🌱 +%d pkt", "I have my own bag 🌱 +%d pts", "Маю свою торбу 🌱 +%d балів"),
+    OwnBagNoCard("Mam swoją torbę 🌱", "I have my own bag 🌱", "Маю свою торбу 🌱"),
+    OwnBagThanks("Dziękujemy za własną torbę 🌱", "Thanks for bringing your own bag 🌱", "Дякуємо за власну торбу 🌱"),
+    RecipeIdea("Pomysł na danie", "Meal idea", "Ідея страви"),
+    RecipeHave("Masz wszystko na: %s %s", "You have everything for: %s %s", "У вас є все для: %s %s"),
+    RecipeMissing("%s %s — brakuje tylko: %s", "%s %s — you only need: %s", "%s %s — бракує лише: %s"),
     ProductOfWeek("Produkt tygodnia", "Product of the week", "Товар тижня"),
     ;
 

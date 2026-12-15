@@ -540,6 +540,8 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
     private fun updateHours(now: Long) {
         val closed = !OpeningHours.isOpen(settings.text(Opt.OpeningHours), now) && hoursOverrideDay != Dates.dayKey(now)
         if (closed != closedNow) closedNow = closed
+        val left = pl.mostudio.kasa.data.Closing.minutesLeft(settings.text(Opt.OpeningHours), now, settings.num(Opt.ClosingWarning))
+        if (left != closingIn) closingIn = left
     }
 
     fun staffOpenOutsideHours() {
@@ -1381,6 +1383,30 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
             if (p.withdrawn || p.isWeighed || p.isBag || p.ageRestricted) return@forEach
             addPiece(shownProduct(p), item.amount.toInt().coerceIn(1, 20))
         }
+    }
+
+    /** Przelicznik na euro dla turystów (null = kurs nieustawiony). */
+    fun eurText(amount: Grosze): String? = pl.mostudio.kasa.data.Currency.eur(amount, settings.text(Opt.EurRate))
+
+    /** Pomysły na danie z tego, co w koszyku (lub na paragonie). */
+    fun recipesFor(names: List<String>): List<Pair<pl.mostudio.kasa.data.Recipe, String?>> =
+        if (settings.on(Opt.Recipes)) pl.mostudio.kasa.data.Recipes.match(names) else emptyList()
+
+    /** Okolicznościowe powitanie (🎄 w grudniu). */
+    val seasonGreeting: String? get() = if (settings.on(Opt.SeasonalGreeting)) pl.mostudio.kasa.data.Season.greeting(System.currentTimeMillis()) else null
+
+    /** Minuty do zamknięcia sklepu (gdy blisko). */
+    var closingIn by mutableStateOf<Int?>(null)
+        private set
+
+    /** Klient ma własną torbę — punkty eko. */
+    var ownBag by mutableStateOf(false)
+        private set
+
+    fun useOwnBag() {
+        ownBag = true
+        info(tr(S.OwnBagThanks))
+        closeBagsAndPay()
     }
 
     /** Produkt tygodnia (kod z ustawień) na ekranie startowym. */
@@ -2319,7 +2345,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
             giftCards.forEachIndexed { i, g -> shop.giftCards.charge(g.code, t.giftCards.getOrNull(i)?.value ?: 0) }
             lines.mapNotNull { it.shortDate }.forEach { shop.labels.markUsed(it.code, number) }
             if (loyalty) {
-                pointsEarned = pointsToEarn
+                pointsEarned = pointsToEarn + if (ownBag) settings.num(Opt.OwnBagPoints) else 0
                 pointsUsed = reservedPoints
                 customer = shop.customers.recordPurchase(loyaltyPhone, t.toPay, pointsEarned, pointsUsed)
                 balance = customer?.points
@@ -2457,6 +2483,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
         paymentJob?.cancel()
         lines.clear()
         hint = null
+        ownBag = false
         coupons.clear()
         vouchers.clear()
         giftCards.clear()

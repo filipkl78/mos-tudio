@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,6 +91,19 @@ fun WelcomeScreen(vm: KasaViewModel) {
                 WelcomeActions(vm)
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                vm.closingIn?.let { NoticeStrip(S.ClosingSoon.t(it), NoticeKind.Warn) }
+                vm.productOfWeek?.let { pw ->
+                    Panel(Modifier.fillMaxWidth().clickable { vm.showProductInfo(pw) }, padding = PaddingValues(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            ProductPicture(pw, 56.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text("⭐ " + S.ProductOfWeek.t(), fontSize = 14.sp, color = p.ink2)
+                                Text(pw.name, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Money(pw.loyaltyPrice ?: pw.price, size = 24.sp, weight = FontWeight.SemiBold, color = if (pw.loyaltyPrice != null) p.sale else p.ink)
+                        }
+                    }
+                }
                 PromoBoard(vm, now, Modifier.weight(1f).fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     ScanAndGoCard(vm, Modifier.weight(1f))
@@ -119,6 +133,7 @@ fun BrandHeader(vm: KasaViewModel, now: Long = System.currentTimeMillis(), trail
         Box(Modifier.width(1.dp).height(24.dp).background(p.onBrand.copy(alpha = 0.35f)))
         Text(vm.settings.kioskName, color = p.onBrand.copy(alpha = 0.85f), fontSize = 17.sp, maxLines = 1)
         if (vm.settings.demoMode) Tag(S.DemoBadge.t(), color = p.ink, background = p.warnSoft)
+        vm.seasonGreeting?.let { Text(it, color = p.onBrand, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
         if (vm.cashierMode && vm.settings.on(Opt.TrainingMode)) Tag("SZKOLENIE", color = p.ink, background = p.warnSoft)
         Spacer(Modifier.weight(1f))
         trailing()

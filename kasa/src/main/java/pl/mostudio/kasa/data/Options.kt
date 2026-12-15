@@ -34,6 +34,11 @@ enum class Opt(
     Hints("hints", "Zakupy", "Podpowiedzi: zestaw, „weź jeszcze 1”, „brakuje do progu”", OptKind.Bool, true),
     CardReminder("cardReminder", "Zakupy", "Przypomnij o karcie klienta przy płatności", OptKind.Bool, true),
     FreeBagFrom("freeBagFrom", "Zakupy", "Torba gratis przy zakupach od (zł)", OptKind.Zl, 0, 0, 1000, "0 = wyłączone"),
+    Recipes("recipes", "Zakupy", "Pomysł na danie z koszyka (np. naleśniki 🥞)", OptKind.Bool, true),
+    OwnBagPoints("ownBagPoints", "Lojalność", "Punkty za własną torbę (przycisk „Mam swoją torbę”)", OptKind.Int, 5, 0, 100, "0 = bez przycisku"),
+    SeasonalGreeting("seasonalGreeting", "Ekran", "Świąteczne powitania (🎄 Boże Narodzenie, 🎃 Halloween…)", OptKind.Bool, true),
+    ClosingWarning("closingWarning", "Ekran", "Ostrzeżenie „zamykamy za … min” (minuty przed zamknięciem)", OptKind.Int, 15, 0, 120, "0 = bez ostrzeżenia"),
+    EurRate("eurRate", "Płatności", "Kurs euro do przelicznika dla turystów (np. 4,30)", OptKind.Text, "", max = 6, hint = "puste = bez przelicznika"),
     ProductOfWeek("productOfWeek", "Ekran", "Produkt tygodnia na ekranie startowym (kod)", OptKind.Text, "", max = 20, hint = "puste = bez"),
     QuietHours("quietHours", "Ekran", "Cisza nocna — bez komunikatów głosowych (np. 22-6)", OptKind.Text, "", max = 11, hint = "puste = zawsze głos"),
 

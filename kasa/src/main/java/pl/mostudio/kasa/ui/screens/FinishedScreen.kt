@@ -96,6 +96,16 @@ fun FinishedScreen(vm: KasaViewModel) {
                     FinRow(Ic.timer, S.ShoppingTime.t(formatDuration(sale.durationMs)), p.ink2)
                 }
                 if (sale.kids) KidsResult(vm, sale)
+                val recipes = vm.recipesFor(sale.items.map { it.name })
+                if (recipes.isNotEmpty()) {
+                    Panel(padding = PaddingValues(18.dp)) {
+                        Text(S.RecipeIdea.t(), fontSize = 15.sp, color = p.ink2)
+                        recipes.forEach { (r, missing) ->
+                            Text(if (missing == null) S.RecipeHave.t(r.emoji, r.name) else S.RecipeMissing.t(r.emoji, r.name, missing + "…"),
+                                fontSize = 19.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
+                        }
+                    }
+                }
                 vm.completedChangeVoucher?.let { v ->
                     Panel(padding = PaddingValues(18.dp)) {
                         Text(S.ChangeVoucherTitle.t(formatPrice(v.amount)), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)

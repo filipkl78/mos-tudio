@@ -136,6 +136,7 @@ private fun PaymentSummary(vm: KasaViewModel, modifier: Modifier) {
         Spacer(Modifier.height(8.dp))
         Text(if (vm.paidParts.isEmpty()) S.ToPay.t() else S.RemainingToPay.t(), fontSize = 20.sp, color = p.ink2)
         Money(if (vm.paidParts.isEmpty()) t.toPay else vm.remainingToPay, size = 48.sp, weight = FontWeight.SemiBold)
+        vm.eurText(if (vm.paidParts.isEmpty()) t.toPay else vm.remainingToPay)?.let { Text(it, fontSize = 18.sp, color = p.ink2) }
         Spacer(Modifier.height(8.dp))
         KButton(S.ReceiptPreview.t(), vm::openReceiptPreview, Modifier.fillMaxWidth(), kind = BtnKind.Secondary, icon = Ic.receiptText, height = 52.dp)
         val canGoBack = vm.paidParts.isEmpty() && vm.paymentState in setOf(PaymentState.ChooseMethod, PaymentState.EnterBlik,

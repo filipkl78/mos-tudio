@@ -89,6 +89,7 @@ fun ShoppingScreen(vm: KasaViewModel) {
                 ExpressBanner(vm)
                 if (vm.settings.kidsMode) KidsTaskBar(vm)
                 NoticeBar(vm)
+                vm.closingIn?.let { NoticeStrip(S.ClosingSoon.t(it), NoticeKind.Warn) }
                 vm.hint?.let { h ->
                     NoticeStrip(h, NoticeKind.Info) {
                         KButton(S.Close.t(), vm::dismissHint, kind = BtnKind.Ghost, height = 40.dp, fontSize = 14.sp)
