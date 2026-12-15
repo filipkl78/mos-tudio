@@ -122,23 +122,26 @@ fun BrandHeader(vm: KasaViewModel, now: Long = System.currentTimeMillis(), trail
     val p = K.p
     val clock = remember(now / 60_000) { SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(now)) }
     val date = remember(now / 3_600_000) { SimpleDateFormat("dd.MM.yyyy", Locale.ROOT).format(Date(now)) }
-    Row(
-        Modifier.fillMaxWidth().height(64.dp).background(p.brand).padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        StoreLogo(vm, 40.dp)
-        Text(vm.settings.storeName, color = p.onBrand, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
-        Box(Modifier.width(1.dp).height(24.dp).background(p.onBrand.copy(alpha = 0.35f)))
-        Text(vm.settings.kioskName, color = p.onBrand.copy(alpha = 0.85f), fontSize = 17.sp, maxLines = 1)
-        if (vm.settings.demoMode) Tag(S.DemoBadge.t(), color = p.ink, background = p.warnSoft)
-        vm.seasonGreeting?.let { Text(it, color = p.onBrand, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
-        if (vm.cashierMode && vm.settings.on(Opt.TrainingMode)) Tag("SZKOLENIE", color = p.ink, background = p.warnSoft)
-        Spacer(Modifier.weight(1f))
-        trailing()
-        Text(date, color = p.onBrand.copy(alpha = 0.85f), fontSize = 16.sp, style = TextStyle(fontFeatureSettings = TABULAR))
-        Text(clock, color = p.onBrand, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(fontFeatureSettings = TABULAR))
+    Column {
+        Row(
+            Modifier.fillMaxWidth().height(64.dp).background(p.brand).padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            StoreLogo(vm, 40.dp)
+            Text(vm.settings.storeName, color = p.onBrand, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+            Box(Modifier.width(1.dp).height(24.dp).background(p.onBrand.copy(alpha = 0.35f)))
+            Text(vm.settings.kioskName, color = p.onBrand.copy(alpha = 0.85f), fontSize = 17.sp, maxLines = 1)
+            if (vm.settings.demoMode) Tag(S.DemoBadge.t(), color = p.ink, background = p.warnSoft)
+            vm.seasonGreeting?.let { Text(it, color = p.onBrand, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
+            if (vm.cashierMode && vm.settings.on(Opt.TrainingMode)) Tag("SZKOLENIE", color = p.ink, background = p.warnSoft)
+            Spacer(Modifier.weight(1f))
+            trailing()
+            Text(date, color = p.onBrand.copy(alpha = 0.85f), fontSize = 16.sp, style = TextStyle(fontFeatureSettings = TABULAR))
+            Text(clock, color = p.onBrand, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(fontFeatureSettings = TABULAR))
+        }
+        p.stripe?.let { Box(Modifier.fillMaxWidth().height(5.dp).background(it)) }
     }
 }
 

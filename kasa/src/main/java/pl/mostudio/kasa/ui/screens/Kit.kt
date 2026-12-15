@@ -473,3 +473,15 @@ fun IconTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Mo
         if (subtitle != null) Text(subtitle, fontSize = 14.sp, color = p.ink2, maxLines = 2)
     }
 }
+
+/** Cena — w stylu „Dyskont” na żółtej etykiecie jak na półce. */
+@Composable
+fun PriceLabel(text: String, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier, color: Color = K.p.ink) {
+    val tag = K.p.priceTag
+    Text(
+        text, fontSize = fontSize, fontWeight = if (tag != null) FontWeight.Bold else FontWeight.SemiBold,
+        color = if (tag != null) Color(0xFF151515) else color,
+        style = TextStyle(fontFeatureSettings = TABULAR),
+        modifier = if (tag != null) modifier.clip(RoundedCornerShape(4.dp)).background(tag).padding(horizontal = 6.dp, vertical = 1.dp) else modifier,
+    )
+}

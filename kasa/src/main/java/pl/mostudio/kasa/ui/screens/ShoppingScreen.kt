@@ -178,8 +178,7 @@ private fun SearchPanel(vm: KasaViewModel) {
                         ProductBadge(pr, Modifier.padding(top = 2.dp))
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(formatPrice(shown.price) + unitLabel(pr.isWeighed, lang), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                            style = TextStyle(fontFeatureSettings = TABULAR))
+                        PriceLabel(formatPrice(shown.price) + unitLabel(pr.isWeighed, lang), 18.sp)
                         vm.unitPriceText(pr)?.takeIf { !pr.isWeighed }?.let { Text(it, fontSize = 13.sp, color = p.ink3) }
                     }
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(K.radius)).clickable { vm.showProductInfo(pr) }, contentAlignment = Alignment.Center) {

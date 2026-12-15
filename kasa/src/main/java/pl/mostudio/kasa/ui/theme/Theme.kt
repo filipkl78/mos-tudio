@@ -46,6 +46,8 @@ enum class BrandColor(val key: String, val label: String, val main: Color, val d
     Orange("orange", "Pomarańczowy", Color(0xFFC9500E), Color(0xFF8A3709), Color(0xFFF8E4D7)),
     Pink("pink", "Różowy", Color(0xFFA8124B), Color(0xFF730C33), Color(0xFFF5DCE5)),
     Navy("navy", "Granatowy", Color(0xFF1B2A5C), Color(0xFF111B3C), Color(0xFFDFE3EF)),
+    /** Styl dyskontu: czerwony nagłówek, żółte etykiety z cenami, zielony przycisk płacenia. */
+    Discount("dyskont", "Dyskont (czerwony i żółte ceny)", Color(0xFFD51F26), Color(0xFF9E1218), Color(0xFFFFF4C4)),
     ;
 
     companion object {
@@ -80,9 +82,13 @@ data class Palette(
     val onBar: Color,
     val selected: Color,
     val highContrast: Boolean,
+    /** Żółta etykieta pod ceną (jak na półce w dyskoncie); null = zwykła cena. */
+    val priceTag: Color? = null,
+    /** Pasek pod nagłówkiem w drugim kolorze sklepu; null = bez paska. */
+    val stripe: Color? = null,
 )
 
-fun lightPalette(brand: BrandColor) = Palette(
+fun lightPalette(brand: BrandColor) = if (brand == BrandColor.Discount) discountPalette() else Palette(
     bg = Color(0xFFECEEF1),
     panel = Color.White,
     field = Color(0xFFF4F5F7),
@@ -107,6 +113,36 @@ fun lightPalette(brand: BrandColor) = Palette(
     onBar = Color(0xFF2B323B),
     selected = Color(0xFFFFF4C2),
     highContrast = false,
+)
+
+/** Dyskont: białe tło, czerwony nagłówek, żółte ceny, zielone „Zapłać”. */
+fun discountPalette() = Palette(
+    bg = Color(0xFFF2F2F2),
+    panel = Color.White,
+    field = Color(0xFFF5F5F5),
+    line = Color(0xFFDADADA),
+    lineStrong = Color(0xFFB8B8B8),
+    ink = Color(0xFF151515),
+    ink2 = Color(0xFF4B4B4B),
+    ink3 = Color(0xFF7D7D7D),
+    brand = BrandColor.Discount.main,
+    brandDark = BrandColor.Discount.dark,
+    brandSoft = Color(0xFFFDE3E4),
+    onBrand = Color.White,
+    sale = Color(0xFFD51F26),
+    saleSoft = Color(0xFFFFF4C4),
+    ok = Color(0xFF1E8A3A),
+    okSoft = Color(0xFFE2F3E6),
+    warn = Color(0xFF8F5300),
+    warnSoft = Color(0xFFFFF1CC),
+    info = Color(0xFF1D4F91),
+    infoSoft = Color(0xFFE3ECF8),
+    bar = Color.White,
+    onBar = Color(0xFF222222),
+    selected = Color(0xFFFFF4C4),
+    highContrast = false,
+    priceTag = Color(0xFFFFD200),
+    stripe = Color(0xFFFFD200),
 )
 
 /** Wysoki kontrast: czarne tło, białe napisy, żółte przyciski. */

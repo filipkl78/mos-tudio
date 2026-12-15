@@ -194,8 +194,7 @@ private fun SmallTile(vm: KasaViewModel, product: Product, modifier: Modifier) {
     ) {
         ProductPicture(product, 48.dp)
         Text(product.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(formatPrice(shown.price) + unitLabel(product.isWeighed, LocalLang.current), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-            style = TextStyle(fontFeatureSettings = TABULAR))
+        PriceLabel(formatPrice(shown.price) + unitLabel(product.isWeighed, LocalLang.current), 14.sp)
     }
 }
 
@@ -274,7 +273,7 @@ fun PickerPanel(vm: KasaViewModel) {
                     }
                     Text(pr.name, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp, modifier = Modifier.height(36.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(formatPrice(shown.price), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(fontFeatureSettings = TABULAR))
+                        PriceLabel(formatPrice(shown.price), 17.sp)
                         Text(unitLabel(pr.isWeighed, lang), fontSize = 13.sp, color = p.ink2)
                     }
                     if (unit != null && !pr.isWeighed) Text(unit, fontSize = 12.sp, color = p.ink3, maxLines = 1)

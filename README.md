@@ -112,6 +112,9 @@ Pełna lista produktów: zakładka „Szukaj” na kasie albo „Produkty → Ko
 
 ## Nowy wygląd
 
+Kolor sklepu wybierasz w panelu (Ustawienia → Wygląd). Motyw **„Dyskont”** to czerwony nagłówek z żółtym paskiem, ceny na żółtych
+etykietach jak na półce i zielony przycisk „Zapłać” — z własną nazwą i logo sklepu (bez cudzych znaków firmowych).
+
 Płaski wygląd jak w prawdziwych kasach: jednolite kolory, bez gradientów, cienkie ikony liniowe zamiast emoji w przyciskach,
 czcionka IBM Plex Sans (ceny cyframi o stałej szerokości) i IBM Plex Mono na paragonie. Emoji zostały tam, gdzie pasują:
 tryb dla dzieci (naklejki, żarty), świąteczne powitania, przepisy i wiadomości Telegram. Panel ma też tryb ciemny i wyszukiwarkę (Ctrl+K).

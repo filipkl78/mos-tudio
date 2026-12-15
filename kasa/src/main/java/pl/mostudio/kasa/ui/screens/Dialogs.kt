@@ -473,8 +473,7 @@ private fun ProductFacts(vm: KasaViewModel, product: Product) {
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(formatPrice(product.price) + unitLabel(product.isWeighed), fontSize = 32.sp, fontWeight = FontWeight.SemiBold,
-                style = TextStyle(fontFeatureSettings = TABULAR))
+            PriceLabel(formatPrice(product.price) + unitLabel(product.isWeighed), 32.sp)
             product.loyaltyPrice?.let {
                 Text(formatPrice(it) + " " + S.WithCard.t(), fontSize = 18.sp, color = p.sale, fontWeight = FontWeight.Medium)
             }
