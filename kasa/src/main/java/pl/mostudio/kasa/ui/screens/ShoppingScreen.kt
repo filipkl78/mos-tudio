@@ -175,6 +175,7 @@ private fun SearchPanel(vm: KasaViewModel) {
                         Text(pr.name, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(listOfNotNull(S.CodeLabel.t(pr.code), pr.location.takeIf { it.isNotBlank() }).joinToString(" · "),
                             fontSize = 14.sp, color = p.ink3, maxLines = 1)
+                        ProductBadge(pr, Modifier.padding(top = 2.dp))
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(formatPrice(shown.price) + unitLabel(pr.isWeighed, lang), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
@@ -273,6 +274,10 @@ private fun MyCardPanel(vm: KasaViewModel) {
                     KButton(vm.budget?.let { S.BudgetSet.t(formatPrice(it)) } ?: S.Budget.t(), vm::openBudget, Modifier.weight(1f),
                         kind = BtnKind.Secondary, icon = Ic.wallet, height = 52.dp, fontSize = 15.sp)
                 }
+            }
+            vm.nextReward?.let { (name, missing) ->
+                Text(S.NextReward.t(name, missing),
+                    fontSize = 15.sp, color = p.ink2)
             }
             if (vm.customerSavedYear > 0) NoticeStrip(S.MySavedYear.t(formatPrice(vm.customerSavedYear)), NoticeKind.Ok)
             if (vm.customerFavorites.isNotEmpty()) {

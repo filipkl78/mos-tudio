@@ -128,7 +128,9 @@ Kasa pracownika, Lojalność, Powiadomienia, Panel, Dzieci).
 - ostrzeżenie o podwójnym zeskanowaniu; szybkie kafelki popularnych produktów bez kodu; listy zakupów z telefonu odhaczane na kasie;
 - przywrócenie przerwanego koszyka (do 2 godzin); podpowiedzi: „Weź jeszcze 2 — 3 za 2”, brakujący produkt zestawu, „Brakuje X zł do rabatu”;
 - pomysł na danie z koszyka (🥞 naleśniki, 🥪 kanapki…); „Mam swoją torbę 🌱” z punktami; torba gratis od ustalonej kwoty;
-- przypomnienie o karcie klienta przed płatnością; ostrzeżenie „Zamykamy za 15 min”.
+- przypomnienie o karcie klienta przed płatnością; ostrzeżenie „Zamykamy za 15 min”;
+- limit sztuk na klienta (np. „max 2 szt.” przy superofercie), znaczki „Nowość” (14 dni od dodania) i „Ostatnie sztuki!”;
+- „Często kupowane razem” na podstawie paragonów; postęp do najbliższej nagrody za punkty; „Podziel na pół” przy płatności dzielonej.
 
 **Płatność i paragon**
 - płatność dzielona (część kartą, część gotówką itd.), PIN przy kwocie ponad limit zbliżeniowy, płatność kodem QR z telefonu (symulowana);
@@ -160,11 +162,11 @@ Kasa pracownika, Lojalność, Powiadomienia, Panel, Dzieci).
 - **Analizy**: tydzień do tygodnia, godziny szczytu, działy, średni koszyk, marża, kasjerzy, straty, ABC, produkty bez ruchu, prognoza;
 - **Biuro**: cel dnia, zadania (także automatyczne od kasy), zeszyt zmiany, diagnostyka tabletu, dziennik błędów, kopie zapasowe co dzień, podgląd ekranu kasy,
   grafik pracy z drukiem, dostawcy z telefonem i e-mailem, urodziny klientów w tym tygodniu;
-- **Promocje**: próg kwotowy, kody rabatowe, kupony imienne, losowanie loterii, gazetka, pieniądze do zabawy, dyplom i lista obrazkowa do druku;
+- **Promocje**: kalendarz promocji na miesiąc, próg kwotowy, kody rabatowe, kupony imienne, losowanie loterii, gazetka, pieniądze do zabawy, dyplom i lista obrazkowa do druku;
 - logowanie z blokadą po 5 błędnych PIN-ach, automatyczne wylogowanie.
 
 **Telegram** (bot kierownika): `/cena`, `/zmien`, `/stan`, `/blokuj`, `/odblokuj`, `/kasa`, `/tydzien`, `/grafik`, `/zadania`, `/notatka`,
-`/terminy`, `/dostawcy`, `/top`, `/klienci`; powiadomienia o dużych zakupach, wielu stornach, kończących się datach, słabej baterii,
+`/terminy`, `/dostawcy`, `/top`, `/klienci`, `/promocje`, `/miesiac`; powiadomienia o dużych zakupach, wielu stornach, kończących się datach, słabej baterii,
 celu dnia, niskiej ocenie zakupów i długiej kolejce.
 
 ## Licencje

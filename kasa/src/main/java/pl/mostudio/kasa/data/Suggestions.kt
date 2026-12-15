@@ -42,6 +42,14 @@ object Suggestions {
             .minByOrNull { it.second }?.first
     }
 
+    /** „Często kupowane razem”: produkt najczęściej obecny na tych samych paragonach (min. [minCount] razy, z ostatnich 500). */
+    fun boughtTogether(code: String, sales: List<SaleRecord>, exclude: Set<String>, minCount: Int = 3): String? =
+        sales.takeLast(500).filter { s -> !s.demo && s.items.any { it.code == code } }
+            .flatMap { s -> s.items.map { it.code }.distinct() }
+            .filter { it != code && it !in exclude }
+            .groupingBy { it }.eachCount().filterValues { it >= minCount }
+            .maxByOrNull { it.value }?.key
+
     /** Ostatnie paragony klienta z kartą (od najnowszego). */
     fun history(phone: String, sales: List<SaleRecord>, limit: Int = 5): List<SaleRecord> =
         sales.filter { it.customer == phone && !it.demo && !it.training }.sortedByDescending { it.timestamp }.take(limit)

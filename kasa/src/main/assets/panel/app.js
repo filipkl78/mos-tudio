@@ -637,6 +637,8 @@
       const tags = [
         i.age ? '<span class="tag red">18+</span>' : '',
         i.withdrawn ? '<span class="tag red">wycofany</span>' : '',
+        i.limit ? `<span class="tag warn">max ${i.limit} szt.</span>` : '',
+        i.addedAt && Date.now() - i.addedAt < 14 * 864e5 ? '<span class="tag green">nowość</span>' : '',
         i.purchasePrice != null && i.price > 0 ? `<span class="tag">marża ${Math.round((i.price - i.purchasePrice) * 100 / i.price)}%</span>` : '',
         i.deposit ? `<span class="tag green">kaucja ${zl(i.deposit)}</span>` : '',
         i.promo ? '<span class="tag warn">drugi −50%</span>' : '',
@@ -756,6 +758,7 @@
         <div class="grid2">
           <label>Zawartość opakowania<input name="content" value="${esc(v.content || '')}" placeholder="z nazwy, np. 500 g (do ceny za kg)"></label>
           <label class="check" style="align-self:end"><input type="checkbox" name="withdrawn" ${v.withdrawn ? 'checked' : ''}> Wycofany ze sprzedaży</label>
+          <label>Limit na klienta<input name="limit" type="number" min="0" max="999" value="${v.limit || 0}" title="0 = bez limitu, np. 2 przy superofercie"></label>
         </div>
         <div class="label-like">Alergeny</div>
         <div class="chips">${allergens.map((a) => `<label><input type="checkbox" name="allergen" value="${a.key}" ${(v.allergens || []).includes(a.key) ? 'checked' : ''}>${esc(a.label)}</label>`).join('')}</div>
@@ -803,6 +806,7 @@
         stock, minStock, category: f.category.value.trim(), supplier: f.supplier.value.trim(), imageVersion: v.imageVersion || 0,
         allergens: [...f.querySelectorAll('input[name=allergen]:checked')].map((x) => x.value), location: f.location.value.trim(),
         purchasePrice: purchase == null ? null : purchase, withdrawn: f.withdrawn.checked, content: f.content.value.trim(),
+        limit: Math.max(0, Math.min(999, Number(f.limit.value) || 0)), addedAt: v.addedAt || 0,
       };
       S.modalWaiting = true;
       send({ type: 'saveProduct', product, originalCode: p ? p.code : '' });
@@ -1070,6 +1074,29 @@
   });
 
   // ------------------------------------------------------------------ PROMOCJE I LOJALNOŚĆ
+  let calMonth = new Date(); calMonth.setDate(1);
+  function renderPromoCalendar() {
+    const p = S.promos;
+    if (!p) return;
+    const y = calMonth.getFullYear(), m = calMonth.getMonth();
+    const names = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+    $('calTitle').textContent = `${names[m]} ${y}`;
+    const pad = (n) => String(n).padStart(2, '0');
+    const days = new Date(y, m + 1, 0).getDate();
+    const lead = (new Date(y, m, 1).getDay() + 6) % 7;
+    const today = new Date();
+    let html = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'].map((d) => `<div class="cal-head">${d}</div>`).join('');
+    for (let i = 0; i < lead; i++) html += '<div class="cal-day empty"></div>';
+    for (let d = 1; d <= days; d++) {
+      const key = `${y}-${pad(m + 1)}-${pad(d)}`;
+      const on = p.items.filter((x) => x.active && (!x.validFrom || x.validFrom <= key) && (!x.validTo || x.validTo >= key));
+      const isToday = today.getFullYear() === y && today.getMonth() === m && today.getDate() === d;
+      html += `<div class="cal-day ${isToday ? 'today' : ''}"><div class="cal-n">${d}</div>${on.slice(0, 3).map((x) => `<div class="cal-promo" title="${esc(x.name)} · ${esc(x.describe)}">${esc(x.name)}</div>`).join('')}${on.length > 3 ? `<div class="muted small">+${on.length - 3}</div>` : ''}</div>`;
+    }
+    $('promoCal').innerHTML = html;
+  }
+  $('calPrev').onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); renderPromoCalendar(); };
+  $('calNext').onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); renderPromoCalendar(); };
   function renderPromos() {
     const p = S.promos;
     if (!p || !S.me) return;
@@ -1084,6 +1111,7 @@
         <button class="small" data-promo-edit="${esc(x.id)}">${ic('edit')}</button>
         <button class="small ghost" data-promo-delete="${esc(x.id)}">${ic('trash')}</button></td></tr>`).join('')
       || '<tr><td colspan="6" class="empty">Brak promocji</td></tr>';
+    renderPromoCalendar();
     $('rewardRows').innerHTML = p.rewards.map((r) => `<tr><td>${ic('gift')} ${esc(r.name)}</td><td class="r"><b>${r.points} pkt</b></td></tr>`).join('');
     $('giftRows').innerHTML = p.giftCards.map((g) => `
       <tr><td>${g.number}<br><small class="muted"><code>${esc(g.code)}</code></small></td><td>${dateOf(g.createdAt)}<br><small class="muted">${esc(g.createdBy)}</small></td>

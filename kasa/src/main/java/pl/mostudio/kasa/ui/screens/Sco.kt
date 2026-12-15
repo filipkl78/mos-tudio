@@ -268,7 +268,10 @@ fun PickerPanel(vm: KasaViewModel) {
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Box(Modifier.fillMaxWidth().height(84.dp), contentAlignment = Alignment.Center) { ProductPicture(pr, 76.dp) }
+                    Box(Modifier.fillMaxWidth().height(84.dp), contentAlignment = Alignment.Center) {
+                        ProductPicture(pr, 76.dp)
+                        ProductBadge(pr, Modifier.align(Alignment.TopStart))
+                    }
                     Text(pr.name, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp, modifier = Modifier.height(36.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(formatPrice(shown.price), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(fontFeatureSettings = TABULAR))
@@ -388,3 +391,14 @@ fun ScoTotalRow(label: String, value: String, color: Color = Color.Unspecified, 
     }
 }
 
+
+/** Znaczek na kafelku: „Nowość”, „Ostatnie sztuki!” albo limit na klienta. */
+@Composable
+fun ProductBadge(product: Product, modifier: Modifier = Modifier) {
+    val p = K.p
+    when {
+        product.limit > 0 -> Tag(S.LimitTag.t(product.limit), modifier = modifier)
+        product.lastPieces -> Tag(S.LastPieces.t(), color = p.ink, background = p.warnSoft, modifier = modifier)
+        product.isNew(System.currentTimeMillis()) -> Tag(S.NewTag.t(), color = p.onBrand, background = p.brand, modifier = modifier)
+    }
+}

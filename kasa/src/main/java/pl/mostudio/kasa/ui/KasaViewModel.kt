@@ -1311,6 +1311,13 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun addPiece(product: Product, quantity: Int = 1) {
         if (expressBlocked(product, quantity)) return
+        if (product.limit > 0 && !cashierMode) {
+            val have = lines.filter { it.product.code == product.code && !it.isWeighed }.sumOf { it.quantity }
+            if (have + quantity > product.limit) {
+                error(tr(S.LimitReached, product.name, product.limit))
+                return
+            }
+        }
         val index = lines.indexOfFirst { it.product.code == product.code && !it.isWeighed && !it.isSpecial }
         val line = if (index >= 0) {
             lines[index].copy(quantity = lines[index].quantity + quantity).also { lines[index] = it }
@@ -1327,7 +1334,7 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
             notice = Notice(tr(S.NoticeAgeNeeded, product.name), isError = true)
             say(tr(S.SayAge))
         } else {
-            info(tr(S.NoticeAdded, product.name))
+            info(tr(S.NoticeAdded, product.name) + if (product.lastPieces) " · " + tr(S.LastPieces) else "")
         }
         val undoSeconds = settings.num(Opt.UndoSeconds)
         if (undoSeconds > 0 && !cashierMode) {
@@ -1357,6 +1364,8 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
                 ?.let { (other, p) -> tr(S.HintBundle, other.name, p.describe) }
             ?: Suggestions.thresholdMissing(totals.regular - totals.lineDiscount, promos, now, loyaltyActive)
                 ?.let { (missing, p) -> tr(S.HintThreshold, formatPrice(missing), p.describe) }
+            ?: Suggestions.boughtTogether(product.code, shop.sales.allSales, lines.map { it.product.code }.toSet())
+                ?.let { shop.products.find(it) }?.takeIf { !it.withdrawn && !it.isBag }?.let { tr(S.HintTogether, it.name) }
     }
 
     /** Tańszy zamiennik w przeliczeniu na kg / l / szt. (karta produktu). */
@@ -1383,6 +1392,13 @@ class KasaViewModel(app: Application) : AndroidViewModel(app) {
             if (p.withdrawn || p.isWeighed || p.isBag || p.ageRestricted) return@forEach
             addPiece(shownProduct(p), item.amount.toInt().coerceIn(1, 20))
         }
+    }
+
+    /** Najbliższa nagroda za punkty, której klient jeszcze nie ma (nazwa i brakujące punkty). */
+    val nextReward: Pair<String, Int>? get() {
+        if (!loyaltyActive) return null
+        val pts = availablePoints
+        return DefaultCatalog.rewards.filter { it.points > pts }.minByOrNull { it.points }?.let { it.name to (it.points - pts) }
     }
 
     /** Przelicznik na euro dla turystów (null = kurs nieustawiony). */

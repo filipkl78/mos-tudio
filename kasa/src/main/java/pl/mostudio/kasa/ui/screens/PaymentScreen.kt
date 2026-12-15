@@ -259,6 +259,9 @@ private fun SplitAmount(vm: KasaViewModel) {
             onBackspace = { text = text.dropLast(1) }, onClear = { text = "" }, comma = true,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            KButton(S.SplitHalf.t(), { vm.choosePartAmount((vm.remainingToPay + 1) / 2) }, Modifier.weight(1f), kind = BtnKind.Secondary)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             KButton(S.Cancel.t(), { vm.choosePartAmount(null) }, Modifier.weight(1f), kind = BtnKind.Secondary)
             KButton(S.Confirm.t(), { vm.choosePartAmount(amount) }, Modifier.weight(1f), enabled = amount != null)
         }

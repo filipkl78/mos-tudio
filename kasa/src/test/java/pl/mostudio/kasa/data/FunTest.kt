@@ -83,3 +83,45 @@ class FunTest2 {
         assertTrue(text, text.contains("Klienci dziś: 0"))
     }
 }
+
+class Batch4Test {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private fun rec(n: Int, codes: List<String>) = SaleRecord(
+        number = n, timestamp = System.currentTimeMillis(), durationMs = 1, approvals = emptyList(),
+        items = codes.map { SaleItem(it, it, "", 1.0, false, 100, 100, emptyList(), 100, 0, Vat.A) },
+        regular = 100, lineDiscount = 0, coupons = emptyList(), deposits = 0, vouchers = emptyList(), toPay = 100, method = "Karta",
+        loyalty = false, demo = false, vat = emptyList(), receiptKey = "k$n",
+    )
+
+    @Test
+    fun limitNewAndLastPiecesSurviveJson() {
+        val now = System.currentTimeMillis()
+        val p = Product("X1", "Superoferta", 999, emoji = "", vat = Vat.A, stock = 2.0, limit = 2, addedAt = now - 86_400_000)
+        val back = productFromJson(p.toJson())
+        assertEquals(2, back.limit)
+        assertTrue(back.isNew(now))
+        assertTrue(!back.copy(addedAt = now - 20L * 86_400_000).isNew(now))
+        assertTrue(!back.copy(addedAt = 0).isNew(now))
+        assertTrue(back.lastPieces)
+        assertTrue(!back.copy(stock = 0.0).lastPieces)
+        assertEquals(0, productFromJson(org.json.JSONObject().put("code", "A").put("name", "B").put("price", 1)).limit)
+    }
+
+    @Test
+    fun boughtTogetherNeedsEnoughReceipts() {
+        val sales = (1..3).map { rec(it, listOf("CHLEB", "MASLO")) } + rec(4, listOf("CHLEB", "WODA"))
+        assertEquals("MASLO", Suggestions.boughtTogether("CHLEB", sales, emptySet()))
+        assertNull("już w koszyku", Suggestions.boughtTogether("CHLEB", sales, setOf("MASLO")))
+        assertNull("za mało razy", Suggestions.boughtTogether("WODA", sales, emptySet()))
+    }
+
+    @Test
+    fun telegramPromotionsAndMonth() {
+        val shop = ShopData(tmp.newFolder("kasa"))
+        val a = TelegramShopActions(shop, todayText = { "" })
+        assertTrue(a.promotions(), a.promotions().startsWith("🏷") || a.promotions().startsWith("Teraz"))
+        shop.sales.add(rec(1, listOf("2000000000015")))
+        assertTrue(a.month(), a.month().contains("Paragony: 1"))
+    }
+}

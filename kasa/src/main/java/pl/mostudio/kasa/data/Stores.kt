@@ -79,6 +79,7 @@ fun Product.toJson(): JSONObject = JSONObject().apply {
     put("category", category); put("supplier", supplier); put("imageVersion", imageVersion)
     put("allergens", JSONArray(allergens.map { it.name })); put("location", location)
     put("purchasePrice", purchasePrice ?: JSONObject.NULL); put("withdrawn", withdrawn); put("content", content)
+    put("limit", limit); put("addedAt", addedAt)
 }
 
 fun productFromJson(o: JSONObject): Product = Product(
@@ -106,6 +107,8 @@ fun productFromJson(o: JSONObject): Product = Product(
     purchasePrice = if (o.has("purchasePrice")) o.intOrNull("purchasePrice") else CatalogExtras.byCode[o.optString("code").trim()]?.purchase,
     withdrawn = o.optBoolean("withdrawn"),
     content = o.optString("content").trim(),
+    limit = o.optInt("limit").coerceIn(0, 999),
+    addedAt = o.optLong("addedAt"),
 )
 
 class ProductStore(file: File) : ListStore<Product>(file) {

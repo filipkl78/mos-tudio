@@ -140,4 +140,23 @@ class TelegramShopActions(
         return "👥 Klienci dziś: ${today.size} paragonów, z kartą $withCard\n" +
             "Nowe karty dziś: ${all.count { it.joinedAt >= from }}\nWszystkich kart: ${all.size}"
     }
+
+    override fun promotions(): String {
+        val t = now()
+        val list = shop.promotions.all.filter { it.isRunning(t) }
+        if (list.isEmpty()) return "Teraz nie ma żadnej promocji."
+        return "🏷 Promocje teraz (${list.size}):\n" + list.joinToString("\n") { p ->
+            "• ${p.name} — ${p.describe}" + (p.validTo?.let { " (do $it)" } ?: "") + if (p.loyaltyOnly) " · z kartą" else ""
+        }
+    }
+
+    override fun month(): String {
+        val from = Analytics.monthStart(now())
+        val sales = shop.sales.allSales.filter { it.timestamp >= from && !it.demo && !it.training }
+        val revenue = sales.sumOf { it.toPay }
+        val days = ((now() - from) / 86_400_000L + 1).coerceAtLeast(1)
+        return "📅 Ten miesiąc:\nUtarg: ${formatPrice(revenue)}\nParagony: ${sales.size}\n" +
+            "Średnio dziennie: ${formatPrice((revenue / days).toInt())}" +
+            if (sales.isNotEmpty()) "\nŚredni koszyk: ${formatPrice(revenue / sales.size)}" else ""
+    }
 }

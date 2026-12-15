@@ -103,8 +103,17 @@ data class Product(
     val withdrawn: Boolean = false,
     /** Zawartość opakowania, np. „500 g” (puste = odczyt z nazwy) — do ceny za kg / l. */
     val content: String = "",
+    /** Limit sztuk na jednego klienta (0 = bez limitu), np. przy superofercie. */
+    val limit: Int = 0,
+    /** Kiedy produkt dodano w panelu (0 = produkt startowy) — znaczek „Nowość” przez 14 dni. */
+    val addedAt: Long = 0,
 ) {
     val isWeighed: Boolean get() = unit == SaleUnit.Kilogram
+
+    fun isNew(now: Long): Boolean = addedAt > 0 && now - addedAt < 14L * 24 * 3600 * 1000
+
+    /** „Ostatnie sztuki” — mało na stanie, ale jeszcze jest. */
+    val lastPieces: Boolean get() = !isWeighed && !isBag && stock > 0 && stock <= 3
     val isLowStock: Boolean get() = stock <= minStock
 
     /** Marża w procentach ceny sprzedaży (null, gdy nie znamy ceny zakupu). */

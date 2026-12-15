@@ -612,6 +612,13 @@ enum class S(private val pl: String, private val en: String, private val uk: Str
     KidsJoke("Żart na dziś", "Joke of the day", "Жарт дня"),
     ReportPrice("Inna cena na półce?", "Different price on the shelf?", "Інша ціна на полиці?"),
     ReportPriceThanks("Dziękujemy! Obsługa sprawdzi cenę na półce.", "Thank you! Staff will check the shelf price.", "Дякуємо! Персонал перевірить ціну на полиці."),
+    LimitReached("%s: najwyżej %d szt. na klienta", "%s: max %d per customer", "%s: не більше %d шт. на клієнта"),
+    LimitTag("max %d szt.", "max %d", "макс. %d шт."),
+    NewTag("Nowość", "New", "Новинка"),
+    LastPieces("Ostatnie sztuki!", "Last items!", "Останні штуки!"),
+    NextReward("Do nagrody „%s” brakuje %d pkt", "“%s”: %d more points", "До нагороди «%s» бракує %d балів"),
+    SplitHalf("Podziel na pół", "Split in half", "Поділити навпіл"),
+    HintTogether("Często kupowane razem: %s", "Often bought together: %s", "Часто купують разом: %s"),
     ProductOfWeek("Produkt tygodnia", "Product of the week", "Товар тижня"),
     ;
 

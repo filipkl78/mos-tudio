@@ -481,6 +481,7 @@ private fun ProductFacts(vm: KasaViewModel, product: Product) {
         }
         vm.unitPriceText(product)?.takeIf { !product.isWeighed }?.let { Text(it, fontSize = 16.sp, color = p.ink2) }
         if (product.promo != null) Tag(product.promo.label, modifier = Modifier.padding(top = 6.dp))
+        ProductBadge(product, Modifier.padding(top = 6.dp))
         val running = vm.shop.promotions.all.filter { it.isRunning(System.currentTimeMillis()) && it.appliesTo(product) }
         running.forEach { Tag(it.name + " (" + it.describe + ")", modifier = Modifier.padding(top = 6.dp)) }
         Spacer(Modifier.height(10.dp))

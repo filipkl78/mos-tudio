@@ -749,10 +749,11 @@ class PanelBridge(
             // ---- Produkty i magazyn
             "saveProduct" -> {
                 if (!manager) return managerOnly()
-                val product = runCatching { productFromJson(msg.getJSONObject("product")) }.getOrNull()
+                val parsed = runCatching { productFromJson(msg.getJSONObject("product")) }.getOrNull()
                     ?: return listOf(result(false, "Nieprawidłowe dane produktu"))
                 val original = msg.optString("originalCode").takeIf { it.isNotBlank() }
                 val before = original?.let { shop.products.find(it) }
+                val product = parsed.copy(addedAt = before?.addedAt ?: System.currentTimeMillis())
                 val error = shop.products.upsert(product, original)
                 if (error != null) return listOf(result(false, error))
                 if (original != null && original != product.code) shop.renameImage(original, product.code)
