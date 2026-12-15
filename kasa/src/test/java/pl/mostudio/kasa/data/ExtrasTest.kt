@@ -369,7 +369,7 @@ class ExtrasTest {
         val scope = CoroutineScope(SupervisorJob() + main)
         try {
             val out = Outbox(shop, scope, Telegram(base), Ntfy(base), Dispatchers.IO)
-            val actions = TelegramShopActions(shop) { "dziś" }
+            val actions = TelegramShopActions(shop, todayText = { "dziś" })
             runBlocking(main) { out.ensureBot(actions) }
             fun sent() = synchronized(hits) { hits.filter { it.path.endsWith("/sendMessage") }.map { JSONObject(it.body) } }
             val deadline = System.currentTimeMillis() + 15_000

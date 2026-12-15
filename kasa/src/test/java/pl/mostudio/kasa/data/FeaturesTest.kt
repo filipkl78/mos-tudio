@@ -474,6 +474,24 @@ class FeaturesTest {
         assertEquals(500, KidsGames.roundPrice(450))
     }
 
+    @Test
+    fun telegramPriceStatusAndLockCommands() {
+        var locked = false
+        val a = TelegramShopActions(shop, todayText = { "dziś" }, statusText = { "Kasa 1: czeka" },
+            lockKiosk = { on -> locked = on; if (on) "zablokowana" else "odblokowana" })
+        assertTrue(a.price("mleko").contains("3,49 zł"))
+        assertTrue(a.price(MILK).contains("z kartą 2,99 zł"))
+        assertTrue(a.price("nic takiego").startsWith("Nie znam"))
+        assertTrue(a.setPrice("$MILK 3,79").startsWith("✅"))
+        assertEquals(379, product(MILK).price)
+        assertTrue("zła cena", a.setPrice("$MILK abc").startsWith("Nieprawidłowa"))
+        assertTrue(a.setPrice("tylko-kod").startsWith("Napisz"))
+        assertEquals("Kasa 1: czeka", a.status())
+        assertEquals("zablokowana", a.lock(true)); assertTrue(locked)
+        assertTrue(a.cash().contains("627,60 zł"))
+        assertTrue(a.week().contains("Utarg"))
+    }
+
     companion object {
         const val MILK = "2000000000015"
         const val YOGURT = "2000000000039"
