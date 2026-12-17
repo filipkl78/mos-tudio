@@ -16,6 +16,10 @@ local CONFIG = {
 	startZ = 62,                                     -- distances on the tags count from here (the first arena's start)
 	steps = { landmarks = true, groves = true, scatter = true, lane = true, lines = true, sky = true, mountains = true, sparkles = true,
 		lighting = true },
+	-- multipliers on every count below (the Part-built map file uses about half, see tools/preview/harness.luau)
+	density = { groves = 1, floor = 1, ledge = 1, laneTrees = 1, landmarks = 1, sky = 1, fence = 1, lily = 1 },
+	postName = nil,                                  -- use this lane post prop everywhere (e.g. "LanePost_Lite")
+	mountainCell = 4, mountainStep = 4,              -- far mountain grid and step height in studs
 	editLook = true,                                 -- also show the first arena's look in Edit mode (the place's own
 	--                                                  lighting is saved once in Lighting.ArenaBaseLook and used outside)
 	-- per arena: floor / ledge = {count, |x| range, props, scale min, scale max, gap}; laneTrees = the same, on the lane
@@ -142,6 +146,8 @@ local SS, RS = game:GetService("ServerStorage"), game:GetService("ReplicatedStor
 local C = CONFIG
 local function fresh(ms) local c = ms:Clone() c.Parent = ms.Parent local m = require(c) c:Destroy() return m end
 local K = fresh(SS.ArenaKit)
+local DEN = C.density or {}
+local function many(n, key, min) return math.max(min or 0, math.floor(n * (DEN[key] or 1) + 0.5)) end
 local HW, FY = K.HW, K.FY
 local Areas = workspace[C.folder]
 local report = {}
@@ -213,7 +219,7 @@ for _, A in ipairs(C.arenas) do
 	if C.steps.landmarks then
 		local L = folder(Z, "Landmarks", true) local rng = Random.new(7 + z0) local n, k = 0, 0
 		for _, lm in ipairs(A.landmarks) do
-			local name, count, s, pref = lm[1], lm[2], lm[3] or 1, lm[4]
+			local name, count, s, pref = lm[1], many(lm[2], "landmarks", 1), lm[3] or 1, lm[4]
 			local v = src(name).Size * s
 			local r = math.max(v.X, v.Z) * 0.5
 			for i = 1, count do
@@ -247,7 +253,7 @@ for _, A in ipairs(C.arenas) do
 			for _, sd in ipairs({ 1, -1 }) do
 				local open = fieldSide and sd == fieldSide
 				local x = open and sd * (HW + 5) or sd * (HW - 3)
-				local p = place(LN, A.post, x, zz, A.postScale or 1, 0, 0, 0.3)
+				local p = place(LN, C.postName or A.post, x, zz, A.postScale or 1, 0, 0, 0.3)
 				if p then p.CanCollide = not open p.CanQuery = true n += 1 table.insert(taken, { x, zz, 4 }) end
 			end
 		end
@@ -256,10 +262,12 @@ for _, A in ipairs(C.arenas) do
 			local turn = base.Size.X > base.Size.Z and 90 or 0             -- run the fence along the lane (Z)
 			local len = math.max(base.Size.X, base.Size.Z)
 			local zz = z0 + 6
+			local every, slot = math.max(1, math.floor(1 / (DEN.fence or 1) + 0.5)), 0
 			while zz + len < z1 - 4 do
 				local zc = zz + len / 2
 				local nearPost = math.abs((zc - C.startZ) - math.floor((zc - C.startZ) / C.postEvery + 0.5) * C.postEvery) < len / 2 + 3
-				if not nearPost then
+				slot += 1
+				if not nearPost and slot % every == 0 then
 					local p = place(LN, A.fence, fieldSide * (HW + 1.5), zc, 1, turn, 0, 0.3)
 					if p then f += 1 end
 				end
@@ -273,7 +281,7 @@ for _, A in ipairs(C.arenas) do
 	local N = folder(Z, "Nature", true)
 	if C.steps.groves then
 		local g = A.groves local G = folder(N, "Groves") local rng = Random.new(g.seed) local n = 0
-		local tries = math.floor(g.per100 * (z1 - z0) / 100) * #ranges
+		local tries = math.floor(g.per100 * (DEN.groves or 1) * (z1 - z0) / 100) * #ranges
 		for k = 1, tries do
 			local rg = ranges[rng:NextInteger(1, #ranges)]
 			local ax, z = rng:NextNumber(rg[2], rg[3]), rng:NextNumber(ZR[1], ZR[2])
@@ -299,14 +307,14 @@ for _, A in ipairs(C.arenas) do
 		for _, q in ipairs(taken) do table.insert(SC.placed, { q[1], q[2], q[3] }) end
 		if A.laneTrees then                          -- trees on the lane floor along the cliffs (canyon screenshots)
 			local lt = A.laneTrees
-			local t = SC.scatter(folder(N, "LaneTrees"), lt[1], lt[2], ZR, FY - 1, FY + 1, lt[3], lt[4], lt[5], lt[6])
+			local t = SC.scatter(folder(N, "LaneTrees"), many(lt[1], "laneTrees"), lt[2], ZR, FY - 1, FY + 1, lt[3], lt[4], lt[5], lt[6])
 			table.insert(line, "lane trees " .. t)
 		end
 		if A.lily then                               -- lily pads floating on the stream
 			local W = {}
 			for _, p in ipairs(Z.Ground:GetChildren()) do if p.Name == "Water" then table.insert(W, p) end end
 			local LP = folder(N, "Lily") local rng = Random.new(z0 + 5) local n = 0
-			for i = 1, (#W > 0 and A.lily[1] or 0) do
+			for i = 1, (#W > 0 and many(A.lily[1], "lily") or 0) do
 				local w = W[rng:NextInteger(1, #W)]
 				local name = A.lily[2][rng:NextInteger(1, #A.lily[2])]
 				local p = src(name):Clone() p.Anchored = true p.CanCollide = false p.CanQuery = false p.CanTouch = false p.CastShadow = false
@@ -320,10 +328,11 @@ for _, A in ipairs(C.arenas) do
 		end
 		local fl = A.floor
 		local f = folder(N, "Floor")
-		local a = SC.scatter(f, fl[1] // 2, fl[2], ZR, FY - 1, FY + 1, fl[3], fl[4], fl[5], fl[6], -1)
-			+ SC.scatter(f, fl[1] // 2, fl[2], ZR, FY - 1, FY + 1, fl[3], fl[4], fl[5], fl[6], 1)
+		local nf = many(fl[1], "floor")
+		local a = SC.scatter(f, nf // 2, fl[2], ZR, FY - 1, FY + 1, fl[3], fl[4], fl[5], fl[6], -1)
+			+ SC.scatter(f, nf // 2, fl[2], ZR, FY - 1, FY + 1, fl[3], fl[4], fl[5], fl[6], 1)
 		local ld = A.ledge
-		local b = SC.scatter(folder(N, "Ledge"), ld[1], ld[2], ZR, 15, 17, ld[3], ld[4], ld[5], ld[6], wallSide ~= 0 and wallSide or nil)
+		local b = SC.scatter(folder(N, "Ledge"), many(ld[1], "ledge"), ld[2], ZR, 15, 17, ld[3], ld[4], ld[5], ld[6], wallSide ~= 0 and wallSide or nil)
 		table.insert(line, ("floor %d ledge %d"):format(a, b))
 	end
 
@@ -373,10 +382,11 @@ for _, A in ipairs(C.arenas) do
 	if C.steps.sky then
 		local S = folder(Z, "Sky", true) local rng = Random.new(31 + z0) local n = 0
 		for _, sk in ipairs(A.sky) do
-			for i = 1, sk[2] do
+			local cnt = many(sk[2], "sky")
+			for i = 1, cnt do
 				local sd = (#ranges == 1 or rng:NextNumber() < 0.5) and ranges[1][1] or ranges[2][1]
 				local x = sd * rng:NextNumber(110, C.fieldX)
-				local z = z0 + (z1 - z0) * (i - rng:NextNumber(0.1, 0.9)) / sk[2]
+				local z = z0 + (z1 - z0) * (i - rng:NextNumber(0.1, 0.9)) / cnt
 				local p = src(sk[1]):Clone() p.Anchored = true p.CanCollide = false p.CanQuery = false p.CanTouch = false
 				p.CastShadow = false p.Color = Color3.new(1, 1, 1) p:SetAttribute("Prop", sk[1]) p.Name = sk[1]
 				p.CFrame = CFrame.new(x, rng:NextNumber(sk[3], sk[4]), z) * CFrame.Angles(0, math.rad(rng:NextNumber(0, 360)), 0)
@@ -397,7 +407,7 @@ for _, A in ipairs(C.arenas) do
 					local z = z0 + (z1 - z0) * (i - rng:NextNumber(0.25, 0.75)) / grp.n
 					parts += K.mountain(MT, { x = sd * rng:NextNumber(grp.x[1], grp.x[2]), z = z, r = rng:NextNumber(grp.r[1], grp.r[2]),
 						peak = rng:NextNumber(grp.peak[1], grp.peak[2]), y = grp.y or 18, seed = z0 + k * 7, bands = grp.bands,
-						cap = grp.cap, capFrom = grp.capFrom })
+						cap = grp.cap, capFrom = grp.capFrom, cell = C.mountainCell, step = C.mountainStep })
 				end
 			end
 		end

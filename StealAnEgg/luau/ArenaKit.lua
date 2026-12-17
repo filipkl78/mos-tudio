@@ -116,7 +116,7 @@ function K.segment(m, z0, z1, th, opts)
 		piece(a0, a1, topY - 2, topY)
 		local u = a0
 		while u < a1 - 1 do
-			local w = rng:NextInteger(1, 2) * 2
+			local w = rng:NextInteger(1, 2) * (K.DRIP or 2)   -- wider drips = fewer Parts along every lip
 			if u + w > a1 then w = a1 - u end
 			local L = ({ 0, 1, 2, 2, 3, 4 })[rng:NextInteger(1, 6)]
 			if L > 0 then piece(u, u + w, topY - 2 - L, topY - 2) end

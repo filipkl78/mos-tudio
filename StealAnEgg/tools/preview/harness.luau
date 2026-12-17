@@ -380,18 +380,18 @@ run("luau/prep_props.lua")
 run("luau/build_arenas.lua", MODE == "map" and function(s)
 	-- fewer pink patches on the candy terraces: each patch splits the merged slabs, and the map file pays per Part
 	s = s:gsub("altThr = 0%.24,", "altThr = 0.34,"):gsub("altThr = 0%.22,", "altThr = 0.32,")
+	s = s:gsub("dripWidth = 2,", "dripWidth = 4,"):gsub("terraceCell = 4,", "terraceCell = 8,")
 	return s
 end or nil)
 run("luau/dress_arenas.lua", MODE == "map" and function(s)
 	-- the map file builds every prop from Parts, so it gets fewer of them than the MeshPart version in Studio
 	local function rep(a, b) s = s:gsub(a:gsub("%p", "%%%0"), (b:gsub("%%", "%%%%"))) end
-	rep("per100 = 95", "per100 = 22") rep("per100 = 80", "per100 = 20")
-	for _, n in ipairs({ 34, 30, 46, 50 }) do rep("floor = { " .. n .. ",", "floor = { 26,") end
-	rep("ledge = { 70,", "ledge = { 32,") rep("ledge = { 60,", "ledge = { 30,")
-	rep('{ "Cloud", 6,', '{ "Cloud", 4,') rep('{ "Cloud_Big", 4,', '{ "Cloud_Big", 3,') rep('{ "Cloud", 8,', '{ "Cloud", 5,')
-	rep('{ "Cloud_Big", 5,', '{ "Cloud_Big", 3,')
-	rep('{ "CandyCane_Big", 3,', '{ "CandyCane_Big", 2,') rep('{ "Cupcake_Big", 3,', '{ "Cupcake_Big", 2,') rep('{ "Donut_Big", 2,', '{ "Donut_Big", 1,')
+	rep("density = { groves = 1, floor = 1, ledge = 1, laneTrees = 1, landmarks = 1, sky = 1, fence = 1, lily = 1 },",
+		"density = { groves = 0.16, floor = 0.45, ledge = 0.4, laneTrees = 0.7, landmarks = 0.6, sky = 0.45, fence = 0.5, lily = 0.6 },")
+	rep("postName = nil,", 'postName = "LanePost_Lite",')
+	rep("mountainCell = 4, mountainStep = 4,", "mountainCell = 8, mountainStep = 6,")
 	rep('"SwirlTree", "SwirlTree_Big",', '"SwirlTree",') rep('"IceCream", "IceCream_Double",', '"IceCream",')
+	rep('"Pine", "Pine_Big",', '"Pine",')
 	return s
 end or nil)
 -- 5. the generated ArenaZones module and ArenaLighting script must at least compile; ArenaZones must answer Z.at
@@ -422,7 +422,7 @@ if MODE == "map" then
 	-- far LOD: trees and big bushes out on the field / plateau (|x| >= FAR_X) are built from 2-stud voxels
 	local FAR = { Meadow_Assets = serde.decode("json", read("props/meadow_boxes_far.json")),
 		Candy_Assets = serde.decode("json", read("props/candy_boxes_far.json")), Jungle_Assets = serde.decode("json", read("props/jungle_boxes_far.json")) }
-	local FAR_X = 165
+	local FAR_X = 90
 	local rgb = Color3.fromRGB
 	local MEADOW = { lane = { rgb(122, 218, 62), rgb(104, 200, 50) }, field = rgb(112, 208, 56), top = rgb(108, 204, 54),
 		cliff = { rgb(142, 96, 56), rgb(156, 106, 62), rgb(170, 118, 72), rgb(150, 102, 60) } }
@@ -497,6 +497,8 @@ if MODE == "map" then
 				part(parent, n, sz, cf, P.cliff[rng:NextInteger(1, #P.cliff)], true, true)
 			elseif n == "Body" or n:match("^Under") then
 				part(parent, n, sz, cf, P.cliff[2], false, true)
+			elseif n == "Patch" and sz.X * sz.Z < 48 then
+				-- slivers of the noise patches add Parts but barely show: the map file keeps the bigger blobs
 			elseif n == "Drip" or n == "Terrace" or n == "Patch" then
 				local p = part(parent, n, sz, cf, o.Color, true, n == "Drip")
 				p.CanCollide = o.CanCollide p.CanQuery = o.CanQuery p.CastShadow = o.CastShadow

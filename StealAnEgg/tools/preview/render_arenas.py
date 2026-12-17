@@ -284,6 +284,7 @@ SHOTS = {
     "canyon_jungle": ((-18, 8, 600), (12, -6, 860), (.62, .82, .9), 200, 58),
     "pastel_aerial": ((-150, 140, 2360), (40, -20, 2560), (.72, .9, .94), 200, 60),
     "farm_aerial": ((-330, 175, 1200), (25, -10, 1450), (.52, .74, .98), 200, 58),
+    "candyland_aerial": ((-330, 175, 1780), (25, -10, 2030), (.98, .80, .92), 200, 60),
 }
 for name, (cp, la, sky, syaw, selev) in SHOTS.items():
     if ONLY and name not in ONLY:

@@ -18,6 +18,8 @@ local CONFIG = {
 	fieldX = 300,                   -- the open field reaches x = -300
 	openBound = "lane",             -- invisible wall on the open side at the lane edge ("lane") or at the field edge ("field")
 	only = nil,                     -- e.g. { "CandyLand" } to rebuild just that arena
+	dripWidth = 2,                  -- studs per ragged lip piece step (4 halves the lip Parts)
+	terraceCell = 4,                -- terrace grid in studs (8 = chunkier steps, about a third of the slabs)
 	-- layout "canyon" = cliffs on both sides (screenshots 1-3), "oneSide" = cliff + open field (screenshots 4-6).
 	-- terrace = nil keeps the plateaus flat (the meadow and jungle screenshots); river = {cx = 44} lays a stream.
 	arenas = {
@@ -96,6 +98,7 @@ local function img(name)
 	return v
 end
 K.SHADE = img("shade_overlay")
+K.DRIP = C.dripWidth or 2
 local Areas = workspace:FindFirstChild(C.folder)
 if not Areas then
 	Areas = Instance.new("Model") Areas.Name = C.folder
@@ -163,14 +166,14 @@ for i, A in ipairs(C.arenas) do
 		local tc = A.terrace
 		local n = 0
 		if tc then
-			n = T.build(m, { sides = walls, xa = 94, xb = 278, z0 = A.z0 + 8, z1 = A.z1 - 8, y = 28, seed = tc.seed, step = 3, cell = 4,
+			n = T.build(m, { sides = walls, xa = 94, xb = 278, z0 = A.z0 + 8, z1 = A.z1 - 8, y = 28, seed = tc.seed, step = 3, cell = C.terraceCell or 4,
 				maxL = tc.maxL, rampStart = 94, scale = tc.scale, base = img(tc.base or A.tex.base), specks = img(A.tex.specks),
 				side = img(A.tex.rim), col = tc.col, alt = tc.alt and img(tc.alt) or nil, altCol = tc.altCol, altThr = tc.altThr })
 		end
 		if field and A.field then
 			local fc = A.field
 			n += T.build(m, { sides = { field.side }, append = true, xa = K.HW + 6, xb = C.fieldX - 4, z0 = A.z0 + 8, z1 = A.z1 - 8,
-				y = K.FY, seed = fc.seed, step = 3, cell = 4, maxL = fc.maxL, rampStart = K.HW + 34, scale = fc.scale,
+				y = K.FY, seed = fc.seed, step = 3, cell = C.terraceCell or 4, maxL = fc.maxL, rampStart = K.HW + 34, scale = fc.scale,
 				base = img(fc.base or A.tex.base), specks = img(A.tex.specks), side = img(A.tex.rim), col = A.topCol or A.floorCol,
 				alt = fc.alt and img(fc.alt) or nil, altCol = fc.altCol, altThr = fc.altThr })
 		end

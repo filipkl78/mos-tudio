@@ -358,6 +358,19 @@ def well():
     return g
 
 
+
+def lane_post_lite():
+    """Light lane post for the Part-built map: 2x2 pole in 2-stud bands, gold ring, chunky orb (about 12 boxes)."""
+    g = G(1, 12)
+    g.box(-1, -1, 0, 2, 2, 1, H("aab0b8"), 0)
+    for z in range(2, 14):
+        g.box(0, 0, z, 1, 1, z, RED[1] if (z // 2) % 2 == 0 else H("fbfaf6"), 0)
+    g.box(-1, -1, 14, 2, 2, 14, H("ffd040"), 0)
+    g.box(0, 0, 15, 1, 1, 15, ORB[1], 0)
+    g.box(-1, -1, 16, 2, 2, 17, ORB[1], 0)
+    g.box(0, 0, 18, 1, 1, 18, ORB[3], 0)
+    return g
+
 SPECS = {
     "Oak": oak(11, 1.1), "Oak_Big": oak(12, 1.6, fruit=[H("f04040"), H("ff6a40"), H("ffd84a")]), "Oak_Small": oak(13, .8, LEAF_L),
     "Oak_Deep": oak(14, 1.25, LEAF_D),
@@ -369,7 +382,7 @@ SPECS = {
     "Grass": grass(41), "Flowers": flowers(42), "Tulips": tulips(43), "Sunflower": sunflower(44, 7),
     "Sunflower_Tall": sunflower(45, 10), "Mushroom": mushroom(46, 1.0), "Mushroom_Big": mushroom(47, 1.8),
     "HayBale": haybale(), "Pumpkin": pumpkin(48), "Barrel": barrel(),
-    "Fence": fence(), "LanePost": lane_post(),
+    "Fence": fence(), "LanePost": lane_post(), "LanePost_Lite": lane_post_lite(),
     "Windmill": windmill(), "Cottage_Red": cottage((ROOF_R, ROOF_RD), 31), "Cottage_Blue": cottage((ROOF_B, ROOF_BD), 32),
     "Well": well(),
     "Balloon_Rainbow": balloon(61, RAINBOW), "Balloon_Red": balloon(62, [H("e83a3a"), WHITE, H("e83a3a"), H("ffd84a")], 6.0, 15.0),

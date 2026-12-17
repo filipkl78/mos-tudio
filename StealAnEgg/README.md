@@ -24,19 +24,28 @@ linie z numerami.
 Wszystko zbudowano ze zwykłych części Plastic ze studsami na wierzchu (`TopSurface = Studs`). Propsy to modele z
 klocków, więc nie trzeba wgrywać tekstur ani meshy.
 
-Liczba części na arenę:
+Liczba części na arenę (po odchudzeniu, wcześniej było ~68 tys. razem):
 
 | Arena | Części |
 |---|---|
-| Meadow | ~8,9 tys. |
-| Jungle | ~9,3 tys. |
-| Farm | ~13,9 tys. |
-| CandyLand | ~17,5 tys. |
-| Pastel | ~17,9 tys. |
-| **Razem** | **~68 tys.** |
+| Meadow | ~4,3 tys. |
+| Jungle | ~4,6 tys. |
+| Farm | ~6,1 tys. |
+| CandyLand | ~7,2 tys. |
+| Pastel | ~7,3 tys. |
+| **Razem** | **~29,6 tys.** |
 
-Drzewa daleko od ścieżki mają prostszą wersję z klocków 2-studowych. Do gry lepiej wstawić tylko potrzebne areny albo
-użyć wersji z MeshPartami opisanej niżej.
+Jak to odchudzono:
+
+- drzewa, balony i duże słodycze dalej niż 90 studów od środka ścieżki mają wersję z klocków 2-studowych,
+- tarasy mają siatkę 8 studów,
+- słupki są lżejsze (11 klocków zamiast 56–85),
+- poszarpane krawędzie są szersze, a góry w grubszej siatce,
+- drobne plamy na ścieżce wypadły,
+- propsów, płotków i chmur jest mniej.
+
+Te ustawienia są w `density`, `postName` i `mountainCell` w `luau/dress_arenas.lua`, a także w `dripWidth` i
+`terraceCell` w `luau/build_arenas.lua`. Mapa z plików ustawia je w `tools/preview/harness.luau`.
 
 Żeby przesunąć areny w inne miejsce mapy, wpisz `TARGET` w `luau/move_arenas.lua` i uruchom go w pasku komend. Wtedy
 `ArenaZones` i `ArenaLighting` dalej wiedzą, gdzie są areny.

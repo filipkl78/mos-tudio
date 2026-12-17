@@ -335,6 +335,19 @@ def candy_fence():
     return g
 
 
+
+def lane_post_lite():
+    """Light lane post for the Part-built map: 2x2 pole in 2-stud bands, gold ring, chunky orb (about 12 boxes)."""
+    g = G(1, 12)
+    g.box(-1, -1, 0, 2, 2, 1, H("aab0b8"), 0)
+    for z in range(2, 14):
+        g.box(0, 0, z, 1, 1, z, CANE_R if (z // 2) % 2 == 0 else H("fbfaf6"), 0)
+    g.box(-1, -1, 14, 2, 2, 14, H("ffd040"), 0)
+    g.box(0, 0, 15, 1, 1, 15, H("ff6aa8"), 0)
+    g.box(-1, -1, 16, 2, 2, 17, H("ff6aa8"), 0)
+    g.box(0, 0, 18, 1, 1, 18, WHITE, 0)
+    return g
+
 SPECS = {
     # trees
     "Lollipop": lollipop(11, 6, 3.4, PINK_S), "Lollipop_Blue": lollipop(12, 7, 3.6, BLUE_S),
@@ -353,7 +366,7 @@ SPECS = {
     # landmarks
     "Lollipop_Giant": giant_lollipop(), "IceCream_Tower": ice_cream(63, (SCOOP_S, SCOOP_V, SCOOP_M, SCOOP_C), 2.0),
     "Cake": cake(), "GingerHouse": ginger_house(), "Donut_Stand": donut_stand(),
-    "LanePost": lane_post(), "Fence": candy_fence(),
+    "LanePost": lane_post(), "LanePost_Lite": lane_post_lite(), "Fence": candy_fence(),
     # sky
     "Balloon_Stripe": balloon(141, [H("ff6aa8"), WHITE, H("ff6aa8"), WHITE], 6.5, 16.0, H("ff6aa8")),
     "Balloon_Rainbow": balloon(142, RAIN_S, 7.0, 17.0),
