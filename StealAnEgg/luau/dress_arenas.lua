@@ -14,14 +14,69 @@ local CONFIG = {
 	wallSide = 1, fieldX = 300,                      -- same as build_arenas.lua
 	lineEvery = 50, lineLabels = true, postEvery = 100,
 	startZ = 62,                                     -- distances on the tags count from here (the first arena's start)
-	steps = { landmarks = true, groves = true, scatter = true, lane = true, lines = true, sky = true, sparkles = true, lighting = true },
+	steps = { landmarks = true, groves = true, scatter = true, lane = true, lines = true, sky = true, mountains = true, sparkles = true,
+		lighting = true },
 	editLook = true,                                 -- also show the first arena's look in Edit mode (the place's own
 	--                                                  lighting is saved once in Lighting.ArenaBaseLook and used outside)
+	-- per arena: floor / ledge = {count, |x| range, props, scale min, scale max, gap}; laneTrees = the same, on the lane
+	-- floor next to the cliffs; groves = per100 tries per 100 studs per side; landmarks = {prop, count, scale, side};
+	-- sky = {prop, count, y min, y max}; mountains = groups of far stepped mountains (canyon screenshots only)
 	arenas = {
 		{
 			zone = "Meadow", pack = "MeadowAssets", label = "MEADOW",
-			c1 = Color3.fromRGB(120, 230, 70), c2 = Color3.fromRGB(40, 170, 60),     -- zone colours (zone line, HUD)
-			-- {count, |x| range, props, scale min, scale max, gap}
+			c1 = Color3.fromRGB(120, 230, 70), c2 = Color3.fromRGB(40, 170, 60),
+			floor = { 34, { 6, 40 }, { "Grass", "Flowers", "Tulips", "Grass", "Flowers", "Mushroom" }, 1.0, 1.4, 1.3 },
+			laneTrees = { 22, { 44, 55 }, { "Birch", "Oak", "Oak_Small", "Birch_Tall", "Bush_Big", "Mushroom_Big", "Sunflower_Tall" }, 1.0, 1.3, 1.0 },
+			ledge = { 60, { 62, 86 }, { "Grass", "Bush", "Flowers", "Mushroom", "Sunflower", "Tulips", "Rock", "Bush_Light" }, 1.0, 1.4, 0.9 },
+			groves = { per100 = 80, noise = 55, seed = 1301,
+				trees = { "Oak", "Oak_Big", "Oak_Deep", "Birch", "Birch_Tall", "Oak", "Birch" },
+				under = { "Sunflower_Tall", "Sunflower", "Mushroom_Big", "Mushroom", "Flowers", "Tulips", "Bush", "Bush_Big", "Rock", "Grass" },
+				treeScale = { 1.0, 1.5 }, underScale = { 0.9, 1.4 } },
+			landmarks = { { "Mushroom_Big", 6, 1.6 }, { "Oak_Big", 4, 1.5 }, { "Sunflower_Tall", 6, 1.5 } },
+			sky = { { "Cloud", 6, 85, 140 }, { "Cloud_Big", 4, 95, 150 } },
+			mountains = {
+				{ n = 2, x = { 320, 380 }, r = { 44, 58 }, peak = { 48, 66 }, y = 18,          -- terracotta with sandy tops
+					bands = { Color3.fromRGB(184, 98, 64), Color3.fromRGB(204, 116, 74), Color3.fromRGB(220, 136, 88) },
+					cap = Color3.fromRGB(240, 214, 162), capFrom = 0.72 },
+				{ n = 1, x = { 470, 520 }, r = { 64, 76 }, peak = { 88, 104 }, y = 10,          -- snowy peaks further out
+					bands = { Color3.fromRGB(150, 160, 178), Color3.fromRGB(176, 186, 202) },
+					cap = Color3.fromRGB(244, 248, 252), capFrom = 0.6 },
+			},
+			post = nil,                                 -- the canyon screenshots have no lane posts, only the lines
+			glow = {},
+			sparkle = { rate = 3, cols = { Color3.fromRGB(255, 255, 210), Color3.fromRGB(255, 255, 255) } },
+			look = { ClockTime = 13.6, Brightness = 2.6, Ambient = Color3.fromRGB(128, 128, 138), OutdoorAmbient = Color3.fromRGB(150, 150, 160),
+				Exposure = 0.1, Density = 0.24, AtmoColor = Color3.fromRGB(199, 226, 255), Decay = Color3.fromRGB(110, 165, 225), Haze = 0.8,
+				Tint = Color3.fromRGB(255, 253, 246), Sat = 0.18, Contrast = 0.04, Bright = 0.02, Bloom = 0.6, Rays = 0.05 },
+		},
+		{
+			zone = "Jungle", pack = "JungleAssets", label = "JUNGLE",
+			c1 = Color3.fromRGB(80, 220, 90), c2 = Color3.fromRGB(20, 130, 70),
+			floor = { 30, { 6, 28 }, { "Fern", "FlowerBed", "Mushroom", "Fern_B", "JungleBush", "FlowerBed" }, 1.0, 1.4, 1.3 },
+			laneTrees = { 20, { 44, 55 }, { "JungleTree", "JungleTree_Small", "JungleTree_Tall", "JungleBush_Big", "Mushroom_Big" }, 1.0, 1.25, 1.0 },
+			ledge = { 60, { 62, 86 }, { "Fern", "JungleBush", "Mushroom", "FlowerBed", "MossRock", "Fern_B" }, 1.0, 1.4, 0.9 },
+			lily = { 26, { "LilyPad", "LilyPad_B" } },
+			groves = { per100 = 80, noise = 50, seed = 1351,
+				trees = { "JungleTree", "JungleTree_Tall", "JungleTree_Wide", "JungleTree_Small", "JungleTree", "Cherry" },
+				under = { "Fern", "Fern_B", "JungleBush", "JungleBush_Big", "MossRock", "Mushroom", "Mushroom_Big", "FlowerBed" },
+				treeScale = { 1.0, 1.4 }, underScale = { 0.9, 1.4 } },
+			landmarks = { { "GiantTree", 2, 1.3 }, { "Cherry_Big", 4, 1.4 }, { "MossRock_Big", 4, 1.5 } },
+			sky = { { "Cloud", 5, 90, 140 }, { "Cloud_Big", 3, 100, 150 } },
+			mountains = {
+				{ n = 2, x = { 330, 400 }, r = { 52, 66 }, peak = { 70, 90 }, y = 14,
+					bands = { Color3.fromRGB(150, 160, 178), Color3.fromRGB(174, 184, 200), Color3.fromRGB(200, 208, 220) },
+					cap = Color3.fromRGB(246, 249, 253), capFrom = 0.55 },
+			},
+			post = nil,
+			glow = {},
+			sparkle = { rate = 4, cols = { Color3.fromRGB(200, 255, 170), Color3.fromRGB(255, 255, 255) } },
+			look = { ClockTime = 13.2, Brightness = 2.3, Ambient = Color3.fromRGB(110, 130, 110), OutdoorAmbient = Color3.fromRGB(135, 155, 135),
+				Exposure = 0.05, Density = 0.32, AtmoColor = Color3.fromRGB(196, 232, 210), Decay = Color3.fromRGB(96, 160, 120), Haze = 1.3,
+				Tint = Color3.fromRGB(246, 255, 244), Sat = 0.2, Contrast = 0.05, Bright = 0.0, Bloom = 0.6, Rays = 0.08 },
+		},
+		{
+			zone = "Farm", pack = "MeadowAssets", label = "FARM",
+			c1 = Color3.fromRGB(150, 235, 80), c2 = Color3.fromRGB(60, 180, 60),
 			floor = { 46, { 6, 55 }, { "Grass", "Flowers", "Tulips", "Grass", "Flowers", "Mushroom" }, 1.0, 1.4, 1.3 },
 			ledge = { 70, { 62, 86 }, { "Grass", "Bush", "Flowers", "Mushroom", "Sunflower", "Tulips", "Oak_Small", "Rock", "Bush_Light" }, 1.0, 1.4, 0.9 },
 			groves = { per100 = 95, noise = 60, seed = 1401,
@@ -29,12 +84,11 @@ local CONFIG = {
 				under = { "Bush", "Bush_Big", "Bush_Light", "Flowers", "Tulips", "Grass", "Sunflower", "Sunflower_Tall", "Mushroom",
 					"Mushroom_Big", "Rock", "Rock_Big", "HayBale", "Pumpkin" },
 				treeScale = { 1.0, 1.5 }, underScale = { 0.9, 1.4 } },
-			-- {prop, count, scale, side ("field" | "cliff" | nil = alternate)}
 			landmarks = { { "Windmill", 3, 1.3, "field" }, { "Cottage_Red", 2, 1.15 }, { "Cottage_Blue", 2, 1.15 }, { "Well", 2, 1.1, "field" },
 				{ "Barrel", 4, 1.2 } },
 			sky = { { "Cloud", 6, 85, 140 }, { "Cloud_Big", 4, 95, 150 }, { "Balloon_Rainbow", 2, 45, 85 }, { "Balloon_Red", 2, 50, 90 } },
 			post = "LanePost", fence = "Fence", postScale = 1.0,
-			glow = {},                                 -- prop name -> PointLight colour
+			glow = {},
 			sparkle = { rate = 3, cols = { Color3.fromRGB(255, 255, 210), Color3.fromRGB(255, 255, 255) } },
 			look = { ClockTime = 13.6, Brightness = 2.6, Ambient = Color3.fromRGB(128, 128, 138), OutdoorAmbient = Color3.fromRGB(150, 150, 160),
 				Exposure = 0.1, Density = 0.26, AtmoColor = Color3.fromRGB(199, 226, 255), Decay = Color3.fromRGB(110, 165, 225), Haze = 0.9,
@@ -61,17 +115,35 @@ local CONFIG = {
 				Exposure = 0.12, Density = 0.32, AtmoColor = Color3.fromRGB(255, 206, 232), Decay = Color3.fromRGB(255, 160, 205), Haze = 1.5,
 				Tint = Color3.fromRGB(255, 244, 250), Sat = 0.22, Contrast = 0.03, Bright = 0.03, Bloom = 0.8, Rays = 0.06 },
 		},
+		{
+			zone = "Pastel", pack = "CandyAssets", label = "PASTEL",
+			c1 = Color3.fromRGB(200, 170, 255), c2 = Color3.fromRGB(120, 220, 230),
+			floor = { 46, { 6, 55 }, { "Sprinkles", "Gumdrops", "Sweets", "Sprinkles", "Donut" }, 1.0, 1.3, 1.3 },
+			ledge = { 70, { 62, 86 }, { "Gumdrops", "Cupcake_Pink", "CottonTree_Purple", "CottonTree_Blue", "RockCandy", "Sprinkles" }, 1.0, 1.4, 0.9 },
+			groves = { per100 = 95, noise = 60, seed = 2452,
+				trees = { "CottonTree_Purple", "CottonTree_Blue", "CottonTree_Pink", "SwirlTree", "CottonTree_Purple", "Lollipop_Rainbow",
+					"Lollipop_Blue", "CottonTree_Blue" },
+				under = { "Gumdrops", "Sweets", "Sprinkles", "Cupcake_Pink", "Cupcake", "Donut", "IceCream", "RockCandy", "RockCandy_Big",
+					"CottonTree_Mint" },
+				treeScale = { 1.0, 1.5 }, underScale = { 0.9, 1.35 } },
+			landmarks = { { "GingerHouse", 3, 1.2 }, { "Cake", 1, 1.2 }, { "Lollipop_Giant", 2, 1.1 }, { "Donut_Stand", 1, 1.1, "field" },
+				{ "Cupcake_Big", 3, 1.3 } },
+			sky = { { "Cloud", 8, 80, 140 }, { "Cloud_Big", 5, 90, 150 }, { "Balloon_Rainbow", 2, 45, 85 }, { "Balloon_Stripe", 1, 50, 90 } },
+			post = "LanePost", fence = "Fence", postScale = 1.0,
+			glow = {},
+			sparkle = { rate = 6, cols = { Color3.fromRGB(200, 230, 255), Color3.fromRGB(255, 255, 255) } },
+			look = { ClockTime = 14.0, Brightness = 2.3, Ambient = Color3.fromRGB(130, 146, 160), OutdoorAmbient = Color3.fromRGB(160, 176, 190),
+				Exposure = 0.12, Density = 0.4, AtmoColor = Color3.fromRGB(190, 236, 240), Decay = Color3.fromRGB(140, 210, 225), Haze = 2.0,
+				Tint = Color3.fromRGB(246, 252, 255), Sat = 0.12, Contrast = 0.02, Bright = 0.03, Bloom = 0.8, Rays = 0.04 },
+		},
 	},
 }
-
 local SS, RS = game:GetService("ServerStorage"), game:GetService("ReplicatedStorage")
 local C = CONFIG
 local function fresh(ms) local c = ms:Clone() c.Parent = ms.Parent local m = require(c) c:Destroy() return m end
 local K = fresh(SS.ArenaKit)
 local HW, FY = K.HW, K.FY
 local Areas = workspace[C.folder]
-local wallSide = C.wallSide
-local fieldSide = wallSide ~= 0 and -wallSide or nil
 local report = {}
 
 local function folder(parent, name, reset)
@@ -88,9 +160,13 @@ for _, A in ipairs(C.arenas) do
 	assert(lib, "prop pack missing: ServerStorage." .. A.pack .. " (import the GLB and run prep_props.lua)")
 	local z0, z1 = Z:GetAttribute("z0"), Z:GetAttribute("z1")
 	local ZR = { z0 + 16, z1 - 16 }
+	local canyon = Z:GetAttribute("Layout") == "canyon"           -- set by build_arenas.lua
+	local wallSide = canyon and 0 or (C.wallSide ~= 0 and C.wallSide or 1)
+	local fieldSide = wallSide ~= 0 and -wallSide or nil
 	local line = {}
 	local function src(n)
 		local p = K.findProp(lib, n)
+		if not p and A.postPack and SS:FindFirstChild(A.postPack) then p = K.findProp(SS[A.postPack], n) end
 		assert(p, "prop missing from " .. A.pack .. ": " .. n)
 		return p
 	end
@@ -167,7 +243,7 @@ for _, A in ipairs(C.arenas) do
 	-- lane furniture: posts on both lane edges, a fence along the open side
 	if C.steps.lane then
 		local LN = folder(Z, "Lane", true) local n, f = 0, 0
-		for zz = C.startZ + math.ceil((z0 + 20 - C.startZ) / C.postEvery) * C.postEvery, z1 - 20, C.postEvery do
+		for zz = C.startZ + math.ceil((z0 + 20 - C.startZ) / C.postEvery) * C.postEvery, A.post and z1 - 20 or -math.huge, C.postEvery do
 			for _, sd in ipairs({ 1, -1 }) do
 				local open = fieldSide and sd == fieldSide
 				local x = open and sd * (HW + 5) or sd * (HW - 3)
@@ -221,6 +297,27 @@ for _, A in ipairs(C.arenas) do
 	if C.steps.scatter then
 		local SC = K.scatterer(Z, { lib })
 		for _, q in ipairs(taken) do table.insert(SC.placed, { q[1], q[2], q[3] }) end
+		if A.laneTrees then                          -- trees on the lane floor along the cliffs (canyon screenshots)
+			local lt = A.laneTrees
+			local t = SC.scatter(folder(N, "LaneTrees"), lt[1], lt[2], ZR, FY - 1, FY + 1, lt[3], lt[4], lt[5], lt[6])
+			table.insert(line, "lane trees " .. t)
+		end
+		if A.lily then                               -- lily pads floating on the stream
+			local W = {}
+			for _, p in ipairs(Z.Ground:GetChildren()) do if p.Name == "Water" then table.insert(W, p) end end
+			local LP = folder(N, "Lily") local rng = Random.new(z0 + 5) local n = 0
+			for i = 1, (#W > 0 and A.lily[1] or 0) do
+				local w = W[rng:NextInteger(1, #W)]
+				local name = A.lily[2][rng:NextInteger(1, #A.lily[2])]
+				local p = src(name):Clone() p.Anchored = true p.CanCollide = false p.CanQuery = false p.CanTouch = false p.CastShadow = false
+				p.Color = Color3.new(1, 1, 1) p:SetAttribute("Prop", name) p.Name = name
+				local x = w.Position.X + rng:NextNumber(-w.Size.X / 2 + 2.5, w.Size.X / 2 - 2.5)
+				local z = w.Position.Z + rng:NextNumber(-w.Size.Z / 2, w.Size.Z / 2)
+				p.CFrame = CFrame.new(x, w.Position.Y + w.Size.Y / 2 + p.Size.Y / 2 - 0.4, z) * CFrame.Angles(0, math.rad(rng:NextNumber(0, 360)), 0)
+				p.Parent = LP n += 1
+			end
+			table.insert(line, "lily pads " .. n)
+		end
 		local fl = A.floor
 		local f = folder(N, "Floor")
 		local a = SC.scatter(f, fl[1] // 2, fl[2], ZR, FY - 1, FY + 1, fl[3], fl[4], fl[5], fl[6], -1)
@@ -287,6 +384,24 @@ for _, A in ipairs(C.arenas) do
 			end
 		end
 		table.insert(line, "sky " .. n)
+	end
+
+	-- far stepped mountains behind the plateaus (canyon screenshots): never closer than |x| 290
+	if C.steps.mountains and A.mountains then
+		local MT = folder(Z, "Mountains", true) local rng = Random.new(z0 * 3 + 1) local parts, k = 0, 0
+		local sides = canyon and { 1, -1 } or { wallSide }
+		for _, grp in ipairs(A.mountains) do
+			for _, sd in ipairs(sides) do
+				for i = 1, grp.n do
+					k += 1
+					local z = z0 + (z1 - z0) * (i - rng:NextNumber(0.25, 0.75)) / grp.n
+					parts += K.mountain(MT, { x = sd * rng:NextNumber(grp.x[1], grp.x[2]), z = z, r = rng:NextNumber(grp.r[1], grp.r[2]),
+						peak = rng:NextNumber(grp.peak[1], grp.peak[2]), y = grp.y or 18, seed = z0 + k * 7, bands = grp.bands,
+						cap = grp.cap, capFrom = grp.capFrom })
+				end
+			end
+		end
+		table.insert(line, "mountain parts " .. parts)
 	end
 
 	-- glow lights on a few props + floating particles over the lane

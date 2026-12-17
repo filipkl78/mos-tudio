@@ -6,8 +6,9 @@
 --   WALL side:  the two-tier stepped cliff of the canyon (T1 top y 16, T2 top y 28) with ragged "Drip" lips.
 --   OPEN side:  flat ground at lane level out to x = +-field.x (TerraceKit adds the rolling terraced hills on it),
 --               like the references where one side is a cliff and the other a field with windmills or candy.
---   opts.walls = {1} and opts.field = {side = -1, x = 300} gives the reference layout; opts.walls = {1, -1} and no field
---   gives the full canyon of the throw course.
+--   opts.walls = {1} and opts.field = {side = -1, x = 300} gives the farm / candy layout; opts.walls = {1, -1} and no
+--   field gives the full canyon (meadow / jungle references); opts.river = {cx = 44} lays a stream along a canyon floor;
+--   opts.startWall closes the start of the first arena. K.mountain builds far stepped mountains.
 -- Textures: every theme carries its own image ids (K.addTheme). K.SHADE (or the SHADE attribute on this ModuleScript)
 -- is the 56-stud shade overlay laid over cliffs.
 -- In Edit mode require() a CLONE (require caches the old module): local c=ms:Clone() c.Parent=ms.Parent local K=require(c) c:Destroy()
@@ -75,8 +76,29 @@ function K.segment(m, z0, z1, th, opts)
 	for _, s in ipairs(walls) do isWall[s] = true end
 	local xa, xb = K.extent(opts)
 
-	local fl = K.block(G, "Floor", xa, FY - 8, z0, xb, FY, z1, th.floorCol)
-	K.floorTex(fl, th, { N.Top }) K.natTex(fl, th.rim, { N.Left, N.Right }, true)
+	local river = opts.river                       -- {cx = 44}: a shallow stream on the +x side of a canyon floor
+	if river then
+		local fl = K.block(G, "Floor", xa, FY - 8, z0, HW - 28, FY, z1, th.floorCol) K.floorTex(fl, th, { N.Top }) K.natTex(fl, th.rim, { N.Left }, true)
+		local z, cx = z0, river.cx
+		while z < z1 do
+			local w = math.min(16, z1 - z)
+			if cx - 9 > HW - 28 + 0.5 then                -- floor strip between the main floor and the stream
+				local a = K.block(G, "FloorR", HW - 28, FY - 8, z, cx - 9, FY, z + w, th.floorCol) K.floorTex(a, th, { N.Top }) K.natTex(a, th.low, { N.Right })
+			end
+			local b = K.block(G, "FloorR", cx + 9, FY - 8, z, xb, FY, z + w, th.floorCol) K.floorTex(b, th, { N.Top })
+			K.natTex(b, th.low, { N.Left }) K.natTex(b, th.rim, { N.Right }, true)
+			local bed = K.block(G, "RiverBed", cx - 9, FY - 8, z, cx + 9, FY - 4, z + w, th.bedCol or Color3.fromRGB(104, 76, 50))
+			if th.bed then local t = Instance.new("Texture") t.Texture = th.bed t.Face = N.Top t.StudsPerTileU = 8 t.StudsPerTileV = 8 t.Parent = bed end
+			local wt = K.block(G, "Water", cx - 9, FY - 4, z, cx + 9, FY - 1.2, z + w, th.waterCol or Color3.fromRGB(56, 150, 200))
+			wt.Transparency = 0.25 wt.CanCollide = false wt.Reflectance = 0.08
+			z += w
+			cx = math.clamp(cx + rng:NextInteger(-1, 1) * 2, 42, 48)   -- the skill's 40 made a zero-width strip
+		end
+		river.cx = cx
+	else
+		local fl = K.block(G, "Floor", xa, FY - 8, z0, xb, FY, z1, th.floorCol)
+		K.floorTex(fl, th, { N.Top }) K.natTex(fl, th.rim, { N.Left, N.Right }, true)
+	end
 	local bd = K.block(G, "Body", xa, FY - 16, z0, xb, FY - 8, z1, th.lowCol) K.natTex(bd, th.low, { N.Left, N.Right, N.Bottom })
 	for i, s in ipairs({ { 6, -48, -40 }, { 14, -56, -48 }, { 28, -62, -56 } }) do
 		local u = K.block(G, "Under" .. i, xa + s[1], s[2], z0, xb - s[1], s[3], opts.endWall and z1 - s[1] or z1, th.lowCol)
@@ -122,6 +144,11 @@ function K.segment(m, z0, z1, th, opts)
 		end
 		task.wait()
 	end
+	if opts.startWall then                          -- close the start of the first arena (nothing behind it)
+		seg("Start1", xa, FY, z0, xb, 16, z0 + 16) seg("Start2", xa, 16, z0, xb, 28, z0 + 8)
+		drips("z", z0 + 16, 1, isWall[-1] and -HW - 4 or xa, isWall[1] and HW + 4 or xb, 16)
+		drips("z", z0 + 8, 1, isWall[-1] and -HW - 36 or xa, isWall[1] and HW + 36 or xb, 28)
+	end
 	if opts.endWall then
 		seg("End1", xa, FY, z1 - 16, xb, 16, z1) seg("End2", xa, 16, z1 - 8, xb, 28, z1)
 		drips("z", z1 - 16, -1, isWall[-1] and -HW - 4 or xa, isWall[1] and HW + 4 or xb, 16)
@@ -166,6 +193,61 @@ function K.openEnd(m, zEnd)
 			end
 		end
 	end
+end
+
+-- far scenery: a stepped noise mountain of studded slabs (greedy rectangles per level, like TerraceKit), for arenas
+-- whose references show mountains. Keep it far out (|x| >= 290) so it never crowds the lane.
+-- cfg = { x, z, r (radius), peak (height), y (base), seed, cell (4), step (4), bands = {Color3 low .. high}, cap = Color3,
+--         capFrom = 0.8 (share of the height where the cap starts), name = "Mountain" }
+function K.mountain(parent, cfg)
+	local C, ST = cfg.cell or 4, cfg.step or 4
+	local R, peak = cfg.r, cfg.peak
+	local NX = math.floor(R * 2 / C)
+	local H, maxL = {}, 0
+	local seed = cfg.seed or 1
+	for j = 0, NX - 1 do
+		H[j] = {}
+		for i = 0, NX - 1 do
+			local dx, dz = (i + 0.5) * C - R, (j + 0.5) * C - R
+			local d = math.sqrt(dx * dx + dz * dz) / R
+			local n = math.noise(dx / 31.7 + seed, dz / 31.7, seed * 0.37) * 0.45 + math.noise(dx / 11.3, dz / 11.3 + seed, seed * 1.7) * 0.2
+			local h = peak * math.max(0, 1 - d) ^ 1.25 * (0.85 + n)
+			local L = math.max(0, math.floor(h / ST))
+			H[j][i] = L
+			if L > maxL then maxL = L end
+		end
+	end
+	local m = Instance.new("Model") m.Name = cfg.name or "Mountain"
+	local bands, n = cfg.bands, 0
+	for L = 1, maxL do
+		local f = L / maxL
+		local col = (cfg.cap and f >= (cfg.capFrom or 0.8)) and cfg.cap or bands[math.clamp(math.ceil(f * #bands), 1, #bands)]
+		local used = {}
+		for j = 0, NX - 1 do used[j] = {} end
+		for j = 0, NX - 1 do
+			for i = 0, NX - 1 do
+				if H[j][i] >= L and not used[j][i] then
+					local w = 1
+					while i + w < NX and H[j][i + w] >= L and not used[j][i + w] do w += 1 end
+					local h, ok = 1, true
+					while ok and j + h < NX do
+						for ii = i, i + w - 1 do if H[j + h][ii] < L or used[j + h][ii] then ok = false break end end
+						if ok then h += 1 end
+					end
+					for jj = j, j + h - 1 do for ii = i, i + w - 1 do used[jj][ii] = true end end
+					local p = Instance.new("Part") p.Name = "Mountain" p.Anchored = true p.CanTouch = false p.CastShadow = true
+					p.Material = Enum.Material.SmoothPlastic p.Color = col
+					p.TopSurface = Enum.SurfaceType.Studs p.BottomSurface = Enum.SurfaceType.Smooth
+					p.Size = Vector3.new(w * C, ST, h * C)
+					p.CFrame = CFrame.new(cfg.x - R + (i + w / 2) * C, (cfg.y or 0) + (L - 0.5) * ST, cfg.z - R + (j + h / 2) * C)
+					p.Parent = m
+					n += 1
+				end
+			end
+		end
+	end
+	m.Parent = parent
+	return n
 end
 
 -- find a prop in a pack folder: a MeshPart named <n> (prep_props.lua layout) or <n>_Node.<MeshPart> (raw import)

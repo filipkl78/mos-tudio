@@ -1,29 +1,50 @@
 -- build_arenas.lua: run in Studio EDIT mode (MCP execute_luau / run_code, or the command bar). Builds the bare shape of
--- the Steal an Egg arenas, one after another along +Z, the way the roblox-biome-zones skill builds its zones:
+-- the Steal an Egg arenas (one per reference screenshot), one after another along +Z, the way the roblox-biome-zones
+-- skill builds its zones:
 --   1. registers each arena's theme (cliff, rim, floor tiles) from the texture ids stored on ServerStorage.LayeredFloorTex
 --   2. opens the previous arena's end wall (K.openEnd) and lays floor, the stepped cliff, the open field, underside and
 --      invisible bounds (K.segment)
---   3. adds plateau Tops on the cliff side (x 130..280, y 28)
+--   3. adds plateau Tops behind every cliff (x 130..280, y 28) with solid ground under them
 --   4. chops the floors into layered cells + world-space noise patches on the lane (LayeredFloor)
---   5. noise-terraces the cliff-side plateau and rolls gentle terraced hills over the open field (TerraceKit)
+--   5. noise-terraces the plateaus and rolls gentle terraced hills over an open field (TerraceKit); arenas without a
+--      terrace entry keep flat plateaus like the meadow and jungle screenshots
 -- Props, posts, fences, lines, sky, particles and lighting are dress_arenas.lua. Run this first, LOOK at it, then dress.
 -- Re-running rebuilds the listed arenas from scratch (each is destroyed first). CONFIG.only rebuilds just some of them.
 -- Needs in ServerStorage: ArenaKit, LayeredFloor, TerraceKit (ModuleScripts from luau/*.lua) and the Folder
 -- LayeredFloorTex with one attribute per texture (set_texture_ids.lua puts them there).
 local CONFIG = {
-	folder = "Arenas",              -- workspace folder holding one Model per arena
-	wallSide = 1,                   -- the stepped cliff is on +x and the open field on -x (the reference layout);
-	--                                 -1 swaps them, 0 = cliffs on both sides (the canyon of the throw course)
+	folder = "Arenas",              -- workspace Model holding one Model per arena
+	wallSide = 1,                   -- one-side arenas: the stepped cliff is on +x and the open field on -x (-1 swaps them)
 	fieldX = 300,                   -- the open field reaches x = -300
 	openBound = "lane",             -- invisible wall on the open side at the lane edge ("lane") or at the field edge ("field")
 	only = nil,                     -- e.g. { "CandyLand" } to rebuild just that arena
+	-- layout "canyon" = cliffs on both sides (screenshots 1-3), "oneSide" = cliff + open field (screenshots 4-6).
+	-- terrace = nil keeps the plateaus flat (the meadow and jungle screenshots); river = {cx = 44} lays a stream.
 	arenas = {
-		{
-			zone = "Meadow", key = "meadow", label = "Meadow", z0 = 62, z1 = 662, seed = 71,
-			floorCol = Color3.fromRGB(112, 212, 56),         -- floor / rim top colour (matches meadow_base)
-			lowCol = Color3.fromRGB(158, 108, 64),           -- cliff body colour (middle tone of the cliff palette)
+		{   -- screenshots 1-2: meadow canyon, flat grass plateaus, birches, sunflowers, mushrooms, mountains behind
+			zone = "Meadow", key = "meadow", label = "Meadow", z0 = 62, z1 = 582, seed = 71, layout = "canyon",
+			floorCol = Color3.fromRGB(112, 212, 56), lowCol = Color3.fromRGB(158, 108, 64),
 			tex = { low = "meadow_low", rim = "meadow_rim", base = "meadow_base", specks = "meadow_specks" },
-			patches = {                                      -- lane patches: first match wins; thr ~0.15 (lots) .. 0.45 (rare)
+			patches = {
+				{ tex = "meadow_lush", col = Color3.fromRGB(88, 184, 46), scale = 30, thr = 0.32, off = 19 },
+				{ tex = "meadow_clover", col = Color3.fromRGB(146, 224, 76), scale = 22, thr = 0.36, off = 57 },
+			},
+		},
+		{   -- screenshot 3: jungle canyon with a stream, clay cliffs, tall layered trees, snowy peaks far away
+			zone = "Jungle", key = "jungle", label = "Jungle", z0 = 582, z1 = 1122, seed = 79, layout = "canyon", river = { cx = 44 },
+			floorCol = Color3.fromRGB(72, 160, 42), lowCol = Color3.fromRGB(194, 112, 50),
+			bedCol = Color3.fromRGB(104, 76, 50), waterCol = Color3.fromRGB(70, 170, 220),
+			tex = { low = "jungle_low", rim = "jungle_rim", base = "jungle_base", specks = "jungle_specks", bed = "jungle_bed" },
+			patches = {
+				{ tex = "jungle_moss", col = Color3.fromRGB(54, 134, 32), scale = 28, thr = 0.30, off = 23 },
+				{ tex = "jungle_dirt", col = Color3.fromRGB(138, 92, 52), scale = 12, thr = 0.52, off = 61 },
+			},
+		},
+		{   -- screenshot 4: farmland, cliff with terraced plateau on one side, open field with windmills on the other
+			zone = "Farm", key = "farm", label = "Farm", z0 = 1122, z1 = 1702, seed = 87, layout = "oneSide",
+			floorCol = Color3.fromRGB(112, 212, 56), lowCol = Color3.fromRGB(158, 108, 64),
+			tex = { low = "meadow_low", rim = "meadow_rim", base = "meadow_base", specks = "meadow_specks" },
+			patches = {
 				{ tex = "meadow_lush", col = Color3.fromRGB(88, 184, 46), scale = 30, thr = 0.30, off = 19 },
 				{ tex = "meadow_clover", col = Color3.fromRGB(146, 224, 76), scale = 22, thr = 0.34, off = 57 },
 				{ tex = "meadow_path", col = Color3.fromRGB(212, 182, 120), scale = 16, thr = 0.50, off = 83 },
@@ -32,10 +53,9 @@ local CONFIG = {
 				maxL = 7, scale = 110, seed = 91 },
 			field = { maxL = 5, scale = 100, seed = 93, alt = "meadow_clover", altCol = Color3.fromRGB(146, 224, 76), altThr = 0.28 },
 		},
-		{
-			zone = "CandyLand", key = "candy", label = "Candy", z0 = 662, z1 = 1442, seed = 83,
-			floorCol = Color3.fromRGB(248, 164, 210),
-			lowCol = Color3.fromRGB(146, 92, 64),
+		{   -- screenshot 5: candy land, chocolate cliffs with icing, mint ground, pink lane
+			zone = "CandyLand", key = "candy", label = "Candy", z0 = 1702, z1 = 2322, seed = 83, layout = "oneSide",
+			floorCol = Color3.fromRGB(248, 164, 210), lowCol = Color3.fromRGB(146, 92, 64), topCol = Color3.fromRGB(148, 226, 208),
 			tex = { low = "candy_low", rim = "candy_rim", base = "candy_base", specks = "candy_specks",
 				field = "candy_mint_base", top = "candy_mint_base" },          -- mint ground on the field and plateaus
 			patches = {
@@ -46,6 +66,20 @@ local CONFIG = {
 				maxL = 7, scale = 105, seed = 97, base = "candy_mint_base" },
 			field = { maxL = 5, scale = 95, seed = 99, alt = "candy_pink", altCol = Color3.fromRGB(255, 186, 222), altThr = 0.22,
 				base = "candy_mint_base" },
+		},
+		{   -- screenshot 6: pastel candy, soft teal ground, lilac lane, blue-grey cliffs with lilac icing, teal haze
+			zone = "Pastel", key = "pastel", label = "Pastel", z0 = 2322, z1 = 2982, seed = 89, layout = "oneSide",
+			floorCol = Color3.fromRGB(236, 180, 226), lowCol = Color3.fromRGB(120, 138, 154), topCol = Color3.fromRGB(170, 228, 230),
+			tex = { low = "pastel_low", rim = "pastel_rim", base = "pastel_base", specks = "pastel_specks",
+				field = "pastel_teal_base", top = "pastel_teal_base" },
+			patches = {
+				{ tex = "pastel_white", col = Color3.fromRGB(248, 236, 248), scale = 26, thr = 0.28, off = 13 },
+				{ tex = "pastel_teal", col = Color3.fromRGB(166, 226, 228), scale = 22, thr = 0.34, off = 41 },
+			},
+			terrace = { col = Color3.fromRGB(170, 228, 230), alt = "pastel_lilac", altCol = Color3.fromRGB(214, 190, 240), altThr = 0.30,
+				maxL = 7, scale = 105, seed = 101, base = "pastel_teal_base" },
+			field = { maxL = 5, scale = 95, seed = 103, alt = "pastel_lilac", altCol = Color3.fromRGB(214, 190, 240), altThr = 0.28,
+				base = "pastel_teal_base" },
 		},
 	},
 }
@@ -76,8 +110,12 @@ local function wanted(name)
 	for _, n in ipairs(C.only) do if n == name then return true end end
 	return false
 end
-local walls = C.wallSide == 0 and { 1, -1 } or { C.wallSide }
-local field = C.wallSide ~= 0 and { side = -C.wallSide, x = C.fieldX, bound = C.openBound } or nil
+local function layout(A)                         -- per arena: which sides get a cliff, and the open field if any
+	local canyon = A.layout == "canyon" or (A.layout == nil and C.wallSide == 0)
+	if canyon then return { 1, -1 }, nil end
+	local ws = C.wallSide ~= 0 and C.wallSide or 1
+	return { ws }, { side = -ws, x = C.fieldX, bound = C.openBound }
+end
 
 local report = {}
 local prev = nil
@@ -85,26 +123,32 @@ for i, A in ipairs(C.arenas) do
 	if not wanted(A.zone) then
 		prev = Areas:FindFirstChild(A.zone)
 	else
+		local walls, field = layout(A)
 		local th = K.addTheme(A.key, { floor = img(A.tex.base), floorCol = A.floorCol, low = img(A.tex.low), rim = img(A.tex.rim),
-			lowCol = A.lowCol, name = A.label })
+			lowCol = A.lowCol, name = A.label, bed = A.tex.bed and img(A.tex.bed) or nil, bedCol = A.bedCol, waterCol = A.waterCol })
 		local old = Areas:FindFirstChild(A.zone) if old then old:Destroy() end
 		if prev then K.openEnd(prev, A.z0) end
 		local m = Instance.new("Model") m.Name = A.zone
 		m:SetAttribute("z0", A.z0) m:SetAttribute("z1", A.z1) m:SetAttribute("Label", A.label)
+		m:SetAttribute("Layout", field and "oneSide" or "canyon")
 		m.Parent = Areas
-		K.segment(m, A.z0, A.z1, th, { endWall = true, walls = walls, field = field })
+		K.segment(m, A.z0, A.z1, th, { endWall = true, startWall = (i == 1), walls = walls, field = field,
+			river = A.river and { cx = A.river.cx } or nil })
 
 		-- plateau tops behind every cliff
 		local SH = Instance.new("Folder") SH.Name = "Shelves" SH.Parent = m
 		local rng = Random.new(A.seed)
 		for _, sd in ipairs(walls) do
-			local p = Instance.new("Part") p.Name = "Top" p.Anchored = true p.Material = Enum.Material.SmoothPlastic p.Color = A.floorCol
+			local p = Instance.new("Part") p.Name = "Top" p.Anchored = true p.Material = Enum.Material.SmoothPlastic p.Color = A.topCol or A.floorCol
 			p.TopSurface = Enum.SurfaceType.Smooth p.BottomSurface = Enum.SurfaceType.Smooth
 			p.Size = Vector3.new(150, 8, A.z1 - A.z0) p.Position = Vector3.new(sd * 205, 24, (A.z0 + A.z1) / 2) p.Parent = SH
 			for _, f in ipairs({ Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Front, Enum.NormalId.Back }) do
 				local t = Instance.new("Texture") t.Texture = img(A.tex.rim) t.Face = f t.StudsPerTileU = 32 t.StudsPerTileV = 32
 				t.OffsetStudsU = rng:NextInteger(0, 31) t.Parent = p                   -- rim faces keep V = 0 so the lip stays on top
 			end
+			-- solid ground under the plateau, so its ends never show a floating slab (arena joins, start, end)
+			local body = K.block(SH, "Shelf", sd > 0 and 130 or -280, K.FY - 8, A.z0, sd > 0 and 280 or -130, 20, A.z1, A.lowCol)
+			K.natTex(body, img(A.tex.low), { Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Front, Enum.NormalId.Back })
 		end
 
 		-- layered floors: lane base, field base, plateau base
@@ -117,14 +161,17 @@ for i, A in ipairs(C.arenas) do
 
 		-- terraces: cliff-side plateau, then the open field (gentle, flat strip by the lane)
 		local tc = A.terrace
-		local n = T.build(m, { sides = walls, xa = 94, xb = 278, z0 = A.z0 + 8, z1 = A.z1 - 8, y = 28, seed = tc.seed, step = 3, cell = 4,
-			maxL = tc.maxL, rampStart = 94, scale = tc.scale, base = img(tc.base or A.tex.base), specks = img(A.tex.specks),
-			side = img(A.tex.rim), col = tc.col, alt = tc.alt and img(tc.alt) or nil, altCol = tc.altCol, altThr = tc.altThr })
-		if field then
+		local n = 0
+		if tc then
+			n = T.build(m, { sides = walls, xa = 94, xb = 278, z0 = A.z0 + 8, z1 = A.z1 - 8, y = 28, seed = tc.seed, step = 3, cell = 4,
+				maxL = tc.maxL, rampStart = 94, scale = tc.scale, base = img(tc.base or A.tex.base), specks = img(A.tex.specks),
+				side = img(A.tex.rim), col = tc.col, alt = tc.alt and img(tc.alt) or nil, altCol = tc.altCol, altThr = tc.altThr })
+		end
+		if field and A.field then
 			local fc = A.field
 			n += T.build(m, { sides = { field.side }, append = true, xa = K.HW + 6, xb = C.fieldX - 4, z0 = A.z0 + 8, z1 = A.z1 - 8,
 				y = K.FY, seed = fc.seed, step = 3, cell = 4, maxL = fc.maxL, rampStart = K.HW + 34, scale = fc.scale,
-				base = img(fc.base or A.tex.base), specks = img(A.tex.specks), side = img(A.tex.rim), col = fc.base and tc.col or A.floorCol,
+				base = img(fc.base or A.tex.base), specks = img(A.tex.specks), side = img(A.tex.rim), col = A.topCol or A.floorCol,
 				alt = fc.alt and img(fc.alt) or nil, altCol = fc.altCol, altThr = fc.altThr })
 		end
 

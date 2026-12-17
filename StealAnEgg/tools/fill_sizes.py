@@ -4,7 +4,8 @@
 import json, os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-PACKS = [("MeadowAssets", "props/meadow_assets_stats.json"), ("CandyAssets", "props/candy_assets_stats.json")]
+PACKS = [("MeadowAssets", "props/meadow_assets_stats.json"), ("CandyAssets", "props/candy_assets_stats.json"),
+         ("JungleAssets", "props/jungle_assets_stats.json")]
 rows = []
 for folder, path in PACKS:
     st = json.load(open(os.path.join(ROOT, path)))

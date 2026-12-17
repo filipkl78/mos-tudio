@@ -365,7 +365,8 @@ run("luau/set_texture_ids.lua", function(s)
 end)
 for name in pairs(SS.LayeredFloorTex:GetAttributes()) do SS.LayeredFloorTex:SetAttribute(name, "rbxassetid://tex/" .. name) end
 -- 3. a fake 3D import (nested <Prop>_Node models, wrong unit scale) that prep_props.lua must flatten and resize
-for _, pk in ipairs({ { "Meadow_Assets", "props/meadow_assets_stats.json" }, { "Candy_Assets", "props/candy_assets_stats.json" } }) do
+for _, pk in ipairs({ { "Meadow_Assets", "props/meadow_assets_stats.json" }, { "Candy_Assets", "props/candy_assets_stats.json" },
+	{ "Jungle_Assets", "props/jungle_assets_stats.json" } }) do
 	local st = serde.decode("json", read(pk[2]))
 	local m = Instance.new("Model") m.Name = pk[1] m.Parent = workspace
 	for name, v in pairs(st) do
@@ -384,9 +385,11 @@ end or nil)
 run("luau/dress_arenas.lua", MODE == "map" and function(s)
 	-- the map file builds every prop from Parts, so it gets fewer of them than the MeshPart version in Studio
 	local function rep(a, b) s = s:gsub(a:gsub("%p", "%%%0"), (b:gsub("%%", "%%%%"))) end
-	rep("per100 = 95", "per100 = 22")
-	rep("floor = { 46,", "floor = { 28,") rep("floor = { 50,", "floor = { 28,") rep("ledge = { 70,", "ledge = { 34,")
-	rep('{ "Cloud", 6,', '{ "Cloud", 4,') rep('{ "Cloud_Big", 4,', '{ "Cloud_Big", 3,')
+	rep("per100 = 95", "per100 = 22") rep("per100 = 80", "per100 = 20")
+	for _, n in ipairs({ 34, 30, 46, 50 }) do rep("floor = { " .. n .. ",", "floor = { 26,") end
+	rep("ledge = { 70,", "ledge = { 32,") rep("ledge = { 60,", "ledge = { 30,")
+	rep('{ "Cloud", 6,', '{ "Cloud", 4,') rep('{ "Cloud_Big", 4,', '{ "Cloud_Big", 3,') rep('{ "Cloud", 8,', '{ "Cloud", 5,')
+	rep('{ "Cloud_Big", 5,', '{ "Cloud_Big", 3,')
 	rep('{ "CandyCane_Big", 3,', '{ "CandyCane_Big", 2,') rep('{ "Cupcake_Big", 3,', '{ "Cupcake_Big", 2,') rep('{ "Donut_Big", 2,', '{ "Donut_Big", 1,')
 	rep('"SwirlTree", "SwirlTree_Big",', '"SwirlTree",') rep('"IceCream", "IceCream_Double",', '"IceCream",')
 	return s
@@ -415,17 +418,22 @@ if MODE == "map" then
 	local Font = roblox.Font
 	local HW, FY = 60, -24
 	local BOX = { Meadow_Assets = serde.decode("json", read("props/meadow_boxes.json")),
-		Candy_Assets = serde.decode("json", read("props/candy_boxes.json")) }
+		Candy_Assets = serde.decode("json", read("props/candy_boxes.json")), Jungle_Assets = serde.decode("json", read("props/jungle_boxes.json")) }
 	-- far LOD: trees and big bushes out on the field / plateau (|x| >= FAR_X) are built from 2-stud voxels
 	local FAR = { Meadow_Assets = serde.decode("json", read("props/meadow_boxes_far.json")),
-		Candy_Assets = serde.decode("json", read("props/candy_boxes_far.json")) }
+		Candy_Assets = serde.decode("json", read("props/candy_boxes_far.json")), Jungle_Assets = serde.decode("json", read("props/jungle_boxes_far.json")) }
 	local FAR_X = 165
 	local rgb = Color3.fromRGB
+	local MEADOW = { lane = { rgb(122, 218, 62), rgb(104, 200, 50) }, field = rgb(112, 208, 56), top = rgb(108, 204, 54),
+		cliff = { rgb(142, 96, 56), rgb(156, 106, 62), rgb(170, 118, 72), rgb(150, 102, 60) } }
 	local PAL = {
-		Meadow = { lane = { rgb(122, 218, 62), rgb(104, 200, 50) }, field = rgb(112, 208, 56), top = rgb(108, 204, 54),
-			cliff = { rgb(142, 96, 56), rgb(156, 106, 62), rgb(170, 118, 72), rgb(150, 102, 60) } },
+		Meadow = MEADOW, Farm = MEADOW,
+		Jungle = { lane = { rgb(84, 174, 50), rgb(68, 154, 38) }, field = rgb(72, 160, 42), top = rgb(70, 158, 40),
+			cliff = { rgb(186, 106, 48), rgb(200, 118, 54), rgb(214, 132, 62), rgb(176, 100, 46) } },
 		CandyLand = { lane = { rgb(252, 176, 218), rgb(242, 156, 204) }, field = rgb(150, 226, 208), top = rgb(150, 226, 208),
 			cliff = { rgb(130, 78, 54), rgb(144, 90, 62), rgb(158, 102, 72), rgb(138, 84, 58) } },
+		Pastel = { lane = { rgb(244, 194, 234), rgb(232, 174, 222) }, field = rgb(170, 228, 230), top = rgb(170, 228, 230),
+			cliff = { rgb(110, 128, 144), rgb(122, 140, 156), rgb(134, 152, 168), rgb(116, 134, 150) } },
 	}
 	local rng = Random.new(20261217)
 	local nParts = 0
@@ -472,6 +480,12 @@ if MODE == "map" then
 			if n == "FloorCell" then
 				local lane = math.abs(x) < HW
 				part(parent, n, sz, cf, lane and P.lane[2] or P.field, true, false)
+			elseif n == "FloorR" then
+				part(parent, n, sz, cf, P.lane[2], true, false)
+			elseif n == "Mountain" or n == "RiverBed" then
+				local p = part(parent, n, sz, cf, o.Color, true, false) p.CanTouch = false
+			elseif n == "Shelf" then
+				part(parent, n, sz, cf, P.cliff[2], true, true)
 			elseif n == "TopCell" then
 				part(parent, n, sz, cf, P.top, true, false)
 			elseif n:match("_Rim$") then
@@ -479,7 +493,7 @@ if MODE == "map" then
 				part(parent, n, Vector3.new(sz.X, 1, sz.Z), CFrame.new(cf.Position.X, top - 0.5, cf.Position.Z), P.top, true, false)
 				part(parent, n:gsub("_Rim$", "_Lip"), Vector3.new(sz.X, sz.Y - 1, sz.Z), CFrame.new(cf.Position.X, top - 1 - (sz.Y - 1) / 2, cf.Position.Z),
 					P.cliff[rng:NextInteger(1, #P.cliff)], false, true)
-			elseif n:match("^T%d_") or n:match("^End%d_") then
+			elseif n:match("^T%d_") or n:match("^End%d_") or n:match("^Start%d_") then
 				part(parent, n, sz, cf, P.cliff[rng:NextInteger(1, #P.cliff)], true, true)
 			elseif n == "Body" or n:match("^Under") then
 				part(parent, n, sz, cf, P.cliff[2], false, true)
@@ -527,13 +541,14 @@ if MODE == "map" then
 		-- lane checker: light 8x8 tiles over the darker lane floor, under the noise patches
 		local P = PAL[z.Name]
 		local CK = RI.new("Folder") CK.Name = "Checker"
+		local hasRiver = z.Ground:FindFirstChild("RiverBed") ~= nil       -- no tiles over the stream side (x > 28)
 		local z0, z1 = z:GetAttribute("z0"), z:GetAttribute("z1")
 		local j = 0
 		local zz = z0
 		while zz < z1 - 0.01 do
 			local d = math.min(8, z1 - zz)
 			for i = 0, (HW * 2) / 8 - 1 do
-				if (i + math.floor((zz - 62) / 8)) % 2 == 0 then
+				if (i + math.floor((zz - 62) / 8)) % 2 == 0 and not (hasRiver and -HW + 8 * (i + 1) > 28) then
 					local t = part(CK, "Tile", Vector3.new(8, 0.1, d), CFrame.new(-HW + 4 + i * 8, FY + 0.05, zz + d / 2), P.lane[1], true, false)
 					t.CanCollide = false t.CanQuery = false t.CanTouch = false
 				end
@@ -573,6 +588,10 @@ if MODE == "map" then
 	fs.writeDir(OUT)
 	fs.writeFile(OUT .. "/StealAnEgg_Arenas.rbxl", roblox.serializePlace(game))
 	fs.writeFile(OUT .. "/StealAnEgg_Arenas.rbxm", roblox.serializeModel({ arenas }))
+	fs.writeDir(OUT .. "/arenas")
+	for _, m in ipairs(arenas:GetChildren()) do                   -- one model file per arena, to insert just the ones you want
+		fs.writeFile(OUT .. "/arenas/" .. m.Name .. ".rbxm", roblox.serializeModel({ m }))
+	end
 	local per = {}
 	for _, m in ipairs(arenas:GetChildren()) do
 		local c = 0

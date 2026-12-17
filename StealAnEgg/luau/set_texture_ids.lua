@@ -8,6 +8,9 @@ local IDS = {
 	meadow_lush = 0, meadow_clover = 0, meadow_path = 0,
 	candy_low = 0, candy_rim = 0, candy_base = 0, candy_specks = 0, candy_mint_base = 0,
 	candy_mint = 0, candy_cream = 0, candy_pink = 0,
+	jungle_low = 0, jungle_rim = 0, jungle_base = 0, jungle_specks = 0, jungle_moss = 0, jungle_dirt = 0, jungle_bed = 0,
+	pastel_low = 0, pastel_rim = 0, pastel_base = 0, pastel_specks = 0, pastel_teal_base = 0,
+	pastel_white = 0, pastel_teal = 0, pastel_lilac = 0,
 }
 
 local SS = game:GetService("ServerStorage")

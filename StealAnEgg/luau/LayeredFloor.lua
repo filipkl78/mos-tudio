@@ -6,7 +6,7 @@
 --                   lane cells get `base`, open-field cells `fieldBase`, plateau tops and wall rims `topBase`
 --                   (both default to `base`); Drips keep the lane base.
 --   M.patches(zone) world-space math.noise patch parts (0.2 thick, 4-stud greedy rectangles, no-checker tiles) over the
---                   lane x -hw..hw, for big organic variation.
+--                   lane x -hw..hw, for big organic variation; never over a stream (RiverBed).
 -- Reads image ids from attributes on ServerStorage.LayeredFloorTex (a Folder), named in the arena's CFG entry:
 --   M.CFG.Meadow = { base="meadow_base", specks="meadow_specks", seed=71, fieldBase=nil, topBase=nil, hw=60, fy=-24,
 --     patches = { {tex="meadow_lush", col=Color3.fromRGB(88,184,46), scale=26, thr=0.38, off=19}, ... } }
@@ -122,6 +122,9 @@ function M.floors(zoneName)
 		end
 	end
 	local swapped = 0
+	for _, p in ipairs(G:GetChildren()) do                 -- floor strips beside a stream
+		if p.Name == "FloorR" then swapTop(p, cfg.base, cfg.specks, rng) swapped += 1 end
+	end
 	for i, p in ipairs(A.Walls:GetDescendants()) do
 		if p:IsA("BasePart") and p.Name:find("Rim") then swapTop(p, topBase, cfg.specks, rng) swapped += 1
 		elseif p:IsA("BasePart") and p.Name == "Drip" then swapTop(p, cfg.base, nil, rng) swapped += 1 end
@@ -138,8 +141,22 @@ function M.patches(zoneName)
 	local hw, fy = cfg.hw or 60, cfg.fy or -24
 	local old = G:FindFirstChild("Patches") if old then old:Destroy() end
 	local z0, z1 = 1e9, -1e9
-	for _, c in ipairs(G.FloorCells:GetChildren()) do
+	local cells = G:FindFirstChild("FloorCells")
+	for _, c in ipairs(cells and cells:GetChildren() or {}) do
 		z0 = math.min(z0, c.Position.Z - c.Size.Z / 2) z1 = math.max(z1, c.Position.Z + c.Size.Z / 2)
+	end
+	for _, c in ipairs(G:GetChildren()) do                 -- floor strips beside a stream count too
+		if c.Name == "FloorR" then z0 = math.min(z0, c.Position.Z - c.Size.Z / 2) z1 = math.max(z1, c.Position.Z + c.Size.Z / 2) end
+	end
+	local river = {}                                       -- stream extent per 4-stud row (no patches over the water)
+	for _, p in ipairs(G:GetChildren()) do
+		if p.Name == "RiverBed" then
+			local a, b = p.Position.X - p.Size.X / 2 - 4, p.Position.X + p.Size.X / 2 + 4
+			for z = math.floor((p.Position.Z - p.Size.Z / 2 - z0) / 4) - 1, math.ceil((p.Position.Z + p.Size.Z / 2 - z0) / 4) + 1 do
+				local r = river[z]
+				if r then r[1] = math.min(r[1], a) r[2] = math.max(r[2], b) else river[z] = { a, b } end
+			end
+		end
 	end
 	local X0, NX, NZ = -hw, math.floor(hw * 2 / 4), math.floor((z1 - z0) / 4)
 	local grid = {}
@@ -150,7 +167,8 @@ function M.patches(zoneName)
 		for i = 0, NX - 1 do
 			local wx = X0 + i * 4 + 2
 			local v = 0
-			for k, pc in ipairs(cfg.patches) do
+			local r = river[j]
+			for k, pc in ipairs((r and wx > r[1] and wx < r[2]) and {} or cfg.patches) do
 				local s = pc.scale
 				local n = math.noise(wx / s, wz / s, seed + pc.off) + 0.45 * math.noise(wx / (s * 0.4), wz / (s * 0.4), seed + pc.off + 9.1)
 					+ 0.2 * math.noise(wx / (s * 0.15), wz / (s * 0.15), seed + pc.off + 3.3)

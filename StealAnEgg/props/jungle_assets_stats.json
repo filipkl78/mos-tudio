@@ -1,0 +1,162 @@
+{
+ "JungleTree": {
+  "tris": 1448,
+  "size": [
+   10.0,
+   10.0,
+   21.0
+  ]
+ },
+ "JungleTree_Tall": {
+  "tris": 1904,
+  "size": [
+   12.0,
+   12.0,
+   29.0
+  ]
+ },
+ "JungleTree_Small": {
+  "tris": 896,
+  "size": [
+   8.0,
+   8.0,
+   14.0
+  ]
+ },
+ "JungleTree_Wide": {
+  "tris": 1760,
+  "size": [
+   14.0,
+   13.0,
+   18.0
+  ]
+ },
+ "Fern": {
+  "tris": 196,
+  "size": [
+   7.0,
+   7.0,
+   2.0
+  ]
+ },
+ "Fern_B": {
+  "tris": 204,
+  "size": [
+   7.0,
+   7.0,
+   2.0
+  ]
+ },
+ "JungleBush": {
+  "tris": 152,
+  "size": [
+   5.0,
+   4.0,
+   3.0
+  ]
+ },
+ "JungleBush_Big": {
+  "tris": 360,
+  "size": [
+   8.0,
+   6.0,
+   4.0
+  ]
+ },
+ "FlowerBed": {
+  "tris": 288,
+  "size": [
+   7.0,
+   7.0,
+   3.0
+  ]
+ },
+ "LilyPad": {
+  "tris": 104,
+  "size": [
+   5.0,
+   5.0,
+   2.0
+  ]
+ },
+ "LilyPad_B": {
+  "tris": 104,
+  "size": [
+   5.0,
+   5.0,
+   2.0
+  ]
+ },
+ "Mushroom": {
+  "tris": 236,
+  "size": [
+   5.0,
+   5.0,
+   5.0
+  ]
+ },
+ "Mushroom_Big": {
+  "tris": 692,
+  "size": [
+   11.0,
+   11.0,
+   8.0
+  ]
+ },
+ "MossRock": {
+  "tris": 172,
+  "size": [
+   5.0,
+   4.0,
+   4.0
+  ]
+ },
+ "MossRock_Big": {
+  "tris": 476,
+  "size": [
+   10.0,
+   6.0,
+   6.0
+  ]
+ },
+ "Cherry": {
+  "tris": 540,
+  "size": [
+   7.0,
+   7.0,
+   11.0
+  ]
+ },
+ "Cherry_Big": {
+  "tris": 1004,
+  "size": [
+   10.0,
+   10.0,
+   15.0
+  ]
+ },
+ "GiantTree": {
+  "tris": 6900,
+  "size": [
+   23.0,
+   23.0,
+   33.0
+  ]
+ },
+ "Cloud": {
+  "tris": 776,
+  "size": [
+   32.0,
+   16.0,
+   10.0
+  ]
+ },
+ "Cloud_Big": {
+  "tris": 1364,
+  "size": [
+   42.0,
+   22.0,
+   14.0
+  ]
+ }
+}
