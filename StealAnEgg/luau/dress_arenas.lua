@@ -1,0 +1,453 @@
+-- dress_arenas.lua: run in Studio EDIT mode AFTER build_arenas.lua and after the prop packs are in ServerStorage
+-- (prep_props.lua puts them there: ServerStorage.MeadowAssets / CandyAssets with one MeshPart per prop name).
+-- Does, per arena (each step can be switched off in CONFIG.steps):
+--   landmarks on the plateau and the open field (never over the lane), kept apart
+--   noise-clustered groves on the terraces and the field (dense clumps + clearings, not an even sprinkle)
+--   small props on the lane floor and the cliff ledge (ArenaKit scatterer: flat-top check, no overlap)
+--   lane posts every 100 studs on both lane edges, a fence along the open side
+--   lines across the lane every 50 studs with distance tags, a coloured zone line where each arena starts, a start line
+--   clouds and hot-air balloons over the sides, floating particles
+--   ReplicatedStorage.ArenaZones (arena list + lighting looks) and the ArenaLighting LocalScript that blends them
+-- Re-running replaces what it made (Nature, Landmarks, Lane, Sky, Sparkles folders of each arena).
+local CONFIG = {
+	folder = "Arenas",
+	wallSide = 1, fieldX = 300,                      -- same as build_arenas.lua
+	lineEvery = 50, lineLabels = true, postEvery = 100,
+	startZ = 62,                                     -- distances on the tags count from here (the first arena's start)
+	steps = { landmarks = true, groves = true, scatter = true, lane = true, lines = true, sky = true, sparkles = true, lighting = true },
+	editLook = true,                                 -- also show the first arena's look in Edit mode (the place's own
+	--                                                  lighting is saved once in Lighting.ArenaBaseLook and used outside)
+	arenas = {
+		{
+			zone = "Meadow", pack = "MeadowAssets", label = "MEADOW",
+			c1 = Color3.fromRGB(120, 230, 70), c2 = Color3.fromRGB(40, 170, 60),     -- zone colours (zone line, HUD)
+			-- {count, |x| range, props, scale min, scale max, gap}
+			floor = { 46, { 6, 55 }, { "Grass", "Flowers", "Tulips", "Grass", "Flowers", "Mushroom" }, 1.0, 1.4, 1.3 },
+			ledge = { 70, { 62, 86 }, { "Grass", "Bush", "Flowers", "Mushroom", "Sunflower", "Tulips", "Oak_Small", "Rock", "Bush_Light" }, 1.0, 1.4, 0.9 },
+			groves = { per100 = 95, noise = 60, seed = 1401,
+				trees = { "Oak", "Oak_Big", "Oak_Deep", "Birch", "Birch_Tall", "Pine", "Pine_Big", "Blossom", "Blossom_Lilac", "Oak" },
+				under = { "Bush", "Bush_Big", "Bush_Light", "Flowers", "Tulips", "Grass", "Sunflower", "Sunflower_Tall", "Mushroom",
+					"Mushroom_Big", "Rock", "Rock_Big", "HayBale", "Pumpkin" },
+				treeScale = { 1.0, 1.5 }, underScale = { 0.9, 1.4 } },
+			-- {prop, count, scale, side ("field" | "cliff" | nil = alternate)}
+			landmarks = { { "Windmill", 3, 1.3, "field" }, { "Cottage_Red", 2, 1.15 }, { "Cottage_Blue", 2, 1.15 }, { "Well", 2, 1.1, "field" },
+				{ "Barrel", 4, 1.2 } },
+			sky = { { "Cloud", 6, 85, 140 }, { "Cloud_Big", 4, 95, 150 }, { "Balloon_Rainbow", 2, 45, 85 }, { "Balloon_Red", 2, 50, 90 } },
+			post = "LanePost", fence = "Fence", postScale = 1.0,
+			glow = {},                                 -- prop name -> PointLight colour
+			sparkle = { rate = 3, cols = { Color3.fromRGB(255, 255, 210), Color3.fromRGB(255, 255, 255) } },
+			look = { ClockTime = 13.6, Brightness = 2.6, Ambient = Color3.fromRGB(128, 128, 138), OutdoorAmbient = Color3.fromRGB(150, 150, 160),
+				Exposure = 0.1, Density = 0.26, AtmoColor = Color3.fromRGB(199, 226, 255), Decay = Color3.fromRGB(110, 165, 225), Haze = 0.9,
+				Tint = Color3.fromRGB(255, 253, 246), Sat = 0.18, Contrast = 0.04, Bright = 0.02, Bloom = 0.6, Rays = 0.05 },
+		},
+		{
+			zone = "CandyLand", pack = "CandyAssets", label = "CANDY LAND",
+			c1 = Color3.fromRGB(255, 150, 210), c2 = Color3.fromRGB(120, 220, 200),
+			floor = { 50, { 6, 55 }, { "Sprinkles", "Sweets", "Gumdrops", "Sprinkles", "Donut", "Sweets" }, 1.0, 1.3, 1.3 },
+			ledge = { 70, { 62, 86 }, { "Gumdrops", "Sweets", "Cupcake", "Lollipop_Mint", "CottonTree_Mint", "RockCandy", "Donut", "Sprinkles" }, 1.0, 1.4, 0.9 },
+			groves = { per100 = 95, noise = 60, seed = 2402,
+				trees = { "CottonTree_Pink", "CottonTree_Blue", "CottonTree_Purple", "SwirlTree", "SwirlTree_Big", "Lollipop", "Lollipop_Blue",
+					"Lollipop_Rainbow", "CandyCane", "CottonTree_Pink" },
+				under = { "Gumdrops", "Sweets", "Sprinkles", "Cupcake", "Cupcake_Pink", "Donut", "Donut_Choco", "IceCream", "IceCream_Double",
+					"RockCandy", "RockCandy_Big", "Lollipop_Mint", "CottonTree_Mint" },
+				treeScale = { 1.0, 1.5 }, underScale = { 0.9, 1.35 } },
+			landmarks = { { "Lollipop_Giant", 2, 1.2 }, { "IceCream_Tower", 1, 1.0, "field" }, { "Cake", 2, 1.2 }, { "GingerHouse", 3, 1.2 },
+				{ "Donut_Stand", 2, 1.1, "field" }, { "CandyCane_Big", 3, 1.0 }, { "Cupcake_Big", 3, 1.3 }, { "Donut_Big", 2, 1.2 } },
+			sky = { { "Cloud", 6, 85, 140 }, { "Cloud_Big", 4, 95, 150 }, { "Balloon_Stripe", 2, 45, 85 }, { "Balloon_Rainbow", 2, 50, 90 } },
+			post = "LanePost", fence = "Fence", postScale = 1.0,
+			glow = {},
+			sparkle = { rate = 6, cols = { Color3.fromRGB(255, 190, 230), Color3.fromRGB(255, 255, 255) } },
+			look = { ClockTime = 14.2, Brightness = 2.4, Ambient = Color3.fromRGB(150, 122, 150), OutdoorAmbient = Color3.fromRGB(172, 150, 176),
+				Exposure = 0.12, Density = 0.32, AtmoColor = Color3.fromRGB(255, 206, 232), Decay = Color3.fromRGB(255, 160, 205), Haze = 1.5,
+				Tint = Color3.fromRGB(255, 244, 250), Sat = 0.22, Contrast = 0.03, Bright = 0.03, Bloom = 0.8, Rays = 0.06 },
+		},
+	},
+}
+
+local SS, RS = game:GetService("ServerStorage"), game:GetService("ReplicatedStorage")
+local C = CONFIG
+local function fresh(ms) local c = ms:Clone() c.Parent = ms.Parent local m = require(c) c:Destroy() return m end
+local K = fresh(SS.ArenaKit)
+local HW, FY = K.HW, K.FY
+local Areas = workspace[C.folder]
+local wallSide = C.wallSide
+local fieldSide = wallSide ~= 0 and -wallSide or nil
+local report = {}
+
+local function folder(parent, name, reset)
+	local f = parent:FindFirstChild(name)
+	if f and reset then f:Destroy() f = nil end
+	if not f then f = Instance.new("Folder") f.Name = name f.Parent = parent end
+	return f
+end
+
+for _, A in ipairs(C.arenas) do
+	local Z = Areas:FindFirstChild(A.zone)
+	assert(Z, "arena not built yet: " .. A.zone .. " (run build_arenas.lua)")
+	local lib = SS:FindFirstChild(A.pack)
+	assert(lib, "prop pack missing: ServerStorage." .. A.pack .. " (import the GLB and run prep_props.lua)")
+	local z0, z1 = Z:GetAttribute("z0"), Z:GetAttribute("z1")
+	local ZR = { z0 + 16, z1 - 16 }
+	local line = {}
+	local function src(n)
+		local p = K.findProp(lib, n)
+		assert(p, "prop missing from " .. A.pack .. ": " .. n)
+		return p
+	end
+	-- side ranges (|x|): plateau / terraces behind the cliff, the open field past the fence
+	local ranges = {}
+	if wallSide == 0 then ranges = { { 1, 100, 276 }, { -1, 100, 276 } }
+	else ranges = { { wallSide, 100, 276 }, { fieldSide, HW + 14, C.fieldX - 6 } } end
+	local function sideRange(kind)
+		if wallSide == 0 then return ranges[math.random(1, 2)] end
+		if kind == "field" then return ranges[2] elseif kind == "cliff" then return ranges[1] end
+		return nil
+	end
+
+	-- one ray down onto the arena's ground (terraces, plateau tops, floor cells), lowest of 5 samples under a footprint
+	local rp = RaycastParams.new() rp.FilterType = Enum.RaycastFilterType.Include
+	rp.FilterDescendantsInstances = { Z:FindFirstChild("Terraces"), Z:FindFirstChild("Shelves"), Z:FindFirstChild("Ground") }
+	local function groundY(x, z, rad)
+		local best
+		for _, o in ipairs({ { 0, 0 }, { rad, rad }, { -rad, rad }, { rad, -rad }, { -rad, -rad } }) do
+			local r = workspace:Raycast(Vector3.new(x + o[1], 400, z + o[2]), Vector3.new(0, -500, 0), rp)
+			if r then best = best and math.min(best, r.Position.Y) or r.Position.Y end
+			if rad == 0 then break end
+		end
+		return best
+	end
+	local taken = {}                                   -- {x, z, r}: landmarks and lane furniture keep groves off them
+	local function free(x, z, r)
+		for _, q in ipairs(taken) do local dx, dz = q[1] - x, q[2] - z if dx * dx + dz * dz < (q[3] + r) ^ 2 then return false end end
+		return true
+	end
+	local function place(parent, name, x, z, s, yaw, rad, sink)
+		local base = src(name)
+		local y = groundY(x, z, rad or 0)
+		if not y then return nil end
+		local p = base:Clone() p.Anchored = true p.CanCollide = false p.CanTouch = false p.CanQuery = false
+		p.Color = Color3.new(1, 1, 1) p.Size = p.Size * s p:SetAttribute("Prop", name) p.Name = name
+		if p.Size.Magnitude < 5 then p.CastShadow = false end
+		p.CFrame = CFrame.new(x, y + p.Size.Y / 2 - (sink or 0.2), z) * CFrame.Angles(0, math.rad(yaw or 0), 0)
+		p.Parent = parent
+		return p
+	end
+
+	-- landmarks first, spread along the arena, on the plateau or the open field, never over the lane (|x| > 100)
+	if C.steps.landmarks then
+		local L = folder(Z, "Landmarks", true) local rng = Random.new(7 + z0) local n, k = 0, 0
+		for _, lm in ipairs(A.landmarks) do
+			local name, count, s, pref = lm[1], lm[2], lm[3] or 1, lm[4]
+			local v = src(name).Size * s
+			local r = math.max(v.X, v.Z) * 0.5
+			for i = 1, count do
+				k += 1
+				local rg = sideRange(pref) or ranges[(k % #ranges) + 1]
+				for _try = 1, 30 do
+					local z = z0 + (z1 - z0) * (i - 0.5) / count + rng:NextNumber(-60, 60)
+					z = math.clamp(z, z0 + 20 + r, z1 - 20 - r)
+					local ax = rng:NextNumber(math.max(rg[2], 104) + r, rg[3] - r)
+					local x = rg[1] * ax
+					if free(x, z, r + 3) then
+						local yaw = (rg[1] > 0 and 270 or 90) + rng:NextInteger(-1, 1) * 15
+						local p = place(L, name, x, z, s, yaw, r * 0.6, 0.6)
+						if p then
+							p.CanCollide = true p.CanQuery = true
+							table.insert(taken, { x, z, r + 2 })
+							n += 1
+							break
+						end
+					end
+				end
+			end
+		end
+		table.insert(line, "landmarks " .. n)
+	end
+
+	-- lane furniture: posts on both lane edges, a fence along the open side
+	if C.steps.lane then
+		local LN = folder(Z, "Lane", true) local n, f = 0, 0
+		for zz = C.startZ + math.ceil((z0 + 20 - C.startZ) / C.postEvery) * C.postEvery, z1 - 20, C.postEvery do
+			for _, sd in ipairs({ 1, -1 }) do
+				local open = fieldSide and sd == fieldSide
+				local x = open and sd * (HW + 5) or sd * (HW - 3)
+				local p = place(LN, A.post, x, zz, A.postScale or 1, 0, 0, 0.3)
+				if p then p.CanCollide = not open p.CanQuery = true n += 1 table.insert(taken, { x, zz, 4 }) end
+			end
+		end
+		if fieldSide and A.fence then
+			local base = src(A.fence)
+			local turn = base.Size.X > base.Size.Z and 90 or 0             -- run the fence along the lane (Z)
+			local len = math.max(base.Size.X, base.Size.Z)
+			local zz = z0 + 6
+			while zz + len < z1 - 4 do
+				local zc = zz + len / 2
+				local nearPost = math.abs((zc - C.startZ) - math.floor((zc - C.startZ) / C.postEvery + 0.5) * C.postEvery) < len / 2 + 3
+				if not nearPost then
+					local p = place(LN, A.fence, fieldSide * (HW + 1.5), zc, 1, turn, 0, 0.3)
+					if p then f += 1 end
+				end
+				zz += len + 2
+			end
+		end
+		table.insert(line, ("posts %d fence %d"):format(n, f))
+	end
+
+	-- groves: noise-clustered trees with undergrowth at their edges, on the terraces, plateau and field
+	local N = folder(Z, "Nature", true)
+	if C.steps.groves then
+		local g = A.groves local G = folder(N, "Groves") local rng = Random.new(g.seed) local n = 0
+		local tries = math.floor(g.per100 * (z1 - z0) / 100) * #ranges
+		for k = 1, tries do
+			local rg = ranges[rng:NextInteger(1, #ranges)]
+			local ax, z = rng:NextNumber(rg[2], rg[3]), rng:NextNumber(ZR[1], ZR[2])
+			local x = rg[1] * ax
+			local dens = math.noise(x / g.noise, z / g.noise, rg[1] * 5.2 + g.seed % 97)
+			if dens > -0.25 then
+				local tree = dens > 0
+				local list = tree and g.trees or g.under
+				local sc = tree and g.treeScale or g.underScale
+				local name = list[rng:NextInteger(1, #list)]
+				if free(x, z, tree and 3 or 1.5) then
+					if place(G, name, x, z, rng:NextNumber(sc[1], sc[2]), rng:NextInteger(0, 3) * 90) then n += 1 end
+				end
+			end
+			if k % 300 == 0 then task.wait() end
+		end
+		table.insert(line, "grove props " .. n)
+	end
+
+	-- small props on the lane floor (both halves) and on the cliff's T1 ledge
+	if C.steps.scatter then
+		local SC = K.scatterer(Z, { lib })
+		for _, q in ipairs(taken) do table.insert(SC.placed, { q[1], q[2], q[3] }) end
+		local fl = A.floor
+		local f = folder(N, "Floor")
+		local a = SC.scatter(f, fl[1] // 2, fl[2], ZR, FY - 1, FY + 1, fl[3], fl[4], fl[5], fl[6], -1)
+			+ SC.scatter(f, fl[1] // 2, fl[2], ZR, FY - 1, FY + 1, fl[3], fl[4], fl[5], fl[6], 1)
+		local ld = A.ledge
+		local b = SC.scatter(folder(N, "Ledge"), ld[1], ld[2], ZR, 15, 17, ld[3], ld[4], ld[5], ld[6], wallSide ~= 0 and wallSide or nil)
+		table.insert(line, ("floor %d ledge %d"):format(a, b))
+	end
+
+	-- lines across the lane with distance tags, the zone line, the start line
+	if C.steps.lines then
+		local D = folder(Z, "Lines", true) local n = 0
+		local function strip(name, zc, depth, col, neon, h)
+			local p = Instance.new("Part") p.Name = name p.Anchored = true p.CanCollide = false p.CanTouch = false p.CanQuery = false
+			p.CastShadow = false p.Material = neon and Enum.Material.Neon or Enum.Material.SmoothPlastic p.Color = col
+			p.TopSurface = Enum.SurfaceType.Smooth p.BottomSurface = Enum.SurfaceType.Smooth
+			p.Size = Vector3.new(HW * 2, h or 0.2, depth) p.CFrame = CFrame.new(0, FY + 0.25 + (h or 0.2) / 2, zc) p.Parent = D  -- above the 0.2 floor patches
+			return p
+		end
+		for zz = C.startZ + math.ceil((z0 + 1 - C.startZ) / C.lineEvery) * C.lineEvery, z1 - 20, C.lineEvery do   -- every 50 from the start
+			strip("Line" .. zz, zz, 1.4, Color3.fromRGB(255, 255, 255), false)
+			if C.lineLabels then
+				for _, sd in ipairs({ 1, -1 }) do
+					local tag = Instance.new("Part") tag.Name = "Tag" .. zz tag.Anchored = true tag.CanCollide = false tag.CanQuery = false
+					tag.CanTouch = false tag.CastShadow = false tag.Material = Enum.Material.SmoothPlastic tag.Color = Color3.fromRGB(30, 30, 34)
+					tag.TopSurface = Enum.SurfaceType.Smooth tag.BottomSurface = Enum.SurfaceType.Smooth
+					tag.Size = Vector3.new(6, 0.24, 3) tag.CFrame = CFrame.new(sd * (HW - 6), FY + 0.37, zz - 3) tag.Parent = D
+					local sg = Instance.new("SurfaceGui") sg.Face = Enum.NormalId.Top sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+					sg.PixelsPerStud = 40 sg.LightInfluence = 0 sg.Parent = tag
+					local tl = Instance.new("TextLabel") tl.BackgroundTransparency = 1 tl.Size = UDim2.fromScale(1, 1)
+					tl.Text = tostring(zz - C.startZ) tl.TextScaled = true tl.Font = Enum.Font.FredokaOne
+					tl.TextColor3 = Color3.new(1, 1, 1) tl.Rotation = 180 tl.Parent = sg
+				end
+			end
+			n += 1
+		end
+		strip("ZoneLine", z0 + 1.5, 3, A.c1, true, 0.3)
+		if A == C.arenas[1] then
+			for i = 0, HW * 2 / 4 - 1 do                 -- yellow / white checker start strip
+				for j = 0, 1 do
+					local p = Instance.new("Part") p.Name = "Start" p.Anchored = true p.CanCollide = false p.CanQuery = false p.CanTouch = false
+					p.CastShadow = false p.Material = Enum.Material.SmoothPlastic
+					p.Color = (i + j) % 2 == 0 and Color3.fromRGB(255, 220, 60) or Color3.fromRGB(255, 255, 255)
+					p.TopSurface = Enum.SurfaceType.Smooth p.BottomSurface = Enum.SurfaceType.Smooth
+					p.Size = Vector3.new(4, 0.24, 4) p.CFrame = CFrame.new(-HW + 2 + i * 4, FY + 0.37, z0 + 6 + j * 4) p.Parent = D
+				end
+			end
+		end
+		table.insert(line, "lines " .. n)
+	end
+
+	-- clouds and balloons over the sides, never over the lane
+	if C.steps.sky then
+		local S = folder(Z, "Sky", true) local rng = Random.new(31 + z0) local n = 0
+		for _, sk in ipairs(A.sky) do
+			for i = 1, sk[2] do
+				local sd = (#ranges == 1 or rng:NextNumber() < 0.5) and ranges[1][1] or ranges[2][1]
+				local x = sd * rng:NextNumber(110, C.fieldX)
+				local z = z0 + (z1 - z0) * (i - rng:NextNumber(0.1, 0.9)) / sk[2]
+				local p = src(sk[1]):Clone() p.Anchored = true p.CanCollide = false p.CanQuery = false p.CanTouch = false
+				p.CastShadow = false p.Color = Color3.new(1, 1, 1) p:SetAttribute("Prop", sk[1]) p.Name = sk[1]
+				p.CFrame = CFrame.new(x, rng:NextNumber(sk[3], sk[4]), z) * CFrame.Angles(0, math.rad(rng:NextNumber(0, 360)), 0)
+				p.Parent = S n += 1
+			end
+		end
+		table.insert(line, "sky " .. n)
+	end
+
+	-- glow lights on a few props + floating particles over the lane
+	if C.steps.sparkles then
+		local lit = 0
+		for _, p in ipairs(N:GetDescendants()) do
+			local col = p:IsA("BasePart") and A.glow[p:GetAttribute("Prop") or p.Name]
+			if col and lit < 200 then
+				local l = Instance.new("PointLight") l.Color = col l.Range = 10 l.Brightness = 0.8 l.Shadows = false l.Parent = p lit += 1
+			end
+		end
+		local E = folder(Z, "Sparkles", true)
+		for zz = z0 + 40, z1 - 40, 80 do
+			local v = Instance.new("Part") v.Name = "SparkleVolume" v.Anchored = true v.CanCollide = false v.CanQuery = false v.CanTouch = false
+			v.Transparency = 1 v.Size = Vector3.new(HW * 2 + 40, 50, 80) v.Position = Vector3.new(0, FY + 30, zz) v.Parent = E
+			local pe = Instance.new("ParticleEmitter") pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			pe.Color = ColorSequence.new(A.sparkle.cols[1], A.sparkle.cols[2]) pe.LightEmission = 1 pe.Rate = A.sparkle.rate
+			pe.Lifetime = NumberRange.new(6, 10) pe.Speed = NumberRange.new(0.2, 0.8) pe.SpreadAngle = Vector2.new(180, 180)
+			pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.4), NumberSequenceKeypoint.new(1, 0) })
+			pe.Parent = v
+		end
+		table.insert(line, "lights " .. lit)
+	end
+	table.insert(report, A.zone .. ": " .. table.concat(line, " | "))
+end
+
+-- ArenaZones module (arena list + looks) and the ArenaLighting LocalScript that blends the looks by camera position
+local function fmt(v)
+	if typeof(v) == "Color3" then
+		return ("Color3.fromRGB(%d, %d, %d)"):format(math.floor(v.R * 255 + .5), math.floor(v.G * 255 + .5), math.floor(v.B * 255 + .5))
+	end
+	return tostring(v)
+end
+local LOOK_KEYS = { "ClockTime", "Brightness", "Ambient", "OutdoorAmbient", "Exposure", "Density", "AtmoColor", "Decay", "Haze",
+	"Tint", "Sat", "Contrast", "Bright", "Bloom", "Rays" }
+if C.steps.lighting then
+	local rows = {}
+	for _, A in ipairs(C.arenas) do
+		local Z = Areas[A.zone]
+		local parts = {}
+		for _, k in ipairs(LOOK_KEYS) do table.insert(parts, k .. " = " .. fmt(A.look[k])) end
+		table.insert(rows, ('\t{ name = "%s", label = "%s", z0 = %d, z1 = %d, c1 = %s, c2 = %s,\n\t\tlook = { %s } },')
+			:format(A.zone, A.label, Z:GetAttribute("z0"), Z:GetAttribute("z1"), fmt(A.c1), fmt(A.c2), table.concat(parts, ", ")))
+	end
+	local src = table.concat({
+		"-- ArenaZones (written by dress_arenas.lua): the Steal an Egg arenas in order along +Z in the Arenas folder's own space.",
+		"-- Z.at(worldPos) -> the arena entry at that position (or nil). ArenaLighting blends the looks by camera position.",
+		"local Z = {}",
+		"Z.FADE = 90",
+		"Z.List = {",
+		table.concat(rows, "\n"),
+		"}",
+		"function Z.origin()",
+		"\tlocal f = workspace:FindFirstChild(\"" .. C.folder .. "\")",
+		"\treturn f and f:GetAttribute(\"Origin\") or CFrame.new()",
+		"end",
+		"function Z.at(pos)",
+		"\tlocal z = Z.origin():PointToObjectSpace(pos).Z",
+		"\tfor _, a in ipairs(Z.List) do if z >= a.z0 and z < a.z1 then return a end end",
+		"\treturn nil",
+		"end",
+		"return Z",
+	}, "\n")
+	local mz = RS:FindFirstChild("ArenaZones") or Instance.new("ModuleScript")
+	mz.Name = "ArenaZones" mz.Source = src mz.Parent = RS
+	local sps = game:GetService("StarterPlayer"):FindFirstChildOfClass("StarterPlayerScripts")
+	local ls = sps:FindFirstChild("ArenaLighting") or Instance.new("LocalScript")
+	ls.Name = "ArenaLighting"
+	ls.Source = [[
+-- ArenaLighting (written by dress_arenas.lua): blends each arena's look (ReplicatedStorage.ArenaZones) by the camera's
+-- position along the lanes, and fades back to the place's own lighting outside the arenas.
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+local Z = require(game:GetService("ReplicatedStorage"):WaitForChild("ArenaZones"))
+local function get(class, name)
+	local o = Lighting:FindFirstChild(name) or Lighting:FindFirstChildOfClass(class)
+	if not o then o = Instance.new(class) o.Name = name o.Parent = Lighting end
+	return o
+end
+local atmo, cc, bloom, rays = get("Atmosphere", "Atmosphere"), get("ColorCorrectionEffect", "ColorCorrection"),
+	get("BloomEffect", "Bloom"), get("SunRaysEffect", "SunRays")
+local base = { ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness, Ambient = Lighting.Ambient,
+	OutdoorAmbient = Lighting.OutdoorAmbient, Exposure = Lighting.ExposureCompensation, Density = atmo.Density, AtmoColor = atmo.Color,
+	Decay = atmo.Decay, Haze = atmo.Haze, Tint = cc.TintColor, Sat = cc.Saturation, Contrast = cc.Contrast, Bright = cc.Brightness,
+	Bloom = bloom.Intensity, Rays = rays.Intensity }
+local saved = Lighting:FindFirstChild("ArenaBaseLook")            -- the place's own look, saved before the arenas changed it
+if saved then for k in pairs(base) do local v = saved:GetAttribute(k) if v ~= nil then base[k] = v end end end
+local function smooth(t) t = math.clamp(t, 0, 1) return t * t * (3 - 2 * t) end
+local function blend(ws)
+	local out = {}
+	for k, v in pairs(base) do
+		if typeof(v) == "Color3" then
+			local r, g, b = 0, 0, 0
+			for _, w in ipairs(ws) do local c = w[1][k] or v r += c.R * w[2] g += c.G * w[2] b += c.B * w[2] end
+			out[k] = Color3.new(r, g, b)
+		else
+			local s = 0
+			for _, w in ipairs(ws) do s += (w[1][k] or v) * w[2] end
+			out[k] = s
+		end
+	end
+	return out
+end
+local last = 0
+RunService.RenderStepped:Connect(function()
+	local now = os.clock()
+	if now - last < 0.1 then return end
+	last = now
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local z = Z.origin():PointToObjectSpace(cam.CFrame.Position).Z
+	local ws, total = {}, 0
+	for _, a in ipairs(Z.List) do
+		local w = smooth((z - (a.z0 - Z.FADE / 2)) / Z.FADE) * smooth(((a.z1 + Z.FADE / 2) - z) / Z.FADE)
+		if w > 0 then table.insert(ws, { a.look, w }) total += w end
+	end
+	if total > 1 then for _, w in ipairs(ws) do w[2] /= total end total = 1 end
+	if total < 1 then table.insert(ws, { base, 1 - total }) end
+	local L = blend(ws)
+	Lighting.ClockTime = L.ClockTime Lighting.Brightness = L.Brightness Lighting.Ambient = L.Ambient
+	Lighting.OutdoorAmbient = L.OutdoorAmbient Lighting.ExposureCompensation = L.Exposure
+	atmo.Density = L.Density atmo.Color = L.AtmoColor atmo.Decay = L.Decay atmo.Haze = L.Haze
+	cc.TintColor = L.Tint cc.Saturation = L.Sat cc.Contrast = L.Contrast cc.Brightness = L.Bright
+	bloom.Intensity = L.Bloom rays.Intensity = L.Rays
+end)
+]]
+	ls.Parent = sps
+	local L, look = game:GetService("Lighting"), C.arenas[1].look
+	local function get(class, name)
+		local o = L:FindFirstChild(name) or L:FindFirstChildOfClass(class)
+		if not o then o = Instance.new(class) o.Name = name o.Parent = L end
+		return o
+	end
+	if not L:FindFirstChild("ArenaBaseLook") then                  -- save the place's own look once
+		local atmo, cc = L:FindFirstChildOfClass("Atmosphere"), L:FindFirstChildOfClass("ColorCorrectionEffect")
+		local bl, sr = L:FindFirstChildOfClass("BloomEffect"), L:FindFirstChildOfClass("SunRaysEffect")
+		local cfg = Instance.new("Configuration") cfg.Name = "ArenaBaseLook"
+		cfg:SetAttribute("ClockTime", L.ClockTime) cfg:SetAttribute("Brightness", L.Brightness) cfg:SetAttribute("Ambient", L.Ambient)
+		cfg:SetAttribute("OutdoorAmbient", L.OutdoorAmbient) cfg:SetAttribute("Exposure", L.ExposureCompensation)
+		if atmo then cfg:SetAttribute("Density", atmo.Density) cfg:SetAttribute("AtmoColor", atmo.Color) cfg:SetAttribute("Decay", atmo.Decay)
+			cfg:SetAttribute("Haze", atmo.Haze) else cfg:SetAttribute("Density", 0) cfg:SetAttribute("Haze", 0) end
+		if cc then cfg:SetAttribute("Tint", cc.TintColor) cfg:SetAttribute("Sat", cc.Saturation) cfg:SetAttribute("Contrast", cc.Contrast)
+			cfg:SetAttribute("Bright", cc.Brightness) end
+		cfg:SetAttribute("Bloom", bl and bl.Intensity or 0) cfg:SetAttribute("Rays", sr and sr.Intensity or 0)
+		cfg.Parent = L
+	end
+	if not C.editLook then
+		table.insert(report, "ArenaZones + ArenaLighting written")
+		workspace.CurrentCamera.CameraType = Enum.CameraType.Fixed
+		return table.concat(report, "\n")
+	end
+	-- edit mode: show the first arena's look right away (captures, building)
+	L.ClockTime = look.ClockTime L.Brightness = look.Brightness L.Ambient = look.Ambient L.OutdoorAmbient = look.OutdoorAmbient
+	L.ExposureCompensation = look.Exposure
+	local atmo = get("Atmosphere", "Atmosphere") atmo.Density = look.Density atmo.Color = look.AtmoColor atmo.Decay = look.Decay atmo.Haze = look.Haze
+	local cc = get("ColorCorrectionEffect", "ColorCorrection") cc.TintColor = look.Tint cc.Saturation = look.Sat cc.Contrast = look.Contrast
+	cc.Brightness = look.Bright
+	get("BloomEffect", "Bloom").Intensity = look.Bloom
+	get("SunRaysEffect", "SunRays").Intensity = look.Rays
+	table.insert(report, "ArenaZones + ArenaLighting written")
+end
+
+workspace.CurrentCamera.CameraType = Enum.CameraType.Fixed
+return table.concat(report, "\n")

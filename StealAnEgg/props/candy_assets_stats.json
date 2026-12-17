@@ -1,0 +1,290 @@
+{
+ "Lollipop": {
+  "tris": 252,
+  "size": [
+   7.0,
+   1.0,
+   12.0
+  ]
+ },
+ "Lollipop_Blue": {
+  "tris": 276,
+  "size": [
+   7.0,
+   1.0,
+   14.0
+  ]
+ },
+ "Lollipop_Mint": {
+  "tris": 188,
+  "size": [
+   5.0,
+   1.0,
+   11.0
+  ]
+ },
+ "Lollipop_Rainbow": {
+  "tris": 512,
+  "size": [
+   9.0,
+   2.0,
+   18.0
+  ]
+ },
+ "CottonTree_Pink": {
+  "tris": 448,
+  "size": [
+   8.0,
+   7.0,
+   11.0
+  ]
+ },
+ "CottonTree_Blue": {
+  "tris": 376,
+  "size": [
+   7.0,
+   6.0,
+   10.0
+  ]
+ },
+ "CottonTree_Purple": {
+  "tris": 568,
+  "size": [
+   8.0,
+   8.0,
+   12.0
+  ]
+ },
+ "CottonTree_Mint": {
+  "tris": 312,
+  "size": [
+   6.0,
+   5.0,
+   9.0
+  ]
+ },
+ "SwirlTree": {
+  "tris": 684,
+  "size": [
+   7.0,
+   7.0,
+   13.0
+  ]
+ },
+ "SwirlTree_Big": {
+  "tris": 1228,
+  "size": [
+   11.0,
+   11.0,
+   17.0
+  ]
+ },
+ "CandyCane": {
+  "tris": 524,
+  "size": [
+   8.0,
+   3.0,
+   15.0
+  ]
+ },
+ "CandyCane_Big": {
+  "tris": 1724,
+  "size": [
+   14.0,
+   5.0,
+   28.0
+  ]
+ },
+ "Cupcake": {
+  "tris": 564,
+  "size": [
+   7.0,
+   7.0,
+   12.0
+  ]
+ },
+ "Cupcake_Pink": {
+  "tris": 564,
+  "size": [
+   7.0,
+   7.0,
+   12.0
+  ]
+ },
+ "Cupcake_Big": {
+  "tris": 1436,
+  "size": [
+   13.0,
+   13.0,
+   15.0
+  ]
+ },
+ "Donut": {
+  "tris": 544,
+  "size": [
+   9.0,
+   9.0,
+   3.0
+  ]
+ },
+ "Donut_Choco": {
+  "tris": 544,
+  "size": [
+   9.0,
+   9.0,
+   3.0
+  ]
+ },
+ "Donut_Big": {
+  "tris": 1968,
+  "size": [
+   17.0,
+   17.0,
+   6.0
+  ]
+ },
+ "IceCream": {
+  "tris": 704,
+  "size": [
+   7.0,
+   7.0,
+   16.0
+  ]
+ },
+ "IceCream_Double": {
+  "tris": 956,
+  "size": [
+   7.0,
+   7.0,
+   20.0
+  ]
+ },
+ "Gumdrops": {
+  "tris": 196,
+  "size": [
+   9.0,
+   7.0,
+   2.0
+  ]
+ },
+ "Sweets": {
+  "tris": 312,
+  "size": [
+   13.0,
+   7.0,
+   2.0
+  ]
+ },
+ "Sprinkles": {
+  "tris": 212,
+  "size": [
+   9.0,
+   9.0,
+   1.0
+  ]
+ },
+ "RockCandy": {
+  "tris": 280,
+  "size": [
+   5.0,
+   5.0,
+   8.0
+  ]
+ },
+ "RockCandy_Big": {
+  "tris": 600,
+  "size": [
+   7.0,
+   9.0,
+   11.0
+  ]
+ },
+ "Lollipop_Giant": {
+  "tris": 2016,
+  "size": [
+   19.0,
+   6.0,
+   36.0
+  ]
+ },
+ "IceCream_Tower": {
+  "tris": 5756,
+  "size": [
+   13.0,
+   13.0,
+   55.0
+  ]
+ },
+ "Cake": {
+  "tris": 2540,
+  "size": [
+   17.0,
+   17.0,
+   17.0
+  ]
+ },
+ "GingerHouse": {
+  "tris": 3348,
+  "size": [
+   14.0,
+   13.0,
+   15.0
+  ]
+ },
+ "Donut_Stand": {
+  "tris": 3588,
+  "size": [
+   23.0,
+   10.0,
+   23.0
+  ]
+ },
+ "LanePost": {
+  "tris": 636,
+  "size": [
+   5.0,
+   5.0,
+   19.0
+  ]
+ },
+ "Fence": {
+  "tris": 332,
+  "size": [
+   13.0,
+   1.0,
+   5.0
+  ]
+ },
+ "Balloon_Stripe": {
+  "tris": 2128,
+  "size": [
+   12.0,
+   12.0,
+   24.0
+  ]
+ },
+ "Balloon_Rainbow": {
+  "tris": 2464,
+  "size": [
+   14.0,
+   14.0,
+   25.0
+  ]
+ },
+ "Cloud": {
+  "tris": 1016,
+  "size": [
+   44.0,
+   18.0,
+   10.0
+  ]
+ },
+ "Cloud_Big": {
+  "tris": 1368,
+  "size": [
+   48.0,
+   22.0,
+   12.0
+  ]
+ }
+}
