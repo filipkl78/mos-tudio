@@ -2,7 +2,7 @@
 -- the Steal an Egg arenas (one per reference screenshot), one after another along +Z, the way the roblox-biome-zones
 -- skill builds its zones:
 --   1. registers each arena's theme (cliff, rim, floor tiles) from the texture ids stored on ServerStorage.LayeredFloorTex
---   2. opens the previous arena's end wall (K.openEnd) and lays floor, the stepped cliff, the open field, underside and
+--   2. opens the end wall of the arena it is chained behind (K.openEnd) and lays floor, the stepped cliff, the open field,
 --      invisible bounds (K.segment)
 --   3. adds plateau Tops behind every cliff (x 130..280, y 28) with solid ground under them
 --   4. chops the floors into layered cells + world-space noise patches on the lane (LayeredFloor)
@@ -18,14 +18,18 @@ local CONFIG = {
 	fieldX = 300,                   -- the open field reaches x = -300
 	openBound = "lane",             -- invisible wall on the open side at the lane edge ("lane") or at the field edge ("field")
 	only = nil,                     -- e.g. { "CandyLand" } to rebuild just that arena
+	-- HUB LAYOUT: the spawn hub (build_spawn.lua) is a square of +-300 around the origin. Every arena is built facing
+	-- north from the hub edge (z0 = 300) and dress_arenas.lua turns it to its side at the end: spoke = 0 north,
+	-- 90 east, 180 south, -90 west. after = "<zone>" chains an arena behind another one on the same spoke.
 	startWall = false,              -- build_spawn.lua puts the spawn hub in front of the first lane; true closes it instead
 	dripWidth = 2,                  -- studs per ragged lip piece step (4 halves the lip Parts)
 	terraceCell = 4,                -- terrace grid in studs (8 = chunkier steps, about a third of the slabs)
 	-- layout "canyon" = cliffs on both sides (screenshots 1-3), "oneSide" = cliff + open field (screenshots 4-6).
+	-- Meadow north, Farm east, Candy Land south with Pastel behind it, Jungle west.
 	-- terrace = nil keeps the plateaus flat (the meadow and jungle screenshots); river = {cx = 44} lays a stream.
 	arenas = {
 		{   -- screenshots 1-2: meadow canyon, flat grass plateaus, birches, sunflowers, mushrooms, mountains behind
-			zone = "Meadow", key = "meadow", label = "Meadow", z0 = 62, z1 = 582, seed = 71, layout = "canyon",
+			zone = "Meadow", key = "meadow", label = "Meadow", z0 = 300, z1 = 820, spoke = 0, seed = 71, layout = "canyon",
 			floorCol = Color3.fromRGB(112, 212, 56), lowCol = Color3.fromRGB(158, 108, 64),
 			tex = { low = "meadow_low", rim = "meadow_rim", base = "meadow_base", specks = "meadow_specks" },
 			patches = {
@@ -34,7 +38,7 @@ local CONFIG = {
 			},
 		},
 		{   -- screenshot 3: jungle canyon with a stream, clay cliffs, tall layered trees, snowy peaks far away
-			zone = "Jungle", key = "jungle", label = "Jungle", z0 = 582, z1 = 1122, seed = 79, layout = "canyon", river = { cx = 44 },
+			zone = "Jungle", key = "jungle", label = "Jungle", z0 = 300, z1 = 840, spoke = -90, seed = 79, layout = "canyon", river = { cx = 44 },
 			floorCol = Color3.fromRGB(72, 160, 42), lowCol = Color3.fromRGB(194, 112, 50),
 			bedCol = Color3.fromRGB(104, 76, 50), waterCol = Color3.fromRGB(70, 170, 220),
 			tex = { low = "jungle_low", rim = "jungle_rim", base = "jungle_base", specks = "jungle_specks", bed = "jungle_bed" },
@@ -44,7 +48,7 @@ local CONFIG = {
 			},
 		},
 		{   -- screenshot 4: farmland, cliff with terraced plateau on one side, open field with windmills on the other
-			zone = "Farm", key = "farm", label = "Farm", z0 = 1122, z1 = 1702, seed = 87, layout = "oneSide",
+			zone = "Farm", key = "farm", label = "Farm", z0 = 300, z1 = 880, spoke = 90, seed = 87, layout = "oneSide",
 			floorCol = Color3.fromRGB(112, 212, 56), lowCol = Color3.fromRGB(158, 108, 64),
 			tex = { low = "meadow_low", rim = "meadow_rim", base = "meadow_base", specks = "meadow_specks" },
 			patches = {
@@ -57,7 +61,7 @@ local CONFIG = {
 			field = { maxL = 5, scale = 100, seed = 93, alt = "meadow_clover", altCol = Color3.fromRGB(146, 224, 76), altThr = 0.28 },
 		},
 		{   -- screenshot 5: candy land, chocolate cliffs with icing, mint ground, pink lane
-			zone = "CandyLand", key = "candy", label = "Candy", z0 = 1702, z1 = 2322, seed = 83, layout = "oneSide",
+			zone = "CandyLand", key = "candy", label = "Candy", z0 = 300, z1 = 920, spoke = 180, seed = 83, layout = "oneSide",
 			floorCol = Color3.fromRGB(248, 164, 210), lowCol = Color3.fromRGB(146, 92, 64), topCol = Color3.fromRGB(148, 226, 208),
 			tex = { low = "candy_low", rim = "candy_rim", base = "candy_base", specks = "candy_specks",
 				field = "candy_mint_base", top = "candy_mint_base" },          -- mint ground on the field and plateaus
@@ -71,7 +75,7 @@ local CONFIG = {
 				base = "candy_mint_base" },
 		},
 		{   -- screenshot 6: pastel candy, soft teal ground, lilac lane, blue-grey cliffs with lilac icing, teal haze
-			zone = "Pastel", key = "pastel", label = "Pastel", z0 = 2322, z1 = 2982, seed = 89, layout = "oneSide",
+			zone = "Pastel", key = "pastel", label = "Pastel", z0 = 920, z1 = 1580, spoke = 180, after = "CandyLand", seed = 89, layout = "oneSide",
 			floorCol = Color3.fromRGB(236, 180, 226), lowCol = Color3.fromRGB(120, 138, 154), topCol = Color3.fromRGB(170, 228, 230),
 			tex = { low = "pastel_low", rim = "pastel_rim", base = "pastel_base", specks = "pastel_specks",
 				field = "pastel_teal_base", top = "pastel_teal_base" },
@@ -103,7 +107,7 @@ K.DRIP = C.dripWidth or 2
 local Areas = workspace:FindFirstChild(C.folder)
 if not Areas then
 	Areas = Instance.new("Model") Areas.Name = C.folder
-	Areas.WorldPivot = CFrame.new(0, K.FY, C.arenas[1].z0)     -- pivot = floor centre of the first lane's start (move_arenas.lua)
+	Areas.WorldPivot = CFrame.new(0, K.FY, 0)                  -- pivot = floor centre of the spawn hub (move_arenas.lua)
 	Areas:SetAttribute("Home", Areas.WorldPivot)
 	Areas.Parent = workspace
 end
@@ -122,11 +126,21 @@ local function layout(A)                         -- per arena: which sides get a
 end
 
 local report = {}
-local prev = nil
+local function canonical(m)                       -- undo dress_arenas.lua's turn so this arena is back facing north
+	local yaw = m and m:GetAttribute("PlacedYaw")
+	if yaw and yaw ~= 0 then m:PivotTo(CFrame.Angles(0, -math.rad(yaw), 0) * m:GetPivot()) end
+	if m then m:SetAttribute("PlacedYaw", nil) end
+end
+local byName = {}
+for _, A in ipairs(C.arenas) do byName[A.zone] = A end
+local function baseOf(A)                          -- the z where this arena's spoke leaves the hub
+	while A.after and byName[A.after] do A = byName[A.after] end
+	return A.z0
+end
 for i, A in ipairs(C.arenas) do
-	if not wanted(A.zone) then
-		prev = Areas:FindFirstChild(A.zone)
-	else
+	if wanted(A.zone) then
+		local prev = A.after and Areas:FindFirstChild(A.after)
+		canonical(prev)
 		local walls, field = layout(A)
 		local th = K.addTheme(A.key, { floor = img(A.tex.base), floorCol = A.floorCol, low = img(A.tex.low), rim = img(A.tex.rim),
 			lowCol = A.lowCol, name = A.label, bed = A.tex.bed and img(A.tex.bed) or nil, bedCol = A.bedCol, waterCol = A.waterCol })
@@ -135,9 +149,12 @@ for i, A in ipairs(C.arenas) do
 		local m = Instance.new("Model") m.Name = A.zone
 		m:SetAttribute("z0", A.z0) m:SetAttribute("z1", A.z1) m:SetAttribute("Label", A.label)
 		m:SetAttribute("Layout", field and "oneSide" or "canyon")
+		m:SetAttribute("Spoke", A.spoke or 0) m:SetAttribute("Base", baseOf(A)) m:SetAttribute("HubStart", A.after == nil)
 		m.Parent = Areas
 		K.segment(m, A.z0, A.z1, th, { endWall = true, startWall = (i == 1) and C.startWall, walls = walls, field = field,
-			river = A.river and { cx = A.river.cx } or nil })
+			river = A.river and { cx = A.river.cx } or nil, fieldStartBound = A.after == nil })
+		local mk = K.block(m, "ArenaStart", -4, K.FY, A.z0 + 22, 4, K.FY + 6, A.z0 + 30, Color3.new(1, 1, 1))   -- teleport target
+		mk.Transparency = 1 mk.CanCollide = false mk.CanQuery = false mk.CanTouch = false
 
 		-- plateau tops behind every cliff
 		local SH = Instance.new("Folder") SH.Name = "Shelves" SH.Parent = m
@@ -179,14 +196,15 @@ for i, A in ipairs(C.arenas) do
 				alt = fc.alt and img(fc.alt) or nil, altCol = fc.altCol, altThr = fc.altThr })
 		end
 
-		-- the next arena already stands (rebuilding one in the middle): open this one's end again
-		local nxt = C.arenas[i + 1] and Areas:FindFirstChild(C.arenas[i + 1].zone)
-		if nxt and not wanted(C.arenas[i + 1].zone) then K.openEnd(m, A.z1) end
+		-- an arena chained behind this one already stands (rebuilding the first of a chain): open this one's end again
+		for _, B2 in ipairs(C.arenas) do
+			local nxt = B2.after == A.zone and Areas:FindFirstChild(B2.zone)
+			if nxt and not wanted(B2.zone) then canonical(nxt) K.openEnd(m, A.z1) end
+		end
 
 		local parts = 0
 		for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then parts += 1 end end
 		table.insert(report, ("%s %d-%d (%d long): %s | %s | terraces %d | %d parts"):format(A.zone, A.z0, A.z1, A.z1 - A.z0, a, b, n, parts))
-		prev = m
 	end
 end
 workspace.CurrentCamera.CameraType = Enum.CameraType.Fixed         -- a timed-out capture can leave it Scriptable

@@ -162,6 +162,10 @@ end
 for _, A in ipairs(C.arenas) do
 	local Z = Areas:FindFirstChild(A.zone)
 	assert(Z, "arena not built yet: " .. A.zone .. " (run build_arenas.lua)")
+	local placed = Z:GetAttribute("PlacedYaw")             -- turned to its spoke by an earlier run: dress it facing north
+	if placed and placed ~= 0 then Z:PivotTo(CFrame.Angles(0, -math.rad(placed), 0) * Z:GetPivot()) end
+	Z:SetAttribute("PlacedYaw", nil)
+	local zBase = Z:GetAttribute("Base") or C.startZ        -- distances count from where the spoke leaves the hub
 	local lib = SS:FindFirstChild(A.pack)
 	assert(lib, "prop pack missing: ServerStorage." .. A.pack .. " (import the GLB and run prep_props.lua)")
 	local z0, z1 = Z:GetAttribute("z0"), Z:GetAttribute("z1")
@@ -249,7 +253,7 @@ for _, A in ipairs(C.arenas) do
 	-- lane furniture: posts on both lane edges, a fence along the open side
 	if C.steps.lane then
 		local LN = folder(Z, "Lane", true) local n, f = 0, 0
-		for zz = C.startZ + math.ceil((z0 + 20 - C.startZ) / C.postEvery) * C.postEvery, A.post and z1 - 20 or -math.huge, C.postEvery do
+		for zz = zBase + math.ceil((z0 + 20 - zBase) / C.postEvery) * C.postEvery, A.post and z1 - 20 or -math.huge, C.postEvery do
 			for _, sd in ipairs({ 1, -1 }) do
 				local open = fieldSide and sd == fieldSide
 				local x = open and sd * (HW + 5) or sd * (HW - 3)
@@ -265,7 +269,7 @@ for _, A in ipairs(C.arenas) do
 			local every, slot = math.max(1, math.floor(1 / (DEN.fence or 1) + 0.5)), 0
 			while zz + len < z1 - 4 do
 				local zc = zz + len / 2
-				local nearPost = math.abs((zc - C.startZ) - math.floor((zc - C.startZ) / C.postEvery + 0.5) * C.postEvery) < len / 2 + 3
+				local nearPost = math.abs((zc - zBase) - math.floor((zc - zBase) / C.postEvery + 0.5) * C.postEvery) < len / 2 + 3
 				slot += 1
 				if not nearPost and slot % every == 0 then
 					local p = place(LN, A.fence, fieldSide * (HW + 1.5), zc, 1, turn, 0, 0.3)
@@ -346,7 +350,7 @@ for _, A in ipairs(C.arenas) do
 			p.Size = Vector3.new(HW * 2, h or 0.2, depth) p.CFrame = CFrame.new(0, FY + 0.25 + (h or 0.2) / 2, zc) p.Parent = D  -- above the 0.2 floor patches
 			return p
 		end
-		for zz = C.startZ + math.ceil((z0 + 1 - C.startZ) / C.lineEvery) * C.lineEvery, z1 - 20, C.lineEvery do   -- every 50 from the start
+		for zz = zBase + math.ceil((z0 + 1 - zBase) / C.lineEvery) * C.lineEvery, z1 - 20, C.lineEvery do   -- every 50 from the hub
 			strip("Line" .. zz, zz, 1.4, Color3.fromRGB(255, 255, 255), false)
 			if C.lineLabels then
 				for _, sd in ipairs({ 1, -1 }) do
@@ -357,14 +361,14 @@ for _, A in ipairs(C.arenas) do
 					local sg = Instance.new("SurfaceGui") sg.Face = Enum.NormalId.Top sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 					sg.PixelsPerStud = 40 sg.LightInfluence = 0 sg.Parent = tag
 					local tl = Instance.new("TextLabel") tl.BackgroundTransparency = 1 tl.Size = UDim2.fromScale(1, 1)
-					tl.Text = tostring(zz - C.startZ) tl.TextScaled = true tl.Font = Enum.Font.FredokaOne
+					tl.Text = tostring(zz - zBase) tl.TextScaled = true tl.Font = Enum.Font.FredokaOne
 					tl.TextColor3 = Color3.new(1, 1, 1) tl.Rotation = 180 tl.Parent = sg
 				end
 			end
 			n += 1
 		end
 		strip("ZoneLine", z0 + 1.5, 3, A.c1, true, 0.3)
-		if A == C.arenas[1] then
+		if Z:GetAttribute("HubStart") or (Z:GetAttribute("HubStart") == nil and A == C.arenas[1]) then
 			for i = 0, HW * 2 / 4 - 1 do                 -- yellow / white checker start strip
 				for j = 0, 1 do
 					local p = Instance.new("Part") p.Name = "Start" p.Anchored = true p.CanCollide = false p.CanQuery = false p.CanTouch = false
@@ -438,6 +442,14 @@ for _, A in ipairs(C.arenas) do
 	table.insert(report, A.zone .. ": " .. table.concat(line, " | "))
 end
 
+-- turn every arena to its side of the hub (build and dress work facing north; build_arenas.lua sets Spoke)
+for _, A in ipairs(C.arenas) do
+	local Z = Areas[A.zone]
+	local yaw = Z:GetAttribute("Spoke") or 0
+	if yaw ~= 0 then Z:PivotTo(CFrame.Angles(0, math.rad(yaw), 0) * Z:GetPivot()) end
+	Z:SetAttribute("PlacedYaw", yaw)
+end
+
 -- ArenaZones module (arena list + looks) and the ArenaLighting LocalScript that blends the looks by camera position
 local function fmt(v)
 	if typeof(v) == "Color3" then
@@ -453,32 +465,39 @@ if C.steps.lighting then
 	if hub then
 		local parts = {}
 		for _, k in ipairs(LOOK_KEYS) do table.insert(parts, k .. " = " .. fmt(C.arenas[1].look[k])) end
-		table.insert(rows, ('\t{ name = "Spawn", label = "SPAWN", z0 = %d, z1 = %d, c1 = %s, c2 = %s,\n\t\tlook = { %s } },')
-			:format(hub:GetAttribute("z0"), hub:GetAttribute("z1"), fmt(Color3.fromRGB(255, 210, 80)), fmt(Color3.fromRGB(255, 150, 60)),
-			table.concat(parts, ", ")))
+		table.insert(rows, ('\t{ name = "Spawn", label = "SPAWN", z0 = %d, z1 = %d, spoke = 0, half = %d, c1 = %s, c2 = %s,\n\t\tlook = { %s } },')
+			:format(hub:GetAttribute("z0"), hub:GetAttribute("z1"), hub:GetAttribute("Half") or 330, fmt(Color3.fromRGB(255, 210, 80)),
+			fmt(Color3.fromRGB(255, 150, 60)), table.concat(parts, ", ")))
 	end
 	for _, A in ipairs(C.arenas) do
 		local Z = Areas[A.zone]
 		local parts = {}
 		for _, k in ipairs(LOOK_KEYS) do table.insert(parts, k .. " = " .. fmt(A.look[k])) end
-		table.insert(rows, ('\t{ name = "%s", label = "%s", z0 = %d, z1 = %d, c1 = %s, c2 = %s,\n\t\tlook = { %s } },')
-			:format(A.zone, A.label, Z:GetAttribute("z0"), Z:GetAttribute("z1"), fmt(A.c1), fmt(A.c2), table.concat(parts, ", ")))
+		table.insert(rows, ('\t{ name = "%s", label = "%s", z0 = %d, z1 = %d, spoke = %d, half = 330, c1 = %s, c2 = %s,\n\t\tlook = { %s } },')
+			:format(A.zone, A.label, Z:GetAttribute("z0"), Z:GetAttribute("z1"), Z:GetAttribute("Spoke") or 0, fmt(A.c1), fmt(A.c2),
+			table.concat(parts, ", ")))
 	end
 	local src = table.concat({
-		"-- ArenaZones (written by dress_arenas.lua): the Steal an Egg arenas in order along +Z in the Arenas folder's own space.",
-		"-- Z.at(worldPos) -> the arena entry at that position (or nil). ArenaLighting blends the looks by camera position.",
+		"-- ArenaZones (written by dress_arenas.lua): the spawn hub and the arenas around it. Each arena is described facing",
+		"-- north from the hub (z0..z1 along its lane, |x| <= half) and turned by `spoke` degrees about the hub centre.",
+		"-- Z.at(worldPos) -> the entry at that position (or nil); Z.localPos(entry, worldPos) -> position in its own frame.",
+		"-- ArenaLighting blends the looks by camera position.",
 		"local Z = {}",
 		"Z.FADE = 90",
 		"Z.List = {",
 		table.concat(rows, "\n"),
 		"}",
+		"for _, a in ipairs(Z.List) do a.cf = CFrame.Angles(0, math.rad(a.spoke or 0), 0) end",
 		"function Z.origin()",
 		"\tlocal f = workspace:FindFirstChild(\"" .. C.folder .. "\")",
 		"\treturn f and f:GetAttribute(\"Origin\") or CFrame.new()",
 		"end",
+		"function Z.localPos(a, pos) return a.cf:PointToObjectSpace(Z.origin():PointToObjectSpace(pos)) end",
 		"function Z.at(pos)",
-		"\tlocal z = Z.origin():PointToObjectSpace(pos).Z",
-		"\tfor _, a in ipairs(Z.List) do if z >= a.z0 and z < a.z1 then return a end end",
+		"\tfor _, a in ipairs(Z.List) do",
+		"\t\tlocal q = Z.localPos(a, pos)",
+		"\t\tif q.Z >= a.z0 and q.Z < a.z1 and math.abs(q.X) <= (a.half or 330) then return a end",
+		"\tend",
 		"\treturn nil",
 		"end",
 		"return Z",
@@ -530,10 +549,11 @@ RunService.RenderStepped:Connect(function()
 	last = now
 	local cam = workspace.CurrentCamera
 	if not cam then return end
-	local z = Z.origin():PointToObjectSpace(cam.CFrame.Position).Z
 	local ws, total = {}, 0
 	for _, a in ipairs(Z.List) do
-		local w = smooth((z - (a.z0 - Z.FADE / 2)) / Z.FADE) * smooth(((a.z1 + Z.FADE / 2) - z) / Z.FADE)
+		local q = Z.localPos(a, cam.CFrame.Position)
+		local w = smooth((q.Z - (a.z0 - Z.FADE / 2)) / Z.FADE) * smooth(((a.z1 + Z.FADE / 2) - q.Z) / Z.FADE)
+			* smooth(((a.half or 330) + Z.FADE / 2 - math.abs(q.X)) / Z.FADE)
 		if w > 0 then table.insert(ws, { a.look, w }) total += w end
 	end
 	if total > 1 then for _, w in ipairs(ws) do w[2] /= total end total = 1 end

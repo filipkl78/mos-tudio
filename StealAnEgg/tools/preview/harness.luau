@@ -390,7 +390,7 @@ run("luau/build_arenas.lua", MODE == "map" and function(s)
 end or nil)
 run("luau/build_spawn.lua", MODE == "map" and function(s)
 	-- same layout and plots; wider cliff lips and fewer cliff-top trees for the Part-built map
-	return (s:gsub("cliffTrees = 160,", "cliffTrees = 70,"):gsub("dripWidth = 2,", "dripWidth = 4,"))
+	return (s:gsub("cliffTrees = 60,", "cliffTrees = 36,"):gsub("dripWidth = 2,", "dripWidth = 4,"))
 end or nil)
 run("luau/dress_arenas.lua", MODE == "map" and function(s)
 	-- the map file builds every prop from Parts, so it gets fewer of them than the MeshPart version in Studio
@@ -405,15 +405,19 @@ run("luau/dress_arenas.lua", MODE == "map" and function(s)
 end or nil)
 -- 5. the generated ArenaZones module and ArenaLighting script must at least compile; ArenaZones must answer Z.at
 local Zm = requireMock(RS.ArenaZones)
-print("ArenaZones.at(z=300):", Zm.at(Vector3.new(0, 0, 300)) and Zm.at(Vector3.new(0, 0, 300)).name,
-	"| at(z=900):", Zm.at(Vector3.new(0, 0, 900)) and Zm.at(Vector3.new(0, 0, 900)).name)
+local probes = {}
+for _, q in ipairs({ { 0, 0 }, { 0, 500 }, { 500, 0 }, { 0, -500 }, { -500, 0 }, { 0, -1200 } }) do
+	local a = Zm.at(Vector3.new(q[1], 0, q[2]))
+	table.insert(probes, ("(%d,%d)=%s"):format(q[1], q[2], a and a.name or "-"))
+end
+print("ArenaZones.at:", table.concat(probes, " "))
 luau.compile(sps.ArenaLighting.Source)
 print("ArenaLighting compiles")
 -- 6. move there and back (move_arenas.lua): parts must return to where they were
 local probe = workspace.Arenas.Meadow.Ground.FloorCells:GetChildren()[1]
 local before = probe.Position
 run("luau/move_arenas.lua", function(s) return (s:gsub("local TARGET = nil", "local TARGET = CFrame.new(100, 5, 40) * CFrame.Angles(0, math.rad(90), 0)")) end)
-print("ArenaZones.at after move:", Zm.at(CFrame.new(100, 5, 40) * CFrame.Angles(0, math.rad(90), 0) * Vector3.new(0, 24, 300 - 62)) and "ok")
+print("ArenaZones.at after move:", (Zm.at(CFrame.new(100, 5, 40) * CFrame.Angles(0, math.rad(90), 0) * Vector3.new(0, 24, 500)) or {}).name)
 run("luau/move_arenas.lua")
 assert((probe.Position - before).Magnitude < 1e-3, "move_arenas.lua did not bring the arenas back")
 print("move there and back ok; rays cast:", rays, "instances made:", created)
@@ -466,10 +470,13 @@ if MODE == "map" then
 			if v ~= nil then pcall(function() dst[k] = v end) end
 		end
 	end
-	local function propModel(mp, parent)
+	local TURN = {}                                       -- arena name -> its spoke rotation (dress_arenas.lua turned it)
+	for _, z in ipairs(workspace.Arenas:GetChildren()) do TURN[z.Name] = CFrame.Angles(0, math.rad(z:GetAttribute("PlacedYaw") or 0), 0) end
+	local function canonX(arena, pos) return ((TURN[arena] or CFrame.new()):Inverse() * pos).X end
+	local function propModel(mp, parent, arena)
 		local pack, mesh = mp:GetAttribute("Pack"), mp:GetAttribute("Mesh")
 		local B = BOX[pack][mesh]
-		local far = math.abs(mp.CFrame.Position.X) >= FAR_X or ALWAYS_FAR[mesh]
+		local far = math.abs(canonX(arena, mp.CFrame.Position)) >= FAR_X or ALWAYS_FAR[mesh]
 		if far and FAR[pack][mesh] and FAR[pack][mesh].unit == 2 then B = FAR[pack][mesh] end
 		local H = B.size[3]
 		local s = mp.Size.Y / H
@@ -486,7 +493,7 @@ if MODE == "map" then
 	local function conv(o, parent, arena)
 		local cls = o.ClassName
 		if cls == "Texture" then return end
-		if cls == "MeshPart" then propModel(o, parent) return end
+		if cls == "MeshPart" then propModel(o, parent, arena) return end
 		if (cls == "Part" or cls == "SpawnLocation") and o:GetAttribute("Look") then
 			-- spawn hub parts (plots, shops, plaza, paths, arch): their own colour and material, studs when "studs"
 			local p = RI.new(cls)
@@ -503,7 +510,7 @@ if MODE == "map" then
 		if cls == "Part" then
 			local n, cf, sz = o.Name, o.CFrame, o.Size
 			local P = PAL[arena]
-			local x = cf.Position.X
+			local x = canonX(arena, cf.Position)
 			if n == "FloorCell" then
 				local lane = math.abs(x) < HW
 				part(parent, n, sz, cf, lane and P.lane[2] or P.field, true, false)
@@ -515,10 +522,9 @@ if MODE == "map" then
 				part(parent, n, sz, cf, P.cliff[2], true, true)
 			elseif n == "TopCell" then
 				part(parent, n, sz, cf, P.top, true, false)
-			elseif n:match("_Rim$") then
-				local top = cf.Position.Y + sz.Y / 2
-				part(parent, n, Vector3.new(sz.X, 1, sz.Z), CFrame.new(cf.Position.X, top - 0.5, cf.Position.Z), P.top, true, false)
-				part(parent, n:gsub("_Rim$", "_Lip"), Vector3.new(sz.X, sz.Y - 1, sz.Z), CFrame.new(cf.Position.X, top - 1 - (sz.Y - 1) / 2, cf.Position.Z),
+			elseif n:match("_Rim$") then                   -- (local offsets keep the arena's turn)
+				part(parent, n, Vector3.new(sz.X, 1, sz.Z), cf * CFrame.new(0, sz.Y / 2 - 0.5, 0), P.top, true, false)
+				part(parent, n:gsub("_Rim$", "_Lip"), Vector3.new(sz.X, sz.Y - 1, sz.Z), cf * CFrame.new(0, -0.5, 0),
 					P.cliff[rng:NextInteger(1, #P.cliff)], false, true)
 			elseif n:match("^T%d_") or n:match("^End%d_") or n:match("^Start%d_") then
 				part(parent, n, sz, cf, P.cliff[rng:NextInteger(1, #P.cliff)], true, true)
@@ -554,6 +560,7 @@ if MODE == "map" then
 		elseif cls == "ProximityPrompt" then
 			setProps(r, o, { "ActionText", "ObjectText", "HoldDuration", "MaxActivationDistance", "RequiresLineOfSight", "KeyboardKeyCode" })
 		elseif cls == "Attachment" then setProps(r, o, { "CFrame" })
+		elseif cls == "Script" or cls == "LocalScript" or cls == "ModuleScript" then setProps(r, o, { "Source" })
 		elseif cls == "Model" then setProps(r, o, { "WorldPivot" })
 		end
 		for _, ch in ipairs(o:GetChildren()) do
@@ -583,7 +590,7 @@ if MODE == "map" then
 			local d = math.min(8, z1 - zz)
 			for i = 0, (HW * 2) / 8 - 1 do
 				if (i + math.floor((zz - 62) / 8)) % 2 == 0 and not (hasRiver and -HW + 8 * (i + 1) > 28) then
-					local t = part(CK, "Tile", Vector3.new(8, 0.1, d), CFrame.new(-HW + 4 + i * 8, FY + 0.05, zz + d / 2), P.lane[1], true, false)
+					local t = part(CK, "Tile", Vector3.new(8, 0.1, d), (TURN[z.Name] or CFrame.new()) * CFrame.new(-HW + 4 + i * 8, FY + 0.05, zz + d / 2), P.lane[1], true, false)
 					t.CanCollide = false t.CanQuery = false t.CanTouch = false
 				end
 			end
