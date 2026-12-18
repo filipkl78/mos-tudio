@@ -449,6 +449,14 @@ local LOOK_KEYS = { "ClockTime", "Brightness", "Ambient", "OutdoorAmbient", "Exp
 	"Tint", "Sat", "Contrast", "Bright", "Bloom", "Rays" }
 if C.steps.lighting then
 	local rows = {}
+	local hub = Areas:FindFirstChild("Spawn")                    -- build_spawn.lua's hub in front of the first lane
+	if hub then
+		local parts = {}
+		for _, k in ipairs(LOOK_KEYS) do table.insert(parts, k .. " = " .. fmt(C.arenas[1].look[k])) end
+		table.insert(rows, ('\t{ name = "Spawn", label = "SPAWN", z0 = %d, z1 = %d, c1 = %s, c2 = %s,\n\t\tlook = { %s } },')
+			:format(hub:GetAttribute("z0"), hub:GetAttribute("z1"), fmt(Color3.fromRGB(255, 210, 80)), fmt(Color3.fromRGB(255, 150, 60)),
+			table.concat(parts, ", ")))
+	end
 	for _, A in ipairs(C.arenas) do
 		local Z = Areas[A.zone]
 		local parts = {}

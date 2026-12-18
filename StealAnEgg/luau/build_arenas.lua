@@ -18,6 +18,7 @@ local CONFIG = {
 	fieldX = 300,                   -- the open field reaches x = -300
 	openBound = "lane",             -- invisible wall on the open side at the lane edge ("lane") or at the field edge ("field")
 	only = nil,                     -- e.g. { "CandyLand" } to rebuild just that arena
+	startWall = false,              -- build_spawn.lua puts the spawn hub in front of the first lane; true closes it instead
 	dripWidth = 2,                  -- studs per ragged lip piece step (4 halves the lip Parts)
 	terraceCell = 4,                -- terrace grid in studs (8 = chunkier steps, about a third of the slabs)
 	-- layout "canyon" = cliffs on both sides (screenshots 1-3), "oneSide" = cliff + open field (screenshots 4-6).
@@ -135,7 +136,7 @@ for i, A in ipairs(C.arenas) do
 		m:SetAttribute("z0", A.z0) m:SetAttribute("z1", A.z1) m:SetAttribute("Label", A.label)
 		m:SetAttribute("Layout", field and "oneSide" or "canyon")
 		m.Parent = Areas
-		K.segment(m, A.z0, A.z1, th, { endWall = true, startWall = (i == 1), walls = walls, field = field,
+		K.segment(m, A.z0, A.z1, th, { endWall = true, startWall = (i == 1) and C.startWall, walls = walls, field = field,
 			river = A.river and { cx = A.river.cx } or nil })
 
 		-- plateau tops behind every cliff

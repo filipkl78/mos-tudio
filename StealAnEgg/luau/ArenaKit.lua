@@ -63,6 +63,58 @@ function K.extent(opts)
 	return xa, xb
 end
 
+-- ragged lip pieces hanging from a wall's top edge: axis "x" = the face is at x = f and runs along z (a0..a1), "z" = the
+-- face is at z = f and runs along x; s = which way the pieces stick out from the face (+1 / -1)
+function K.drips(W, th, axis, f, s, a0, a1, topY)
+	local rng = K.rng
+	local function piece(u0, u1, y0, y1)
+		local p
+		if axis == "z" then p = K.block(W, "Drip", u0, y0, math.min(f, f + s), u1, y1, math.max(f, f + s), th.floorCol)
+		else p = K.block(W, "Drip", math.min(f, f + s), y0, u0, math.max(f, f + s), y1, u1, th.floorCol) end
+		p.CanCollide = false p.CanQuery = false p.CanTouch = false
+		K.floorTex(p, th, { N.Front, N.Back, N.Left, N.Right, N.Top, N.Bottom })
+	end
+	piece(a0, a1, topY - 2, topY)
+	local u = a0
+	while u < a1 - 1 do
+		local w = rng:NextInteger(1, 2) * (K.DRIP or 2)   -- wider drips = fewer Parts along every lip
+		if u + w > a1 then w = a1 - u end
+		local L = ({ 0, 1, 2, 2, 3, 4 })[rng:NextInteger(1, 6)]
+		if L > 0 then piece(u, u + w, topY - 2 - L, topY - 2) end
+		u += w
+	end
+end
+
+-- one wall block: cliff body with the rim (the top 8 studs, lip texture + floor tile on top)
+function K.seg(W, th, name, x0, y0, z0, x1, y1, z1)
+	local d = K.block(W, name .. "_" .. th.name, x0, y0, z0, x1, y1 - 8, z1, th.lowCol) K.natTex(d, th.low, K.SIDES)
+	local r = K.block(W, name .. "_Rim", x0, y1 - 8, z0, x1, y1, z1, th.floorCol) K.natTex(r, th.rim, K.SIDES, true)
+	K.floorTex(r, th, { N.Top })
+end
+
+-- a two-tier stepped cliff (like the arena walls) along one edge of a flat area such as the spawn hub.
+-- edge = { axis = "x" | "z", at = inner face coordinate, s = +1 / -1 (the side the cliff extends to), a0, a1 = the run
+-- along the other axis, depth = 70 }. T1 rises to y 16 at the face, T2 to y 28 set back 28-36 studs.
+function K.cliff(W, th, edge)
+	local rng, FY = K.rng, K.FY
+	local s, at, depth = edge.s, edge.at, edge.depth or 70
+	local outer = at + s * depth
+	local u = edge.a0
+	while u < edge.a1 do
+		local w = ({ 16, 24, 32 })[rng:NextInteger(1, 3)]
+		if u + w > edge.a1 then w = edge.a1 - u end
+		local f1 = at + s * ({ 0, 0, 4 })[rng:NextInteger(1, 3)]
+		local f2 = at + s * (28 + ({ 0, 4, 8 })[rng:NextInteger(1, 3)])
+		local function box(name, f, y0, y1)
+			local a, b = math.min(f, outer), math.max(f, outer)
+			if edge.axis == "x" then K.seg(W, th, name, a, y0, u, b, y1, u + w) else K.seg(W, th, name, u, y0, a, u + w, y1, b) end
+		end
+		box("T1", f1, FY, 16) box("T2", f2, 16, 28)
+		K.drips(W, th, edge.axis, f1, -s, u, u + w, 16) K.drips(W, th, edge.axis, f2, -s, u, u + w, 28)
+		u += w
+	end
+end
+
 -- one arena stretch [z0, z1). opts: walls = {1, -1} sides with cliffs, field = {side, x, bound = "lane"|"field"},
 -- endWall = true closes the far end (the next arena opens it again with K.openEnd)
 function K.segment(m, z0, z1, th, opts)
@@ -105,29 +157,8 @@ function K.segment(m, z0, z1, th, opts)
 		K.natTex(u, th.low, { N.Left, N.Right, N.Bottom, N.Back })
 	end
 
-	local function drips(axis, f, s, a0, a1, topY)
-		local function piece(u0, u1, y0, y1)
-			local p
-			if axis == "z" then p = K.block(W, "Drip", u0, y0, math.min(f, f + s), u1, y1, math.max(f, f + s), th.floorCol)
-			else p = K.block(W, "Drip", math.min(f, f + s), y0, u0, math.max(f, f + s), y1, u1, th.floorCol) end
-			p.CanCollide = false p.CanQuery = false p.CanTouch = false
-			K.floorTex(p, th, { N.Front, N.Back, N.Left, N.Right, N.Top, N.Bottom })
-		end
-		piece(a0, a1, topY - 2, topY)
-		local u = a0
-		while u < a1 - 1 do
-			local w = rng:NextInteger(1, 2) * (K.DRIP or 2)   -- wider drips = fewer Parts along every lip
-			if u + w > a1 then w = a1 - u end
-			local L = ({ 0, 1, 2, 2, 3, 4 })[rng:NextInteger(1, 6)]
-			if L > 0 then piece(u, u + w, topY - 2 - L, topY - 2) end
-			u += w
-		end
-	end
-	local function seg(name, x0, y0, zz0, x1, y1, zz1)
-		local d = K.block(W, name .. "_" .. th.name, x0, y0, zz0, x1, y1 - 8, zz1, th.lowCol) K.natTex(d, th.low, K.SIDES)
-		local r = K.block(W, name .. "_Rim", x0, y1 - 8, zz0, x1, y1, zz1, th.floorCol) K.natTex(r, th.rim, K.SIDES, true)
-		K.floorTex(r, th, { N.Top })
-	end
+	local function drips(axis, f, s, a0, a1, topY) K.drips(W, th, axis, f, s, a0, a1, topY) end
+	local function seg(name, x0, y0, zz0, x1, y1, zz1) K.seg(W, th, name, x0, y0, zz0, x1, y1, zz1) end
 
 	local ZE1 = opts.endWall and z1 - 16 or z1
 	for _, s in ipairs(walls) do

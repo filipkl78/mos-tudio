@@ -21,6 +21,7 @@ local Vector3, CFrame, Color3, Enum = roblox.Vector3, roblox.CFrame, roblox.Colo
 local SUPER = {
 	Part = "BasePart", MeshPart = "BasePart", BasePart = "PVInstance", Model = "PVInstance", PVInstance = "Instance",
 	Workspace = "Model", Camera = "Instance", Folder = "Instance", Configuration = "Instance",
+	SpawnLocation = "Part", ProximityPrompt = "Instance", Attachment = "Instance",
 	Texture = "Decal", Decal = "FaceInstance", FaceInstance = "Instance",
 	ModuleScript = "LuaSourceContainer", LocalScript = "Script", Script = "BaseScript", BaseScript = "LuaSourceContainer",
 	LuaSourceContainer = "Instance", SurfaceGui = "LayerCollector", LayerCollector = "GuiBase2d", GuiBase2d = "Instance",
@@ -46,6 +47,10 @@ local DEFAULTS = {
 	Workspace = function() return { WorldPivot = CFrame.new() } end,
 	ModuleScript = function() return { Source = "" } end, LocalScript = function() return { Source = "" } end,
 	Camera = function() return { CameraType = Enum.CameraType.Fixed, CFrame = CFrame.new() } end,
+	SpawnLocation = function() local t = partDefaults() t.Neutral = true t.Duration = 10 t.Enabled = true return t end,
+	ProximityPrompt = function() return { ActionText = "Interact", ObjectText = "", HoldDuration = 0, MaxActivationDistance = 10,
+		RequiresLineOfSight = true, KeyboardKeyCode = Enum.KeyCode.E } end,
+	Attachment = function() return { CFrame = CFrame.new() } end,
 	Lighting = function() return { ClockTime = 14, Brightness = 2, Ambient = Color3.new(0, 0, 0), OutdoorAmbient = Color3.fromRGB(128, 128, 128),
 		ExposureCompensation = 0 } end,
 	Atmosphere = function() return { Density = 0.3, Color = Color3.fromRGB(199, 199, 199), Decay = Color3.fromRGB(106, 112, 125), Haze = 0, Glare = 0, Offset = 0 } end,
@@ -366,7 +371,7 @@ end)
 for name in pairs(SS.LayeredFloorTex:GetAttributes()) do SS.LayeredFloorTex:SetAttribute(name, "rbxassetid://tex/" .. name) end
 -- 3. a fake 3D import (nested <Prop>_Node models, wrong unit scale) that prep_props.lua must flatten and resize
 for _, pk in ipairs({ { "Meadow_Assets", "props/meadow_assets_stats.json" }, { "Candy_Assets", "props/candy_assets_stats.json" },
-	{ "Jungle_Assets", "props/jungle_assets_stats.json" } }) do
+	{ "Jungle_Assets", "props/jungle_assets_stats.json" }, { "Lobby_Assets", "props/lobby_assets_stats.json" } }) do
 	local st = serde.decode("json", read(pk[2]))
 	local m = Instance.new("Model") m.Name = pk[1] m.Parent = workspace
 	for name, v in pairs(st) do
@@ -382,6 +387,10 @@ run("luau/build_arenas.lua", MODE == "map" and function(s)
 	s = s:gsub("altThr = 0%.24,", "altThr = 0.34,"):gsub("altThr = 0%.22,", "altThr = 0.32,")
 	s = s:gsub("dripWidth = 2,", "dripWidth = 4,"):gsub("terraceCell = 4,", "terraceCell = 8,")
 	return s
+end or nil)
+run("luau/build_spawn.lua", MODE == "map" and function(s)
+	-- same layout and plots; wider cliff lips and fewer cliff-top trees for the Part-built map
+	return (s:gsub("cliffTrees = 160,", "cliffTrees = 70,"):gsub("dripWidth = 2,", "dripWidth = 4,"))
 end or nil)
 run("luau/dress_arenas.lua", MODE == "map" and function(s)
 	-- the map file builds every prop from Parts, so it gets fewer of them than the MeshPart version in Studio
@@ -418,16 +427,19 @@ if MODE == "map" then
 	local Font = roblox.Font
 	local HW, FY = 60, -24
 	local BOX = { Meadow_Assets = serde.decode("json", read("props/meadow_boxes.json")),
-		Candy_Assets = serde.decode("json", read("props/candy_boxes.json")), Jungle_Assets = serde.decode("json", read("props/jungle_boxes.json")) }
+		Candy_Assets = serde.decode("json", read("props/candy_boxes.json")), Jungle_Assets = serde.decode("json", read("props/jungle_boxes.json")),
+		Lobby_Assets = serde.decode("json", read("props/lobby_boxes.json")) }
 	-- far LOD: trees and big bushes out on the field / plateau (|x| >= FAR_X) are built from 2-stud voxels
 	local FAR = { Meadow_Assets = serde.decode("json", read("props/meadow_boxes_far.json")),
-		Candy_Assets = serde.decode("json", read("props/candy_boxes_far.json")), Jungle_Assets = serde.decode("json", read("props/jungle_boxes_far.json")) }
+		Candy_Assets = serde.decode("json", read("props/candy_boxes_far.json")), Jungle_Assets = serde.decode("json", read("props/jungle_boxes_far.json")),
+		Lobby_Assets = serde.decode("json", read("props/lobby_boxes_far.json")) }
+	local ALWAYS_FAR = { GiantEgg = true }                 -- the spawn statue: 2-stud voxels (about 300 boxes, not 1,800)
 	local FAR_X = 90
 	local rgb = Color3.fromRGB
 	local MEADOW = { lane = { rgb(122, 218, 62), rgb(104, 200, 50) }, field = rgb(112, 208, 56), top = rgb(108, 204, 54),
 		cliff = { rgb(142, 96, 56), rgb(156, 106, 62), rgb(170, 118, 72), rgb(150, 102, 60) } }
 	local PAL = {
-		Meadow = MEADOW, Farm = MEADOW,
+		Meadow = MEADOW, Farm = MEADOW, Spawn = MEADOW,
 		Jungle = { lane = { rgb(84, 174, 50), rgb(68, 154, 38) }, field = rgb(72, 160, 42), top = rgb(70, 158, 40),
 			cliff = { rgb(186, 106, 48), rgb(200, 118, 54), rgb(214, 132, 62), rgb(176, 100, 46) } },
 		CandyLand = { lane = { rgb(252, 176, 218), rgb(242, 156, 204) }, field = rgb(150, 226, 208), top = rgb(150, 226, 208),
@@ -457,7 +469,8 @@ if MODE == "map" then
 	local function propModel(mp, parent)
 		local pack, mesh = mp:GetAttribute("Pack"), mp:GetAttribute("Mesh")
 		local B = BOX[pack][mesh]
-		if math.abs(mp.CFrame.Position.X) >= FAR_X and FAR[pack][mesh] and FAR[pack][mesh].unit == 2 then B = FAR[pack][mesh] end
+		local far = math.abs(mp.CFrame.Position.X) >= FAR_X or ALWAYS_FAR[mesh]
+		if far and FAR[pack][mesh] and FAR[pack][mesh].unit == 2 then B = FAR[pack][mesh] end
 		local H = B.size[3]
 		local s = mp.Size.Y / H
 		local m = RI.new("Model") m.Name = mp.Name m:SetAttribute("Prop", mp.Name)
@@ -466,6 +479,7 @@ if MODE == "map" then
 			local sz = Vector3.new(b[4] - b[1], b[6] - b[3], b[5] - b[2]) * s
 			local p = part(m, "Block", sz, mp.CFrame * CFrame.new(lc), rgb(b[7][1], b[7][2], b[7][3]), true, false)
 			p.CanCollide = mp.CanCollide p.CanQuery = mp.CanCollide and mp.CanQuery p.CanTouch = false p.CastShadow = mp.CastShadow
+			if mesh == "LampPost" and b[7][1] == 255 and b[7][2] == 226 then p.Material = Enum.Material.Neon end   -- lantern glow
 		end
 		m.Parent = parent
 	end
@@ -473,6 +487,19 @@ if MODE == "map" then
 		local cls = o.ClassName
 		if cls == "Texture" then return end
 		if cls == "MeshPart" then propModel(o, parent) return end
+		if (cls == "Part" or cls == "SpawnLocation") and o:GetAttribute("Look") then
+			-- spawn hub parts (plots, shops, plaza, paths, arch): their own colour and material, studs when "studs"
+			local p = RI.new(cls)
+			p.Name = o.Name p.Anchored = true p.Size = o.Size p.CFrame = o.CFrame p.Color = o.Color
+			local studs = o:GetAttribute("Look") == "studs"
+			p.Material = o.Material == Enum.Material.Neon and Enum.Material.Neon or (studs and Enum.Material.Plastic or Enum.Material.SmoothPlastic)
+			p.TopSurface = studs and Enum.SurfaceType.Studs or Enum.SurfaceType.Smooth p.BottomSurface = Enum.SurfaceType.Smooth
+			setProps(p, o, { "Transparency", "CanCollide", "CanQuery", "CanTouch", "CastShadow", "Neutral", "Duration" })
+			copyAttrs(o, p)
+			p.Parent = parent nParts += 1
+			for _, ch in ipairs(o:GetChildren()) do conv(ch, p, arena) end
+			return
+		end
 		if cls == "Part" then
 			local n, cf, sz = o.Name, o.CFrame, o.Size
 			local P = PAL[arena]
@@ -517,12 +544,16 @@ if MODE == "map" then
 		copyAttrs(o, r)
 		if cls == "SurfaceGui" then setProps(r, o, { "Face", "SizingMode", "PixelsPerStud", "LightInfluence" })
 		elseif cls == "TextLabel" then
-			setProps(r, o, { "BackgroundTransparency", "Size", "Text", "TextScaled", "TextColor3", "Rotation" })
+			setProps(r, o, { "BackgroundTransparency", "Size", "Text", "TextScaled", "TextColor3", "Rotation", "TextStrokeColor3",
+				"TextStrokeTransparency" })
 			local f = rawget(o, "_props").Font
 			if f then pcall(function() r.FontFace = Font.fromEnum(f) end) end
 		elseif cls == "ParticleEmitter" then
 			setProps(r, o, { "Texture", "Color", "LightEmission", "Rate", "Lifetime", "Speed", "SpreadAngle", "Size" })
 		elseif cls == "PointLight" then setProps(r, o, { "Color", "Range", "Brightness", "Shadows" })
+		elseif cls == "ProximityPrompt" then
+			setProps(r, o, { "ActionText", "ObjectText", "HoldDuration", "MaxActivationDistance", "RequiresLineOfSight", "KeyboardKeyCode" })
+		elseif cls == "Attachment" then setProps(r, o, { "CFrame" })
 		elseif cls == "Model" then setProps(r, o, { "WorldPivot" })
 		end
 		for _, ch in ipairs(o:GetChildren()) do
@@ -543,11 +574,12 @@ if MODE == "map" then
 		-- lane checker: light 8x8 tiles over the darker lane floor, under the noise patches
 		local P = PAL[z.Name]
 		local CK = RI.new("Folder") CK.Name = "Checker"
+		local hubZone = z:GetAttribute("Layout") == "hub"           -- the spawn hub has its avenue, not a lane
 		local hasRiver = z.Ground:FindFirstChild("RiverBed") ~= nil       -- no tiles over the stream side (x > 28)
 		local z0, z1 = z:GetAttribute("z0"), z:GetAttribute("z1")
 		local j = 0
 		local zz = z0
-		while zz < z1 - 0.01 do
+		while zz < z1 - 0.01 and not hubZone do
 			local d = math.min(8, z1 - zz)
 			for i = 0, (HW * 2) / 8 - 1 do
 				if (i + math.floor((zz - 62) / 8)) % 2 == 0 and not (hasRiver and -HW + 8 * (i + 1) > 28) then
@@ -568,6 +600,7 @@ if MODE == "map" then
 	pcall(function() local c = RI.new("Camera") c.Name = "Camera" c.CFrame = CFrame.lookAt(Vector3.new(-150, 90, 0), Vector3.new(0, -20, 260)) c.Parent = ws end)
 	arenas.Parent = ws
 	local sp = RI.new("SpawnLocation")
+	if mockArenas:FindFirstChild("Spawn") then sp.Enabled = false end   -- the hub has its own four spawn pads
 	sp.Name = "ArenaSpawn" sp.Anchored = true sp.Size = Vector3.new(10, 1, 10) sp.CFrame = CFrame.new(0, FY + 0.5, 82)
 	sp.Color = rgb(255, 220, 60) sp.Material = Enum.Material.Plastic sp.TopSurface = Enum.SurfaceType.Studs
 	pcall(function() sp.Neutral = true end) pcall(function() sp.Duration = 0 end)

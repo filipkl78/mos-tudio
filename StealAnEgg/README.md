@@ -1,7 +1,26 @@
 # Steal an Egg: areny-biomy
 
-Pięć aren, po jednej na każdy wysłany zrzut. Idą jedna za drugą wzdłuż osi Z. Przez ścieżkę co 50 studów biegną białe
-linie z numerami.
+Duży spawn z dwoma sklepami i 8 działkami, a za nim pięć aren, po jednej na każdy wysłany zrzut. Areny idą jedna za
+drugą wzdłuż osi Z. Przez ścieżkę co 50 studów biegną białe linie z numerami.
+
+## Spawn (Z od -420 do 62)
+
+Spawn to otoczony klifami plac przed pierwszą areną. Aleja prowadzi z niego prosto na ścieżkę, pod bramą „ARENAS”.
+
+- **Spawn:** na środku stoi wielkie złote jajko na schodkowym placu, a wokół niego 4 pady `SpawnLocation` (Neutral, bez
+  ForceField).
+- **2 sklepy:** `EggShop` („EGG SHOP”) i `GearShop` („GEAR SHOP”). Każdy ma ladę, półki z towarem, pasiastą markizę i
+  szyld. W niewidocznej części `ShopPrompt` jest `ProximityPrompt` („Open shop”), a atrybut `Shop` niesie nazwę sklepu.
+- **8 działek** (`Plots/Plot1`–`Plot8`), po 4 z każdej strony alei, każda 140×100 studów w swoim kolorze. Atrybuty
+  działki to `PlotId`, `Owner` i `Locked`. Każda działka ma:
+  - `Floor` i `Border` z wejściem od strony alei,
+  - świecącą bramkę `Gate` (bez kolizji, do włączenia skryptem),
+  - `LockButton`, `CollectPad` i niewidoczny `PlotSpawn`,
+  - tabliczkę `Sign` z napisem „PLOT n” (TextLabel `Label`),
+  - 10 postumentów `Slots/Slot1`–`Slot10` z Attachmentem `EggPoint` na wierzchu, w miejscu na jajko.
+- **Wystrój:** latarnie, ławki, donice, drzewa, kwiaty i balony.
+
+Nazwy sklepów, liczbę i rozmiar działek, kolory i miejsca na jajka zmieniasz w `CONFIG` w `luau/build_spawn.lua`.
 
 | Arena | Zrzut | Z | Wygląd |
 |---|---|---|---|
@@ -18,8 +37,8 @@ linie z numerami.
   arenami.
 - `map/StealAnEgg_Arenas.rbxm`: cały model `Arenas` do wstawienia do Twojej gry (prawy klik na Workspace > Insert from
   File).
-- `map/arenas/<Arena>.rbxm`: każda arena osobno, gdy chcesz tylko wybrane. Wszystkie stoją na swoich miejscach na
-  wspólnej osi Z.
+- `map/arenas/<Arena>.rbxm`: każda arena osobno (i `Spawn.rbxm`), gdy chcesz tylko wybrane. Wszystkie stoją na swoich
+  miejscach na wspólnej osi Z.
 
 Wszystko zbudowano ze zwykłych części Plastic ze studsami na wierzchu (`TopSurface = Studs`). Propsy to modele z
 klocków, więc nie trzeba wgrywać tekstur ani meshy.
@@ -33,7 +52,8 @@ Liczba części na arenę (po odchudzeniu, wcześniej było ~68 tys. razem):
 | Farm | ~6,1 tys. |
 | CandyLand | ~7,2 tys. |
 | Pastel | ~7,3 tys. |
-| **Razem** | **~29,6 tys.** |
+| Spawn | ~4,7 tys. |
+| **Razem** | **~34 tys.** |
 
 Jak to odchudzono:
 
@@ -58,15 +78,18 @@ plików:
 
 1. Wgraj PNG z `textures/` (Asset Manager > Bulk Import albo `upload_image` w MCP), wpisz ID do
    `luau/set_texture_ids.lua` i uruchom go.
-2. Zaimportuj `props/Meadow_Assets.glb`, `props/Candy_Assets.glb` i `props/Jungle_Assets.glb` (File > Import 3D),
+2. Zaimportuj `props/Meadow_Assets.glb`, `props/Candy_Assets.glb`, `props/Jungle_Assets.glb` i `props/Lobby_Assets.glb`
+   (File > Import 3D),
    potem uruchom `luau/prep_props.lua`.
 3. Utwórz w ServerStorage ModuleScripty `ArenaKit`, `LayeredFloor` i `TerraceKit` (źródła są w `luau/`).
-4. Uruchom `luau/build_arenas.lua`, potem `luau/dress_arenas.lua`, a na końcu opcjonalnie `luau/move_arenas.lua`.
+4. Uruchom `luau/build_arenas.lua`, potem `luau/build_spawn.lua` i `luau/dress_arenas.lua`, a na końcu opcjonalnie
+   `luau/move_arenas.lua`.
 
 ## Jak wygenerować ponownie
 
 - Tekstury: `tools/textures/biome_textures.py` + `tools/textures/specs/*.json`.
-- Propsy: `tools/blender/meadow_props.py`, `candy_props.py` i `jungle_props.py` (headless Blender albo `bpy`).
+- Propsy: `tools/blender/meadow_props.py`, `candy_props.py`, `jungle_props.py` i `lobby_props.py` (headless Blender
+  albo `bpy`).
 - Propsy jako klocki: `tools/blender/export_voxels.py` zapisuje `props/*_boxes*.json`.
 - Mapa: `lune run tools/preview/harness.luau . map map` uruchamia skrypty z `luau/` na atrapie API Roblox i zapisuje
   wszystkie pliki z `map/`.

@@ -11,6 +11,7 @@ local IDS = {
 	jungle_low = 0, jungle_rim = 0, jungle_base = 0, jungle_specks = 0, jungle_moss = 0, jungle_dirt = 0, jungle_bed = 0,
 	pastel_low = 0, pastel_rim = 0, pastel_base = 0, pastel_specks = 0, pastel_teal_base = 0,
 	pastel_white = 0, pastel_teal = 0, pastel_lilac = 0,
+	lobby_white = 0,
 }
 
 local SS = game:GetService("ServerStorage")
