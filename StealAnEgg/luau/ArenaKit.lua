@@ -189,11 +189,6 @@ function K.segment(m, z0, z1, th, opts)
 		local p = K.block(B, "Wall", x0, FY, z0, x1, 120, z1, Color3.new(1, 1, 1))
 		p.Transparency = 1 p.CanQuery = false p.CastShadow = false
 	end
-	if opts.fieldStartBound and fld and fld.bound ~= "field" then   -- keep players out of the field where the arena starts
-		local a, b = fld.side < 0 and -fld.x or HW, fld.side < 0 and -HW or fld.x
-		local p = K.block(B, "Wall", a, FY, z0, b, 120, z0 + 2, Color3.new(1, 1, 1))
-		p.Transparency = 1 p.CanQuery = false p.CastShadow = false
-	end
 	for _, s in ipairs({ 1, -1 }) do
 		if isWall[s] then
 			if s > 0 then bound(XO, XO + 2) else bound(-XO - 2, -XO) end
