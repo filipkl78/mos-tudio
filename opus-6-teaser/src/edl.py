@@ -1,4 +1,5 @@
 """Edit decision list. 24 fps, 120 BPM: a beat is 12 frames, a sixteenth is 3."""
+import os
 FPS, TOTAL = 24, 360
 def S(world, n, p=(0, 0, 0, 0), **k): return dict(world=world, n=n, p=p, **k)
 
@@ -52,14 +53,27 @@ SHOTS = [
     # 13-15 s - lockup on black
     S("BLACK", 48),
 ]
-f = 0
-for s in SHOTS: s["start"] = f; f += s["n"]
-assert f == TOTAL, f
-
 WORDS = [("There is", 192), ("more", 216), ("to discover.", 240)]
 WORDS_OUT = (260, 273)
 TITLE, TITLE_IN, TITLE_OUT = "Claude Opus 6.0", 279, (305, 312)
 LOCKUP_IN, FADE = 312, (344, 358)
+
+if os.environ.get("TEASER_CUT") == "launch":
+    # Alternative cut for an external soundtrack: (shot index above, start frame). Every start sits on a measured
+    # hit of the music, which is delayed by AUDIO_OFFSET so that its last big hit lands on the lockup at 13.0 s.
+    AUDIO_OFFSET = 0.066
+    RECUT = [(0, 0), (1, 20), (2, 36), (3, 51), (4, 58), (5, 64), (6, 77), (7, 83), (8, 89), (9, 96), (10, 105), (11, 114),
+             (12, 126), (13, 132), (14, 138), (15, 144), (16, 148), (17, 152), (34, 156),            # a dark breath, then the low end enters
+             (25, 162), (20, 166), (21, 170), (22, 172), (24, 174), (26, 177), (19, 180), (23, 183), (30, 186), (29, 188), (32, 190),
+             (35, 192), (36, 208), (37, 219), (38, 229), (39, 239), (40, 249), (41, 312)]
+    SHOTS = [dict(SHOTS[i], n=(RECUT[k + 1][1] if k + 1 < len(RECUT) else TOTAL) - st) for k, (i, st) in enumerate(RECUT)]
+    SHOTS[-2]["dissolve"] = (252, 294)                                                               # the music falls away at 10.4 s
+    WORDS = [("There is", 192), ("more", 219), ("to discover.", 239)]
+    WORDS_OUT, TITLE_IN = (261, 274), 277
+
+f = 0
+for s in SHOTS: s["start"] = f; f += s["n"]
+assert f == TOTAL, f
 
 def shot_at(fr):
     for s in SHOTS:

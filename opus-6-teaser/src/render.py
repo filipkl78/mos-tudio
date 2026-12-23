@@ -108,7 +108,7 @@ def frame(F, T, grain, fr, spp):
         F.rgb[:] = 0; F.depth[:] = 1.3; g["ca"] = .0007
     else:
         if s.get("ignite"): s["p"] = (.06 + 1.0 * E.smooth(-1, 10, k), -.45 + .55 * E.smooth(0, 11, k), 0, 0)
-        if s.get("swell"): s["p"] = (.55 + .75 * E.smooth(0, 11, k), .25 - .25 * E.smooth(0, 11, k), 0, 0)
+        if s.get("swell"): e = s["n"] - 1; s["p"] = (.55 + .75 * E.smooth(0, e, k), .25 - .25 * E.smooth(0, e, k), 0, 0)
         F.world(s, [t + (j + .5) / spp * .5 / edl.FPS for j in range(spp)])
         if w not in ("PLANET", "NEBULA", "GOLD"): F.dof(lerp(s.get("focus", .95), x), s.get("ap", .03))
         M = E.orient(s, t); fo = lerp(s.get("focus", .95), x)

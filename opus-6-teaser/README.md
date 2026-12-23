@@ -13,6 +13,11 @@ Everything is procedural: no stock footage, no generated clips, no samples. Ever
 
 The grid is 120 BPM: one beat is 12 frames. `src/edl.py` holds the cut list, and both picture and score read it, so changing a cut moves the sound with it.
 
+## Two cuts
+
+- Default: the 120 BPM grid above, scored by `src/score.py`.
+- `TEASER_CUT=launch`: the same shots re-timed to the hits of an external soundtrack. The track isn't in this repository; delay it by `AUDIO_OFFSET` (0.066 s) and pass it to `encode.sh` in place of `score.wav`.
+
 ## Files
 
 - `src/worlds.ispc`: the sphere, its height fields and materials
